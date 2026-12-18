@@ -1,0 +1,18 @@
+=== 启动项目录计数 ===
+/Users/wpc/Library/LaunchAgents: 41
+/Library/LaunchAgents: 7
+/Library/LaunchDaemons: 13
+/System/Library/LaunchAgents: 465
+/System/Library/LaunchDaemons: 422
+=== App 报告 ===
+- launchItemsLoaded=true，launchItemsError=`nil`，条目=948
+
+| 来源 | 条数 | 系统锁定（只读） |
+| --- | ---: | :---: |
+| 用户 LaunchAgents | 41 | 否 |
+| 全局 LaunchAgents | 7 | 否 |
+| 全局 LaunchDaemons | 13 | 否 |
+| 系统 LaunchAgents（只读） | 465 | 是 |
+| 系统 LaunchDaemons（只读） | 422 | 是 |
+
+- 运行中 463 / 已加载未运行 423 / 已禁用 34 / 孤儿 14
