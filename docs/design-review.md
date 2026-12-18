@@ -8,9 +8,9 @@
 | 作者 | UI Designer（Workbuddy 专家团队 · ui-designer） |
 | 被验对象 | `build/MacToolbox.app` v0.5.0（Build 1，ad-hoc）· 当前运行窗口 1180 × 760 · macOS 26.5.2 (25F84) / Apple M2 Max / arm64 |
 | 上游依据 | [design-system.md](design-system.md) v1.0、[motion-spec.md](motion-spec.md) v1.0、[PRD](2026-12-19-macos-toolbox-prd.md) §6.5 / AC-12、[Gemini 设计评审](2026-12-19-sysbox-gemini-design-tech-review.md) 领队采用结论、[QA 报告](qa-report.md) |
-| 证据范围 | 39 张既有截图（`docs/qa/shots/live-*.png` / `shell-*.png` / `page-*.png` / `overlay-*.png` / `sheet-confirm-admin.png` / `panel-menubar.png`）；另在本次会话 04:41–04:43 对**当前构建**重新截取 8 张运行窗口图（7 个页面，总览两次）逐页复核（临时文件，未入库）；`Sources/MacToolboxApp/**/*.swift` 源码走查 |
+| 证据范围 | 39 张既有截图（`docs/qa/shots/live-*.png` / `shell-*.png` / `page-*.png` / `overlay-*.png` / `sheet-confirm-admin.png` / `panel-menubar.png`）+ QA 复验当前构建的 11 张 `docs/qa/rerun/shots/r2-*.png`；另在本次会话 04:41–04:43 对**当前构建**重新截取 8 张运行窗口图（7 个页面，总览两次）逐页复核（临时文件，未入库）；`Sources/MacToolboxApp/**/*.swift` 源码走查 |
 | 走查方法 | 真实截图目视 + 截图像素取色/对比度复算 + 源码实现核对 + 当前构建窗口复核；静态截图无法验证的动效以源码为准，并在文中标注 |
-| **结论** | **有条件通过（Conditional Pass）**：品牌视觉与核心页面已落地，**P0 = 0**、P1 = 6、P2 = 16；完成 §5 的 P1 修复并重截关键证据后，可转为正式通过 |
+| **结论** | **有条件通过（Conditional Pass）**：品牌视觉与核心页面已落地，**P0 = 0**、P1 = 5、P2 = 16；完成 §5 的 P1 修复并刷新证据索引后，可转为正式通过 |
 
 ---
 
@@ -45,7 +45,7 @@
 | 级别 | 数量 | 定义 |
 |---|---:|---|
 | **P0** | **0** | 阻断设计验收、必须返工 |
-| **P1** | **6** | 影响核心页面观感 / 状态可读性 / 品牌关键控件 / 模块状态保持，应在发布前修复或书面接受 |
+| **P1** | **5** | 影响核心页面观感 / 状态可读性 / 品牌关键控件 / 模块状态保持，应在发布前修复或书面接受 |
 | **P2** | **16** | 打磨项、文档偏差、证据覆盖与平台差异，可排入迭代 |
 
 ---
@@ -64,11 +64,12 @@
 
 ### 1.2 关键限制（必须在读结论前知道）
 
-1. **截图时效**：`live-*` 生成于 03:15–03:19，早于 t8（核心修复）与 t9（前端修复）的 04:36 构建。`live-03` 缺架构列、`live-06` 轴标签重叠 / 图表裁剪、`live-07` 网络 tab 首项被挤成「…」，均已在当前构建修复（本次复核确认）。**这些旧截图不能作为当前构建的最终视觉证据**。
+1. **截图时效**：`live-*` 生成于 03:15–03:19，早于 t8（核心修复）与 t9（前端修复）的 04:36 构建。`live-03` 缺架构列、`live-06` 轴标签重叠 / 图表裁剪、`live-07` 网络 tab 首项被挤成「…」，均已在当前构建修复（本次复核与 QA `r2-*` 截图确认）。**这些旧截图不能作为当前构建的最终视觉证据**；QA 的 `docs/qa/rerun/shots/r2-*` 是当前构建的有效补充，但尚未进入 `docs/qa/README.md` 索引。
 2. **静态截图不能验证动效**：press / hover 回弹、Toast 弹簧、Signal Rail 滑动、图表描线、numericText 滚动、reduceMotion 降级均以源码走查判断，未做录屏逐帧验证。
 3. **深色覆盖不全**：仅有 `page-overview-dark`、`page-processes-dark`、`shell-sidebar-dark`、`shell-overview-dark`、`shell-processes-dark`；设置、代理、Wi-Fi、网络、工具、权限页、Toast、命令面板均无深色截图。
 4. **宿主系统**：截图在 macOS 26.5.2 上采集，目标最低 macOS 14。当前窗口工具栏使用 macOS 26 的居中 Liquid Glass 标题胶囊，**macOS 14 的工具栏外观未被证据覆盖**。
 5. **截图缩放**：`screencapture` 输出包含窗口阴影与 1× 像素；尺寸与设计 pt 需按窗口内容区换算，本文结论基于布局比例与源码常量，不做像素级 1:1 断言。
+6. **非活跃窗口的开关会呈中性灰**：macOS 在窗口非 key 时会把开关开态轨道去色，本次 04:43 的设置截图即属此情况；04:44 后的 `docs/qa/rerun/shots/r2-07-launch.png` 在活跃窗口中明确显示琥珀开态，因此**不判定为 tint 缺陷**。后续截图务必保证目标窗口为 key。
 
 ### 1.3 逐页证据映射
 
@@ -183,7 +184,7 @@
 | 卡片 | 12 pt、hairline、E1、内边距 16–20 | `SBCard` / `SBWell` / `SBMetricCard` | ✅ |
 | 可交互卡片 hover | 设计：scale 1.012 / 上移 2 / E2 / 光晕 | 实现：无缩放 / 无位移，仅描边 + 琥珀 tint + E2 + 光晕（`SBCard.swift:93-143`） | ⚠️ 已评审采纳，需回写 |
 | 表格 | 32 pt 行、表头 28–30、右对齐等宽、排序箭头旋转 | 进程表实现；当前构建含架构列、CPU 口径切换 | ✅ |
-| 开关 | 原生 `.switch` + 琥珀 tint + 一次性脉冲 | 脉冲实现方向存疑；**当前截图开态轨道为灰色**（见 DR-01） | ⚠️ P1 |
+| 开关 | 原生 `.switch` + 琥珀 tint + 一次性脉冲 | `r2-07-launch.png` 活跃窗口中运行项为琥珀开态，tint 生效；04:43 设置截图非 key 窗口呈灰色，属系统去色，非缺陷。脉冲实现方向存疑（DR-09） | ✅ / ⚠️ P2 |
 | 滑杆 / 步进器 | 原生 tint、数值显示 | 设置页「历史保留」使用原生 `Stepper`；当前无采样阈值滑杆场景，未实现自定义 `SBSlider` | ✅（未使用，不构成缺陷） |
 | 输入框 | 30 pt、sunken、control 描边、错误态 | `SBTextField` / `SBSearchField` | ✅ |
 | 状态徽章 | 形状 + 颜色 + 文字 | `SBStatusBadge`；启动项 / 权限 / 网络均使用 | ✅ |
@@ -233,9 +234,9 @@
 | 深色选中底 / 琥珀文字 | **7.48:1** | ≥ 4.5 | ✅ |
 | 主按钮墨字 / 琥珀填充 | 6.31:1（令牌复算） | ≥ 4.5 | ✅ |
 | 危险按钮白字 / 危险填充 | 6.54 / 4.95:1（浅 / 深） | ≥ 4.5 | ✅ |
-| 琥珀填充 / 浅色卡片（开关轨道） | 2.81:1 | 非文本 ≥ 3 不适用（状态另有位置 + 标签） | ⚠️ 需文字 / 位置辅助；当前 tint 未生效，见 DR-01 |
+| 琥珀填充 / 浅色卡片（开关轨道） | 2.81:1 | 非文本 ≥ 3 不适用（状态另有位置 + 标签） | ⚠️ 开态 tint 已在 `r2-07` 活跃窗口确认；非 key 窗口灰色属系统去色，不纳入判定 |
 
-> 结论：**颜色令牌与实测对比度是本次交付最稳的部分**；除开关 tint 未生效外，没有发现正文 / 状态文字对比度不达标。
+> 结论：**颜色令牌与实测对比度是本次交付最稳的部分**；正文 / 状态文字均未发现不达标，开关开态 tint 在活跃窗口（`r2-07`）已确认生效。
 
 ### 3.3 状态不依赖颜色
 
@@ -270,23 +271,16 @@
 
 无阻断级设计问题。品牌方向、页面骨架、核心组件、对比度均成立；没有发现「必须重做视觉」的缺陷。
 
-### 4.2 P1（6 项，发布前修复或书面接受）
+### 4.2 P1（5 项，发布前修复或书面接受）
 
-#### DR-01 · 开关（Toggle）开态琥珀 tint 未生效，运行态轨道呈中性灰
-
-| 项 | 内容 |
-|---|---|
-| **现象** | 当前构建「设置 → 通用」中「记录本地操作审计日志」AX 值为 `1`（开），但开关轨道为灰色、仅靠滑块位置表达开态；启动项中「运行中」行的开关同样为灰色。旧截图 `live-04-启动项.png` 中开关为琥珀色，说明这是当前构建的回退或 tint 解析问题。 |
-| **证据** | 当前构建窗口设置截图（04:43，`/tmp/current-settings.png`，未入库）；AX dump `AXCheckBox desc=记录审计日志 value=1`；`Sources/MacToolboxApp/Components/SBControls.swift:228-252` 已设置 `.tint(SBColor.accent.fill)`；`Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:636` 使用 `SBToggle`。 |
-| **影响** | 开关是启动项 / 设置 / 权限的核心控件；失去琥珀开态后，品牌识别与「开 / 关」的视觉层级同时下降；在灰度或低对比环境下仅剩滑块位置可辨。 |
-| **建议** | 先确认是否为 macOS 26 + 动态 `NSColor` tint 在 `.switch` 样式下的解析问题：改用固定 `Color(red:green:blue:)` 或 `Color.accentColor` 试；若系统样式不接受，改为自绘 switch（保留 38×22、键盘与 VoiceOver 行为），或至少给开态轨道加 `accent.fill` 背景。修完后重截设置 / 启动项，确认开态为琥珀。 |
+> **已排除项（不计入 P1）**：04:43 的设置截图中「记录本地操作审计日志」开态轨道呈灰色，曾被怀疑为 tint 丢失；但 04:44–04:47 QA 复验在**活跃窗口**截取的 `docs/qa/rerun/shots/r2-07-launch.png` 明确显示运行中项的开关为琥珀色，证明 `.tint(SBColor.accent.fill)` 正常生效。灰色仅出现在非 key 窗口（macOS 会自动去色）。因此该项**不是缺陷**，但后续截图必须在目标窗口为 key 时采集（见 §1.2 第 6 条）。
 
 #### DR-02 · 总览「系统状态」关键值被截断，权限 / 代理状态读不全
 
 | 项 | 内容 |
 |---|---|
 | **现象** | 1180 × 760 窗口下，代理行值显示为 `HTTP / HTTPS / SOCKS (Thund…`，权限行显示为 `定位 未请求 · 完全磁盘访问 未…`；后者把「未授权」截成「未」，恰是安全关键信息。 |
-| **证据** | 当前构建总览截图（04:42，`/tmp/current-overview2.png`，未入库）；`live-01-overview.png` 同问题；`Sources/MacToolboxApp/Features/Overview/OverviewView.swift:219-247` 的 `statusRow` 对 value 使用 `.lineLimit(1)`、名称固定 52 pt、trailing 固定内容，未给 value 弹性优先级。 |
+| **证据** | `docs/qa/rerun/shots/r2-01-overview.png`（当前构建）；`live-01-overview.png` 同问题；`Sources/MacToolboxApp/Features/Overview/OverviewView.swift:219-247` 的 `statusRow` 对 value 使用 `.lineLimit(1)`、名称固定 52 pt、trailing 固定内容，未给 value 弹性优先级。 |
 | **影响** | 用户无法在一屏内确认代理是否启用、FDA 是否缺失；需要进入权限页或猜测，违背「一眼看清」的页面目标。 |
 | **建议** | ① 名称列 52 → 44 pt；② value 允许 2 行（`lineLimit(2)` + `fixedSize(horizontal:false, vertical:true)`），或在窗口 < 1200 pt 时把 trailing 换到下一行；③ 权限行拆成独立第二行（定位 / FDA 两个徽章）；④ 给 value 加 `.help(完整值)`。验收：1180 pt 下四条状态完整可读，最长权限文案不截断。 |
 
@@ -295,7 +289,7 @@
 | 项 | 内容 |
 |---|---|
 | **现象** | 12 张快捷动作卡中有 11 张使用 `Primary` 实心琥珀按钮（仅「刷新 DNS」因需管理员用 Secondary），同一屏出现 11 个主操作；卡片图标、按钮、状态标签叠加后琥珀面积远超 design-system §2.7 的 ≤ 8%，页面像一排营销 CTA。相同动作在总览「快捷动作」卡中却是 Secondary 描边按钮，跨页不一致。 |
-| **证据** | 当前构建工具页截图（04:42，`/tmp/current-tools.png`，未入库）；`live-08-系统工具.png`、`page-tools.png`；`Sources/MacToolboxApp/Features/Tools/ToolsView.swift:154,247-249`（`requiresAdminAuthorization ? .secondary : .primary`）；`OverviewView.swift` 快捷动作全部 `.secondary`。 |
+| **证据** | `docs/qa/rerun/shots/r2-08-tools.png`（当前构建）；`live-08-系统工具.png`、`page-tools.png`；`Sources/MacToolboxApp/Features/Tools/ToolsView.swift:154,247-249`（`requiresAdminAuthorization ? .secondary : .primary`）；`OverviewView.swift` 快捷动作全部 `.secondary`。 |
 | **影响** | 破坏「校准琥珀只标记当前 / 主操作」的核心辨识度；用户无法判断该先点哪个；与精密仪表台的克制气质冲突。 |
 | **建议** | 默认全部改为 **Secondary**（或 Ghost），仅保留一个真正的主操作；hover / 激活态（防休眠生效、当前选中卡）用琥珀描边 / 淡底表达。图标底座可保持 `bg.sunken` + `accent.text`，但不要每张卡都是实心琥珀按钮。修完后与总览快捷动作视觉统一。 |
 
@@ -304,7 +298,7 @@
 | 项 | 内容 |
 |---|---|
 | **现象** | 1180 窗口下来源分段显示「全部 / 用户 Agents / 全局 Agents / 全局 Daemons / 系统 Agents / 系…」，最后一个来源（系统锁定 / 系统 Daemons）被裁切；分段被放在横向 `ScrollView` 中，但无滚动指示器、无渐隐提示，用户难以发现可横滑。 |
-| **证据** | 当前构建启动项截图（04:42，`/tmp/current-launch.png`，未入库）；`live-04-启动项.png` 同样裁切；`Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:98-106`（`ScrollView(.horizontal, showsIndicators: false)`）。 |
+| **证据** | `docs/qa/rerun/shots/r2-07-launch.png`（当前构建；末项仍被裁切）；`live-04-启动项.png` 同样裁切；`Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:98-106`（`ScrollView(.horizontal, showsIndicators: false)`）。 |
 | **影响** | 来源筛选是启动项页的一级导航；最后来源不可见会直接漏掉「系统锁定 / 系统 Daemons」等安全相关项。 |
 | **建议** | ① 缩短标签（`用户 / 全局 Agent / 全局 Daemon / 系统 / 系统锁定`）；② 或改为「来源 ▾」下拉 + 当前计数；③ 或让分段在 960–1180 宽度下换行 / 收进「更多」菜单；④ 若保留横向滚动，加右侧渐隐遮罩与左右箭头。验收：最小窗口 960 pt 下 6 个来源全部可达且有明确可发现性。 |
 
@@ -315,7 +309,7 @@
 | **现象** | `live-03` 无架构列 / CPU 口径；`live-06` 信道图轴标签 `dBm40` 重叠且图表被裁切；`live-07` 网络 tab 首项被挤成「…」。这些均已在 t8 / t9 修复，并在本次当前构建复核中确认：进程页出现「架构 arm64 / x86_64」列与「CPU 口径：单核基准」；Wi-Fi 的 `dBm` 与 `−30` 分行；网络六 tab 完整。但入库的 `docs/qa/shots/live-*` 未更新，评审者若只看截图会误判。 |
 | **证据** | 旧：`docs/qa/shots/live-03-进程.png`、`live-06-Wi-Fi.png`、`live-07-网络.png`；当前：04:41–04:43 复核截图（进程含架构列、Wi-Fi 轴修复、网络 tabs 完整，未入库）；代码：`ProcessesView.swift:251,761`、`SBCharts.swift:464`、`NetworkView.swift:67-68`。 |
 | **影响** | 设计验收结论无法只依赖仓库证据成立；对外交付 / 复审会被旧截图误导。 |
-| **建议** | t8 / t9 修复完成后统一重跑真实窗口截图，覆盖 8 页 + 深色 + Toast / ⌘K / 提权面板，替换 `live-*` 或新增 `live-v2-*`；在 `docs/qa/README.md` 标注采集时间与构建 hash。此项为**证据门禁**，不影响代码本身。 |
+| **建议** | QA 已在 `docs/qa/rerun/shots/r2-*` 采集当前构建的 8 页截图（r2-01…r2-10）；建议把它们纳入 `docs/qa/README.md` 索引，并明确 `live-*` 为 03:15 旧构建、仅供历史对照；再补深色 + Toast / ⌘K / 提权面板即可。此项为**证据门禁**，不影响代码本身。 |
 
 #### DR-22 · 页面切换使用 `.id(app.selection)` 强制重建，模块内状态未保活
 
@@ -353,14 +347,15 @@
 
 ### 5.1 发布前（P1，建议 1 个工作日内）
 
-1. **DR-01 开关 tint**：恢复开态琥珀轨道（设置 / 启动项 / 所有 SBToggle 同步验证）。
-2. **DR-02 总览状态行**：1180 pt 下代理 / 权限值不截断，权限四态完整可读。
-3. **DR-03 工具页主按钮**：12 张动作卡默认 Secondary，消除 11 个主按钮并置。
-4. **DR-04 启动项来源分段**：6 个来源在 960–1180 pt 全部可达且有明确滚动 / 溢出提示。
-5. **DR-22 模块状态保活**：去掉 `RootView` 的 `.id(app.selection)` 或提升页面状态；验证进程检查器 / 启动项搜索 / 滚动位置在切页后保留。
-6. **DR-05 证据刷新**：重截 `live-*`（8 页 + 深色 + Toast / ⌘K / 提权面板），更新 `docs/qa/README.md` 采集时间与构建 hash。
+1. **DR-02 总览状态行**：1180 pt 下代理 / 权限值不截断，权限四态完整可读。
+2. **DR-03 工具页主按钮**：12 张动作卡默认 Secondary，消除 11 个主按钮并置。
+3. **DR-04 启动项来源分段**：6 个来源在 960–1180 pt 全部可达且有明确滚动 / 溢出提示。
+4. **DR-22 模块状态保活**：去掉 `RootView` 的 `.id(app.selection)` 或提升页面状态；验证进程检查器 / 启动项搜索 / 滚动位置在切页后保留。
+5. **DR-05 证据刷新**：重截 `live-*`（8 页 + 深色 + Toast / ⌘K / 提权面板），更新 `docs/qa/README.md` 采集时间与构建 hash。
 
-> 前 5 项属于视觉 / 交互缺陷，第 6 项属于验收证据门禁。完成后可把结论从「有条件通过」改为「通过」。
+> 前 4 项属于视觉 / 交互缺陷，第 5 项属于验收证据门禁。完成后可把结论从「有条件通过」改为「通过」。
+
+> **走查后的工作树变化（截至 04:55，未验证）**：本轮走查结束后，工作树出现了针对 DR-02 / DR-03 / DR-04 的未提交修复——`OverviewView.statusRow` 改为名称 44 pt + 值 2 行 + `layoutPriority(1)`；`ToolsView.primaryKind` 改为仅「刷新 DNS 缓存」用 Primary、其余 Secondary；`LaunchItemsView` 来源分段独占一行、六项均分并使用短标签；另把 switch tint 改为固定 sRGB 以规避非 key 窗口去色。上述改动**不在本轮 04:37 构建与 `r2-*` 截图内**，因此 P1 仍按已验构建记录；需重新 build → 重截 → 逐项关闭后再改判。
 
 ### 5.2 迭代内（P2，按收益排序）
 
@@ -372,7 +367,7 @@
 
 ### 5.3 设计验收判据（复验时逐项打勾）
 
-- [ ] 所有开关开态为琥珀轨道；键盘 / VoiceOver 值仍为「开 / 关」。
+- [ ] 在目标窗口为 key 的状态下确认开关开态为琥珀轨道；键盘 / VoiceOver 值仍为「开 / 关」（非 key 窗口灰色属系统行为，不作为缺陷）。
 - [ ] 总览系统状态四条在 1180 × 760 下完整可读，权限状态无截断。
 - [ ] 系统工具页同屏实心主按钮 ≤ 1；与总览快捷动作风格一致。
 - [ ] 启动项 6 个来源在 960 pt 最小窗口下全部可发现、可切换。
@@ -431,6 +426,23 @@
 - **浮层**：`overlay-command-palette`、`overlay-toast-stack`、`sheet-confirm-admin`、`panel-menubar`。
 - **限制留痕**：`probe-fullscreen`（锁屏全黑，不作为视觉证据）。
 
+### 6.4 QA 复验当前构建截图（`docs/qa/rerun/shots/`，11 张）
+
+| 文件 | 内容 |
+|---|---|
+| `r2-01-overview.png` | 总览（当前构建） |
+| `r2-02-processes.png` | 进程表（架构列 + 排序） |
+| `r2-03-processes-inspector.png` | 进程检查器 + CPU 口径一致性 |
+| `r2-04-proxy.png` | 代理页与修正后的凭据文案 |
+| `r2-05-wifi.png` / `r2-05b-wifi-tall.png` | Wi-Fi 默认窗口 / 完整高度（`dBm` 与 `−30` 分行） |
+| `r2-06-network.png` | 网络六 tab 完整 |
+| `r2-07-launch.png` | 启动项（开态琥珀，末项裁切仍在） |
+| `r2-08-tools.png` | 系统工具（橙色主按钮过载仍在） |
+| `r2-09-settings-live.png` | 设置（900 × 592，非 key 窗口开关去色） |
+| `r2-10-access.png` | 权限与审计 |
+
+> 这 11 张是当前构建（t9 / t10 后）最有效的视觉证据；建议由 QA 在 `docs/qa/README.md` 中登记，并标注 `live-*` 的采集时间与构建差异。
+
 ---
 
 ## 7. 最终结论
@@ -439,9 +451,9 @@
 
 SysBox 的视觉方向与大部分落地质量达到可交付水准：品牌「精密仪表台」成立，颜色 / 字体 / 间距 / 圆角 / 卡片层级稳定，深浅色对比度实测达标，侧栏 Signal Rail、Toast、命令面板、提权面板、空状态与权限降级文案均属高质量实现。**没有 P0**。
 
-必须处理的 P1 集中在三处「一眼就能看见」的体验回退——**开关开态失去琥珀 tint（DR-01）**、**总览系统状态关键值截断（DR-02）**、**系统工具页 11 个橙色主按钮过载（DR-03）**——以及启动项来源分段溢出（DR-04）、**切页后模块内状态丢失（DR-22）**。此外，**既有 `live-*` 截图早于 t8 / t9 修复，不能继续作为当前构建的验收证据（DR-05）**，需由 QA 重新采集。
+必须处理的 P1 集中在三处「一眼就能看见」的体验回退——**总览系统状态关键值截断（DR-02）**、**系统工具页 11 个橙色主按钮过载（DR-03）**、**启动项来源分段溢出（DR-04）**——以及**切页后模块内状态丢失（DR-22）**。此外，**既有 `live-*` 截图早于 t8 / t9 修复，不能继续作为当前构建的验收证据（DR-05）**，需由 QA 重新采集 / 索引（QA 已有 `r2-*` 当前构建截图，但 `docs/qa/README.md` 未索引）。
 
-完成 §5.1 的 5 项界面修复与 1 项证据刷新后，本设计验收可转为**通过**。P2 项中，DR-06 / DR-07 / DR-08 建议优先「以 Gemini 评审为准回写设计文档」，避免文档与实现长期分叉；其余按迭代节奏打磨。
+完成 §5.1 的 4 项界面修复与 1 项证据刷新后，本设计验收可转为**通过**。P2 项中，DR-06 / DR-07 / DR-08 建议优先「以 Gemini 评审为准回写设计文档」，避免文档与实现长期分叉；其余按迭代节奏打磨。
 
 ---
 
