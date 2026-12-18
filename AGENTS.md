@@ -15,6 +15,7 @@
 | [docs/design-system.md](docs/design-system.md) | SysBox 设计系统（Workbuddy UI Designer）：精密仪表台视觉概念、颜色/字体/间距令牌、壳层与组件库、图标与各页线框、可访问性 |
 | [docs/motion-spec.md](docs/motion-spec.md) | SysBox 动效规范：时长/曲线令牌、页面切换、Signal Rail、悬停/按压、数值滚动、图表、Toast 及减少动态效果降级 |
 | [docs/2026-12-19-sysbox-gemini-design-tech-review.md](docs/2026-12-19-sysbox-gemini-design-tech-review.md) | Gemini 对设计/动效/SwiftUI 技术方案的评审：总体需修改、5 个翻车点、5 个实现风险、降级策略、8 条验收判据及领队采用结论 |
+| [docs/visual-assets.md](docs/visual-assets.md) | SysBox 品牌视觉资产：Pulse Mark 应用图标设计、生成与后处理记录、AppIcon.appiconset 规格与验证 |
 
 ## Gemini 对话索引
 | 日期(UTC+8) | 模式 | 档位 | 主题 | 会话链接 | 产出 |
