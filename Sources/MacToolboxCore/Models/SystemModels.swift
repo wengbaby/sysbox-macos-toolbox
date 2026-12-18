@@ -67,8 +67,10 @@ public struct BatteryInfo: Codable, Sendable, Equatable {
     public let condition: String
     public let note: String?
     public let sampledAt: Date
+    /// 系统原始的电池 Condition（如 Normal / ServiceRecommended），用于说明口径；无系统值时 nil。
+    public let systemCondition: String?
 
-    public init(hasBattery: Bool, currentCapacityPercent: Int? = nil, isCharging: Bool = false, isPluggedIn: Bool = false, isFullyCharged: Bool = false, designCapacitymAh: Int? = nil, maxCapacitymAh: Int? = nil, healthPercent: Double? = nil, cycleCount: Int? = nil, temperatureCelsius: Double? = nil, voltageMillivolts: Int? = nil, amperageMilliamps: Int? = nil, powerWatts: Double? = nil, powerSource: String = "AC Power", condition: String = "未知", note: String? = nil, sampledAt: Date = Date()) {
+    public init(hasBattery: Bool, currentCapacityPercent: Int? = nil, isCharging: Bool = false, isPluggedIn: Bool = false, isFullyCharged: Bool = false, designCapacitymAh: Int? = nil, maxCapacitymAh: Int? = nil, healthPercent: Double? = nil, cycleCount: Int? = nil, temperatureCelsius: Double? = nil, voltageMillivolts: Int? = nil, amperageMilliamps: Int? = nil, powerWatts: Double? = nil, powerSource: String = "AC Power", condition: String = "未知", note: String? = nil, sampledAt: Date = Date(), systemCondition: String? = nil) {
         self.hasBattery = hasBattery
         self.currentCapacityPercent = currentCapacityPercent
         self.isCharging = isCharging
@@ -86,6 +88,7 @@ public struct BatteryInfo: Codable, Sendable, Equatable {
         self.condition = condition
         self.note = note
         self.sampledAt = sampledAt
+        self.systemCondition = systemCondition
     }
 
     public static let noBattery = BatteryInfo(hasBattery: false, powerSource: "AC Power", note: "未检测到内置电池（交流供电模式）")

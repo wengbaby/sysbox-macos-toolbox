@@ -48,7 +48,16 @@ public final class ToolboxStore: ObservableObject {
     @Published public var processSortAscending: Bool = false
     @Published public var processUserFilter: String? = nil
     @Published public var processOnlyOwned: Bool = false
+    @Published public var processArchitectureFilter: ProcessArchitecture? = nil
+    @Published public var cpuBasis: CPUBasis = .perCore
     @Published public internal(set) var suspendedPIDs: Set<Int32> = []
+    /// 采样模式：前台按设置间隔；后台 10–30 s 降频；暂停时不采样（D-01）。
+    @Published public internal(set) var samplingMode: SamplingMode = .foreground
+    /// 轻量进程摘要（总览/菜单栏用），即使进程页不可见也会更新。
+    @Published public internal(set) var processSummary: ProcessSummary = .empty
+    /// 进程页可见时才发布完整 `processes` 数组，避免每 2 s 全量重发布触发 SwiftUI 布局风暴（D-01）。
+    @Published public internal(set) var isProcessListPublishingEnabled: Bool = true
+    private var latestProcesses: [ProcessSample] = []
 
     /// 实时过滤 + 排序后的进程列表（供 SwiftUI Table 直接使用）。
     public var visibleProcesses: [ProcessSample] {
@@ -57,8 +66,25 @@ public final class ToolboxStore: ObservableObject {
             sortKey: processSort,
             ascending: processSortAscending,
             user: processUserFilter,
-            onlyOwnedByCurrentUser: processOnlyOwned
+            onlyOwnedByCurrentUser: processOnlyOwned,
+            architecture: processArchitectureFilter
         ).apply(to: processes)
+    }
+
+    /// 当前采样模式对应的实际间隔（暂停时为 nil）。
+    public var effectiveRefreshInterval: TimeInterval? {
+        samplingMode.interval(foregroundInterval: settingsStore.settings.refreshInterval)
+    }
+
+    /// 采样状态展示文案（侧栏/状态栏可直接使用）。
+    public var samplingIntervalDescription: String {
+        guard let interval = effectiveRefreshInterval else { return "已暂停" }
+        return "\(samplingMode.displayName) · \(String(format: "%.1f", interval))s"
+    }
+
+    /// 用于 CPU 整机归一化口径。
+    public var logicalCPUCount: Int {
+        systemInfo?.logicalCPUCount ?? ProcessInfo.processInfo.processorCount
     }
 
     public var processUsers: [String] {
@@ -201,24 +227,68 @@ public final class ToolboxStore: ObservableObject {
             if settings.autoRefreshEnabled && !isDemoMode {
                 await refreshPeriodic()
             }
-            let interval = settings.autoRefreshEnabled ? settings.refreshInterval : 1.0
-            let nanos = UInt64(max(0.1, interval) * 1_000_000_000)
-            try? await Task.sleep(nanoseconds: nanos)
+            // 暂停时用 2 s 心跳以便快速恢复；后台降频取 10–30 s；前台按设置间隔。
+            let sleepInterval: TimeInterval
+            if !settings.autoRefreshEnabled {
+                sleepInterval = 1.0
+            } else if let interval = samplingMode.interval(foregroundInterval: settings.refreshInterval) {
+                sleepInterval = interval
+            } else {
+                sleepInterval = 2.0
+            }
+            try? await Task.sleep(nanoseconds: UInt64(max(0.1, sleepInterval) * 1_000_000_000))
         }
     }
 
     /// 周期轻量刷新：进程 + 系统吞吐；每 5 个周期刷新一次 Wi-Fi 当前连接（不主动扫描）。
     func refreshPeriodic() async {
-        guard !refreshInFlight, !isDemoMode else { return }
+        guard !refreshInFlight, !isDemoMode, samplingMode.isSampling else { return }
         refreshInFlight = true
         defer { refreshInFlight = false }
         await refreshProcesses()
         await refreshThroughput()
         periodicTick += 1
-        if periodicTick % 5 == 0 {
+        // Wi-Fi 当前状态只在窗口可见时低频刷新（后台/暂停时不打扰）。
+        if samplingMode == .foreground && periodicTick % 5 == 0 {
             await refreshWiFi()
         }
         lastRefreshAt = Date()
+    }
+
+    // MARK: 采样退避（D-01）
+
+    /// 切换采样模式（前台/后台降频/暂停）。会重启自动刷新循环以立即应用新间隔。
+    public func setSamplingMode(_ mode: SamplingMode) {
+        guard samplingMode != mode else { return }
+        samplingMode = mode
+        refreshTask?.cancel()
+        refreshTask = nil
+        if settingsStore.settings.autoRefreshEnabled && !isDemoMode {
+            startAutoRefresh()
+        }
+    }
+
+    /// 根据窗口可见性设置：可见 → 前台；遮挡/最小化 → 后台降频。暂停状态不会被覆盖。
+    public func setWindowVisible(_ visible: Bool) {
+        guard samplingMode != .paused else { return }
+        setSamplingMode(visible ? .foreground : .background)
+    }
+
+    public func pauseSampling() {
+        setSamplingMode(.paused)
+    }
+
+    public func resumeSampling() {
+        setSamplingMode(.foreground)
+    }
+
+    /// 进程页可见性驱动：不可见时只更新摘要，不发布全量进程数组。
+    public func setProcessListPublishingEnabled(_ enabled: Bool) {
+        guard isProcessListPublishingEnabled != enabled else { return }
+        isProcessListPublishingEnabled = enabled
+        if enabled, !latestProcesses.isEmpty {
+            processes = latestProcesses
+        }
     }
 
     // MARK: 全量刷新
@@ -249,12 +319,17 @@ public final class ToolboxStore: ObservableObject {
     public func refreshProcesses() async {
         guard !isDemoMode else { return }
         let samples = await processSampler.sample()
-        if !samples.isEmpty {
-            processes = samples
-            errorMessage = nil
-        } else {
+        guard !samples.isEmpty else {
             errorMessage = "进程列表采集失败（ps 不可用或超时）"
+            return
         }
+        latestProcesses = samples
+        processSummary = ProcessSummary(samples: samples)
+        // 进程页不可见时停止发布全量数组，避免 1010 行 @Published 触发整树重新布局。
+        if isProcessListPublishingEnabled {
+            processes = samples
+        }
+        errorMessage = nil
     }
 
     public func refreshThroughput() async {
@@ -440,7 +515,11 @@ public final class ToolboxStore: ObservableObject {
 
     /// 填充演示数据（确定性，不访问系统）。
     public func loadDemoData() {
-        processes = DemoDataProvider.processes()
+        let demoProcesses = DemoDataProvider.processes()
+        latestProcesses = demoProcesses
+        processes = demoProcesses
+        processSummary = ProcessSummary(samples: demoProcesses)
+        samplingMode = .foreground
         throughputHistory = DemoDataProvider.throughputHistory()
         latestThroughput = DemoDataProvider.latestThroughput()
         perProcessNetwork = DemoDataProvider.perProcessNetwork()
@@ -477,6 +556,8 @@ public final class ToolboxStore: ObservableObject {
 
     private func clearDemoData() {
         processes = []
+        latestProcesses = []
+        processSummary = .empty
         throughputHistory = []
         latestThroughput = .zero
         perProcessNetwork = .unavailable(reason: "尚未采样（点击按进程网速刷新）")

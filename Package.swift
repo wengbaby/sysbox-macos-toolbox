@@ -19,7 +19,8 @@ let package = Package(
         .executableTarget(
             name: "MacToolboxApp",
             dependencies: ["MacToolboxCore"],
-            path: "Sources/MacToolboxApp"
+            path: "Sources/MacToolboxApp",
+            exclude: ["README.md"]
         ),
         .testTarget(
             name: "MacToolboxCoreTests",

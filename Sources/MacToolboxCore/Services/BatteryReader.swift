@@ -29,6 +29,48 @@ public enum PMSetBatteryParser {
     }
 }
 
+/// 电池健康度计算（纯逻辑，可单测）。
+/// 口径与系统「最大容量」一致：优先 `NominalChargeCapacity`（标称满充容量），
+/// 缺失时回退 `AppleRawMaxCapacity`；`MaxCapacity` 在 AppleSmartBattery 中通常是百分比（100），
+/// 仅当其明显为 mAh 量级（> 100）时才作为回退，避免把 100% 当容量计算。
+public enum BatteryHealthCalculator {
+    public static func maxCapacitymAh(nominal: Int?, rawMax: Int?, maxCapacity: Int?) -> Int? {
+        if let nominal, nominal > 100 { return nominal }
+        if let rawMax, rawMax > 100 { return rawMax }
+        if let maxCapacity, maxCapacity > 100 { return maxCapacity }
+        return nil
+    }
+
+    public static func healthPercent(maxCapacitymAh: Int?, designCapacitymAh: Int?) -> Double? {
+        guard let maxCapacitymAh, maxCapacitymAh > 0, let designCapacitymAh, designCapacitymAh > 0 else { return nil }
+        return Double(maxCapacitymAh) / Double(designCapacitymAh) * 100.0
+    }
+}
+
+/// 系统 Condition 映射：只翻译系统给出的值，不用健康度阈值自造结论。
+public enum BatteryConditionMapper {
+    public static func displayName(forSystemCondition raw: String?) -> String {
+        guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+            return "未知"
+        }
+        let normalized = raw
+            .lowercased()
+            .replacingOccurrences(of: " ", with: "")
+            .replacingOccurrences(of: "_", with: "")
+            .replacingOccurrences(of: "-", with: "")
+        switch normalized {
+        case "normal", "good":
+            return "正常"
+        case "servicerecommended", "service", "replace", "poor":
+            return "建议维修"
+        case "fair":
+            return "一般"
+        default:
+            return raw
+        }
+    }
+}
+
 /// 电池信息读取：IOKit `AppleSmartBattery` + IOPS 电源来源；台式机返回 noBattery 说明。
 public enum BatteryReader {
     public static func read() -> BatteryInfo {
@@ -70,7 +112,15 @@ public enum BatteryReader {
                 isPluggedIn = (state == kIOPSACPowerValue)
                 isFullyCharged = (description[kIOPSIsChargedKey] as? Bool) ?? false
                 powerSource = isPluggedIn ? "AC Power" : "Battery Power"
-                if let health = description["Battery Health"] as? String { conditionFromPS = health }
+                // 系统 Condition：IOPS 同时提供 BatteryHealth（Good 等）与 BatteryHealthCondition（可能为空）。
+                if let health = description["BatteryHealth"] as? String,
+                   !health.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    conditionFromPS = health
+                }
+                if let condition = description["BatteryHealthCondition"] as? String,
+                   !condition.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    conditionFromPS = condition
+                }
                 break
             }
         }
@@ -82,7 +132,8 @@ public enum BatteryReader {
         let design = props["DesignCapacity"] as? Int
         let rawMax = props["AppleRawMaxCapacity"] as? Int
         let nominal = props["NominalChargeCapacity"] as? Int
-        let maxCapacity = rawMax ?? nominal
+        let percentMax = props["MaxCapacity"] as? Int
+        let maxCapacity = BatteryHealthCalculator.maxCapacitymAh(nominal: nominal, rawMax: rawMax, maxCapacity: percentMax)
         let cycleCount = props["CycleCount"] as? Int
         let temperatureRaw = props["Temperature"] as? Int
         let voltage = props["Voltage"] as? Int
@@ -103,24 +154,15 @@ public enum BatteryReader {
         }
         if (props["FullyCharged"] as? Bool) == true { isFullyCharged = true }
 
-        let health: Double? = {
-            guard let design, design > 0, let maxCapacity else { return nil }
-            return Double(maxCapacity) / Double(design) * 100.0
-        }()
+        let health = BatteryHealthCalculator.healthPercent(maxCapacitymAh: maxCapacity, designCapacitymAh: design)
         let temperature: Double? = temperatureRaw.map { Double($0) / 100.0 }
         let effectiveAmperage = (amperage != nil && amperage != 0) ? amperage : instantAmperage
         var powerWatts: Double?
         if let voltage, let effectiveAmperage, voltage > 0 {
             powerWatts = abs(Double(voltage) * Double(effectiveAmperage)) / 1_000_000.0
         }
-        var condition = conditionFromPS ?? "未知"
-        if conditionFromPS == nil, let health {
-            if health < 80 {
-                condition = "建议维修（健康度低于 80%）"
-            } else {
-                condition = "正常"
-            }
-        }
+        // 状态只映射系统 Condition；系统未提供时显示「未知」，绝不用 80% 阈值自造「建议维修」。
+        let condition = BatteryConditionMapper.displayName(forSystemCondition: conditionFromPS)
         return BatteryInfo(
             hasBattery: true,
             currentCapacityPercent: percent,
@@ -137,7 +179,8 @@ public enum BatteryReader {
             powerWatts: powerWatts,
             powerSource: powerSource,
             condition: condition,
-            note: nil
+            note: "健康度 = 标称最大容量 / 设计容量（系统「最大容量」口径）；状态来自系统 Condition",
+            systemCondition: conditionFromPS
         )
     }
 }

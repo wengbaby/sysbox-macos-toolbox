@@ -162,7 +162,7 @@ public enum DemoDataProvider {
     }
 
     public static func battery() -> BatteryInfo {
-        BatteryInfo(hasBattery: true, currentCapacityPercent: 78, isCharging: false, isPluggedIn: true, isFullyCharged: false, designCapacitymAh: 8694, maxCapacitymAh: 6736, healthPercent: 77.5, cycleCount: 97, temperatureCelsius: 30.9, voltageMillivolts: 12091, amperageMilliamps: 0, powerWatts: 12.5, powerSource: "AC Power", condition: "正常", note: "演示数据")
+        BatteryInfo(hasBattery: true, currentCapacityPercent: 80, isCharging: false, isPluggedIn: true, isFullyCharged: false, designCapacitymAh: 8694, maxCapacitymAh: 6980, healthPercent: 80.3, cycleCount: 97, temperatureCelsius: 30.9, voltageMillivolts: 12091, amperageMilliamps: 0, powerWatts: 12.5, powerSource: "AC Power", condition: "正常", note: "演示数据（健康度按标称最大容量/设计容量）", systemCondition: "Normal")
     }
 
     public static func systemInfo() -> SystemInfo {

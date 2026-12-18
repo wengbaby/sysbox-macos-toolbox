@@ -2,6 +2,45 @@ import Foundation
 
 // MARK: - 进程采样
 
+/// 进程实际运行的 CPU 架构（不是可执行文件里包含的全部切片）。
+public enum ProcessArchitecture: String, Codable, Sendable, CaseIterable, Hashable {
+    case arm64
+    case x86_64
+    case unknown
+
+    public var displayName: String {
+        switch self {
+        case .arm64: return "arm64"
+        case .x86_64: return "x86_64"
+        case .unknown: return "—"
+        }
+    }
+
+    /// 排序分组：Apple Silicon → Intel → 未知。
+    public var sortRank: Int {
+        switch self {
+        case .arm64: return 0
+        case .x86_64: return 1
+        case .unknown: return 2
+        }
+    }
+}
+
+/// CPU 百分比口径：
+/// - `perCore`：单核基准（100 = 占满 1 个核心，可 > 100）；
+/// - `systemNormalized`：整机归一化（0–100，除以逻辑核数）。
+public enum CPUBasis: String, Codable, Sendable, CaseIterable {
+    case perCore
+    case systemNormalized
+
+    public var displayName: String {
+        switch self {
+        case .perCore: return "单核基准"
+        case .systemNormalized: return "整机归一化"
+        }
+    }
+}
+
 public struct ProcessSample: Identifiable, Codable, Sendable, Equatable, Hashable {
     public let id: Int32
     public var pid: Int32
@@ -23,6 +62,10 @@ public struct ProcessSample: Identifiable, Codable, Sendable, Equatable, Hashabl
     /// 关键进程护栏：不可终止/挂起。
     public var isProtected: Bool
     public var protectionReason: String?
+    /// 进程实际运行架构（由 `proc_pidinfo(PROC_PIDARCHINFO)` / `sysctl KERN_PROC_PID` / Mach-O 头回退读取）。
+    public var architecture: ProcessArchitecture
+    /// 是否在 Apple Silicon 上以 Rosetta 2 翻译运行（x86_64 切片 + 宿主 arm64）。
+    public var isTranslated: Bool
 
     public init(
         pid: Int32,
@@ -38,7 +81,9 @@ public struct ProcessSample: Identifiable, Codable, Sendable, Equatable, Hashabl
         startTime: Date? = nil,
         isOwnedByCurrentUser: Bool = false,
         isProtected: Bool = false,
-        protectionReason: String? = nil
+        protectionReason: String? = nil,
+        architecture: ProcessArchitecture = .unknown,
+        isTranslated: Bool = false
     ) {
         self.id = pid
         self.pid = pid
@@ -55,6 +100,28 @@ public struct ProcessSample: Identifiable, Codable, Sendable, Equatable, Hashabl
         self.isOwnedByCurrentUser = isOwnedByCurrentUser
         self.isProtected = isProtected
         self.protectionReason = protectionReason
+        self.architecture = architecture
+        self.isTranslated = isTranslated
+    }
+
+    /// 架构展示文案：x86_64 + Rosetta 时明确标注。
+    public var architectureSummary: String {
+        switch architecture {
+        case .arm64: return "arm64"
+        case .x86_64: return isTranslated ? "x86_64 (Rosetta 2)" : "x86_64"
+        case .unknown: return "—"
+        }
+    }
+
+    /// 按指定 CPU 口径返回百分比。
+    public func cpuPercent(basis: CPUBasis, logicalCPUCount: Int) -> Double {
+        switch basis {
+        case .perCore:
+            return cpuPercent
+        case .systemNormalized:
+            guard logicalCPUCount > 0 else { return 0 }
+            return cpuPercent / Double(logicalCPUCount)
+        }
     }
 }
 
@@ -66,6 +133,7 @@ public enum ProcessSortKey: String, Sendable, CaseIterable, Codable {
     case name
     case pid
     case user
+    case architecture
 
     public var displayName: String {
         switch self {
@@ -74,6 +142,7 @@ public enum ProcessSortKey: String, Sendable, CaseIterable, Codable {
         case .name: return "名称"
         case .pid: return "PID"
         case .user: return "用户"
+        case .architecture: return "架构"
         }
     }
 }
@@ -84,13 +153,15 @@ public struct ProcessFilter: Sendable, Equatable {
     public var ascending: Bool
     public var user: String?
     public var onlyOwnedByCurrentUser: Bool
+    public var architecture: ProcessArchitecture?
 
-    public init(searchText: String = "", sortKey: ProcessSortKey = .cpu, ascending: Bool = false, user: String? = nil, onlyOwnedByCurrentUser: Bool = false) {
+    public init(searchText: String = "", sortKey: ProcessSortKey = .cpu, ascending: Bool = false, user: String? = nil, onlyOwnedByCurrentUser: Bool = false, architecture: ProcessArchitecture? = nil) {
         self.searchText = searchText
         self.sortKey = sortKey
         self.ascending = ascending
         self.user = user
         self.onlyOwnedByCurrentUser = onlyOwnedByCurrentUser
+        self.architecture = architecture
     }
 
     /// 纯函数：过滤 + 排序（排序稳定：主键相同按 PID 升序）。
@@ -99,11 +170,13 @@ public struct ProcessFilter: Sendable, Equatable {
         var filtered = samples.filter { sample in
             if let user, sample.user != user { return false }
             if onlyOwnedByCurrentUser && !sample.isOwnedByCurrentUser { return false }
+            if let architecture, sample.architecture != architecture { return false }
             if query.isEmpty { return true }
             if sample.name.lowercased().contains(query) { return true }
             if String(sample.pid).contains(query) { return true }
             if sample.user.lowercased().contains(query) { return true }
             if sample.commandPath.lowercased().contains(query) { return true }
+            if sample.architectureSummary.lowercased().contains(query) { return true }
             return false
         }
         filtered.sort { lhs, rhs in
@@ -121,6 +194,9 @@ public struct ProcessFilter: Sendable, Equatable {
                 primary = lhs.pid == rhs.pid ? .orderedSame : (lhs.pid < rhs.pid ? .orderedAscending : .orderedDescending)
             case .user:
                 primary = lhs.user.localizedCaseInsensitiveCompare(rhs.user)
+            case .architecture:
+                if lhs.architecture.sortRank == rhs.architecture.sortRank { primary = .orderedSame }
+                else { primary = lhs.architecture.sortRank < rhs.architecture.sortRank ? .orderedAscending : .orderedDescending }
             }
             if primary == .orderedSame {
                 return lhs.pid < rhs.pid
@@ -128,6 +204,100 @@ public struct ProcessFilter: Sendable, Equatable {
             return ascending ? primary == .orderedAscending : primary == .orderedDescending
         }
         return filtered
+    }
+}
+
+// MARK: - 轻量摘要（避免全量进程发布触发 SwiftUI 布局风暴）
+
+public struct ProcessSummaryEntry: Identifiable, Codable, Sendable, Equatable, Hashable {
+    public let id: Int32
+    public let pid: Int32
+    public let name: String
+    public let cpuPercent: Double
+    public let memoryBytes: UInt64
+    public let architectureSummary: String
+
+    public init(sample: ProcessSample) {
+        self.id = sample.pid
+        self.pid = sample.pid
+        self.name = sample.name
+        self.cpuPercent = sample.cpuPercent
+        self.memoryBytes = sample.memoryBytes
+        self.architectureSummary = sample.architectureSummary
+    }
+}
+
+/// 进程采样摘要：仅含标量与 Top N，供状态栏/菜单栏/总览页使用。
+/// 进程页不可见时可停止发布 `processes` 全量数组，只更新摘要。
+public struct ProcessSummary: Codable, Sendable, Equatable {
+    public let totalCount: Int
+    public let currentUserCount: Int
+    public let protectedCount: Int
+    public let totalCPUPercent: Double
+    public let totalMemoryBytes: UInt64
+    public let totalFootprintBytes: UInt64
+    public let architectureCounts: [String: Int]
+    public let topCPU: [ProcessSummaryEntry]
+    public let topMemory: [ProcessSummaryEntry]
+    public let sampledAt: Date
+
+    public static let empty = ProcessSummary(samples: [], sampledAt: Date(timeIntervalSince1970: 0))
+
+    public init(samples: [ProcessSample], topLimit: Int = 5, sampledAt: Date = Date()) {
+        self.totalCount = samples.count
+        self.currentUserCount = samples.filter { $0.isOwnedByCurrentUser }.count
+        self.protectedCount = samples.filter { $0.isProtected }.count
+        self.totalCPUPercent = samples.reduce(0) { $0 + $1.cpuPercent }
+        self.totalMemoryBytes = samples.reduce(0) { $0 &+ $1.memoryBytes }
+        self.totalFootprintBytes = samples.reduce(0) { $0 &+ ($1.footprintBytes ?? 0) }
+        var counts: [String: Int] = [:]
+        for sample in samples {
+            counts[sample.architecture.rawValue, default: 0] += 1
+        }
+        self.architectureCounts = counts
+        let limit = max(0, topLimit)
+        self.topCPU = samples
+            .sorted { $0.cpuPercent == $1.cpuPercent ? $0.pid < $1.pid : $0.cpuPercent > $1.cpuPercent }
+            .prefix(limit)
+            .map(ProcessSummaryEntry.init(sample:))
+        self.topMemory = samples
+            .sorted { $0.memoryBytes == $1.memoryBytes ? $0.pid < $1.pid : $0.memoryBytes > $1.memoryBytes }
+            .prefix(limit)
+            .map(ProcessSummaryEntry.init(sample:))
+        self.sampledAt = sampledAt
+    }
+}
+
+// MARK: - 采样模式（遮挡/最小化/暂停降频）
+
+public enum SamplingMode: String, Codable, Sendable, CaseIterable {
+    /// 窗口可见：按设置间隔采样（0.5–30 s）。
+    case foreground
+    /// 窗口遮挡/最小化：10–30 s 降频。
+    case background
+    /// 暂停采样（屏幕熄灭/用户暂停/低电量策略）。
+    case paused
+
+    public var displayName: String {
+        switch self {
+        case .foreground: return "采样中"
+        case .background: return "后台降频"
+        case .paused: return "已暂停"
+        }
+    }
+
+    public var isSampling: Bool { self != .paused }
+
+    /// 实际采样间隔；`paused` 返回 nil。
+    public func interval(foregroundInterval: TimeInterval) -> TimeInterval? {
+        switch self {
+        case .foreground:
+            return min(max(foregroundInterval, 0.5), 30)
+        case .background:
+            return min(30, max(10, foregroundInterval * 5))
+        case .paused:
+            return nil
+        }
     }
 }
 

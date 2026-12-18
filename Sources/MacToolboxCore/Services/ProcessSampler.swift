@@ -9,19 +9,27 @@ public final class ProcessSampler: @unchecked Sendable {
     private let ownUID: uid_t
     private var previous: [Int32: (start: TimeInterval, cpuNanos: UInt64, at: TimeInterval)] = [:]
     private let lock = NSLock()
+    private let architectureReader: ProcessArchitectureReader
 
     public static let psArguments = ["-axo", "pid=,ppid=,uid=,user=,%cpu=,rss=,etime=,comm="]
 
-    public init(executor: any SystemCommandExecuting = SafeProcessRunner.shared, ownPID: Int32 = getpid(), ownUID: uid_t = getuid()) {
+    public init(
+        executor: any SystemCommandExecuting = SafeProcessRunner.shared,
+        ownPID: Int32 = getpid(),
+        ownUID: uid_t = getuid(),
+        architectureReader: ProcessArchitectureReader = ProcessArchitectureReader()
+    ) {
         self.executor = executor
         self.ownPID = ownPID
         self.ownUID = ownUID
+        self.architectureReader = architectureReader
     }
 
     public func reset() {
-        lock.lock()
-        previous.removeAll()
-        lock.unlock()
+        lock.withLock {
+            previous.removeAll()
+        }
+        architectureReader.invalidate()
     }
 
     /// 采集一次全量进程。失败时返回空数组（调用方保留上一次成功列表并展示错误）。
@@ -76,9 +84,7 @@ public final class ProcessSampler: @unchecked Sendable {
 
             if hasLibprocTask {
                 let cpuNanos = task.pti_total_user &+ task.pti_total_system
-                lock.lock()
-                let prev = previous[row.pid]
-                lock.unlock()
+                let prev = lock.withLock { previous[row.pid] }
                 if let prev, abs(prev.start - startInterval) < 1.0 {
                     let dt = nowInterval - prev.at
                     if dt > 0.01 {
@@ -92,6 +98,11 @@ public final class ProcessSampler: @unchecked Sendable {
 
             let owned = row.uid == UInt32(ownUID)
             let reason = ProcessGuard.protectionReason(pid: row.pid, name: name, ownPID: ownPID)
+            let architecture = architectureReader.architecture(
+                forProcess: row.pid,
+                executablePath: row.commandPath,
+                startTime: startInterval
+            )
             var sample = ProcessSample(
                 pid: row.pid,
                 parentPID: row.ppid,
@@ -106,14 +117,16 @@ public final class ProcessSampler: @unchecked Sendable {
                 startTime: Date(timeIntervalSince1970: startInterval),
                 isOwnedByCurrentUser: owned,
                 isProtected: reason != nil,
-                protectionReason: reason
+                protectionReason: reason,
+                architecture: architecture.architecture,
+                isTranslated: architecture.isTranslated
             )
             sample.uid = row.uid
             samples.append(sample)
         }
-        lock.lock()
-        previous = newPrevious
-        lock.unlock()
+        lock.withLock {
+            previous = newPrevious
+        }
         return samples
     }
 
@@ -125,6 +138,8 @@ public final class ProcessSampler: @unchecked Sendable {
         guard let row = rows.first(where: { $0.pid == pid }) else { return nil }
         let name = PSOutputParser.displayName(forCommand: row.commandPath, pid: pid)
         let reason = ProcessGuard.protectionReason(pid: pid, name: name, ownPID: ownPID)
+        let startTime = Date().timeIntervalSince1970 - row.elapsedSeconds
+        let architecture = architectureReader.architecture(forProcess: pid, executablePath: row.commandPath, startTime: startTime)
         return ProcessSample(
             pid: row.pid,
             parentPID: row.ppid,
@@ -134,10 +149,12 @@ public final class ProcessSampler: @unchecked Sendable {
             uid: row.uid,
             cpuPercent: row.cpuPercent,
             memoryBytes: row.rssKilobytes * 1024,
-            startTime: Date(timeIntervalSince1970: Date().timeIntervalSince1970 - row.elapsedSeconds),
+            startTime: Date(timeIntervalSince1970: startTime),
             isOwnedByCurrentUser: row.uid == UInt32(ownUID),
             isProtected: reason != nil,
-            protectionReason: reason
+            protectionReason: reason,
+            architecture: architecture.architecture,
+            isTranslated: architecture.isTranslated
         )
     }
 }
