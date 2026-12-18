@@ -70,6 +70,9 @@ enum SBColor {
         static let pressed  = Color.sb(light: 0xD95A0E, dark: 0xD95A0E)
         static let text     = Color.sb(light: 0xB5470B, dark: 0xFFAA6B)
         static let focusRing = Color.sb(light: 0xB5470B, dark: 0xFFAA6B)
+        /// 原生 switch 的 tint：使用固定 sRGB（而非动态 NSColor），避免 macOS 26 在非 key 窗口
+        /// 或动态颜色解析路径下把开态轨道退化成中性灰（设计验收 DR-01）。
+        static let switchTint = Color(sbHex: 0xF2711C)
         /// 可交互卡片 hover 描边：浅 #F2711C @40%，深 #FF8F45 @40%
         static let border   = Color.sb(light: 0xF2711C, dark: 0xFF8F45, alpha: 0.40)
         /// 可交互卡片按下底色（浅琥珀 8% / 深琥珀 10%）

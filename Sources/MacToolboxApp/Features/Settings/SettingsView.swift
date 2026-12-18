@@ -206,6 +206,12 @@ struct SettingsView: View {
                 settingsRow(title: "启动行为 / 关闭窗口", subtitle: "主窗口关闭后可从菜单栏重新打开；应用不自动退出，采样在窗口不可见时由核心层调度") {
                     EmptyView()
                 }
+                SBDivider(inset: 14)
+                settingsRow(title: "页面状态与性能（设计验收 DR-22）", subtitle: "为控制前台 CPU 与内存，切换模块时只挂载当前页；进程选中/检查器、启动项搜索与筛选、Wi‑Fi 频段/搜索、网络与工具标签会保留，页面滚动位置与代理编辑草稿会重置。") {
+                    Image(systemName: "gauge.with.dots.needle.33percent")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(SBColor.text.tertiary)
+                }
             }
         }
     }

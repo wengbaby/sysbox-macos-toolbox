@@ -210,35 +210,48 @@ struct OverviewView: View {
 
     private func statusRow(symbol: String, color: Color, name: String, value: String, trailing: String?, trailingKind: SBStatusKind = .neutral, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: SBSpace.s2_5) {
+            HStack(alignment: .top, spacing: SBSpace.s2_5) {
                 Image(systemName: symbol)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(color)
                     .frame(width: 16, height: 16)
+                    .padding(.top, 2)
+                // 设计验收 DR-02：名称收窄到 44 pt，值允许 2 行并优先占用剩余宽度；
+                // 权限 / 代理等长值不再被截成「未…」。
                 Text(name)
                     .font(SBFont.bodyMedium)
                     .foregroundStyle(SBColor.text.secondary)
-                    .frame(width: 52, alignment: .leading)
+                    .frame(width: 44, alignment: .leading)
+                    .padding(.top, 1)
                 Text(value)
                     .font(SBFont.monoM)
                     .foregroundStyle(SBColor.text.primary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Spacer(minLength: SBSpace.s2)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
+                Spacer(minLength: SBSpace.s1)
                 if let trailing {
                     Text(trailing)
                         .font(SBFont.caption)
                         .foregroundStyle(trailingKind == .warning ? SBColor.status.warning.text : SBColor.text.tertiary)
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.top, 1)
                 }
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(SBColor.text.tertiary)
+                    .padding(.top, 3)
             }
-            .frame(height: 34)
+            .padding(.vertical, 5)
+            .frame(minHeight: 36)
             .contentShape(Rectangle())
         }
         .buttonStyle(SBRowHoverButtonStyle())
+        .help([name, value, trailing].compactMap { $0 }.joined(separator: " · "))
+        .accessibilityLabel(name)
+        .accessibilityValue([value, trailing].compactMap { $0 }.joined(separator: "，"))
     }
 
     private var wifiStatusRow: some View {

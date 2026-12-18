@@ -16,6 +16,7 @@ struct AccessAuditView: View {
     @State private var confirm: SBConfirmRequest? = nil
     @State private var didLoad = false
     @State private var focusSearchFlag = false
+    @State private var didRestorePageState = false
 
     private var moduleOptions: [String] {
         ["全部模块"] + Array(Set(store.auditEntries.map(\.module))).sorted()
@@ -48,6 +49,18 @@ struct AccessAuditView: View {
             guard !didLoad else { return }
             didLoad = true
             await store.refreshPermissions()
+        }
+        .onAppear {
+            guard !didRestorePageState else { return }
+            didRestorePageState = true
+            searchText = app.accessSearchText
+            moduleFilter = app.accessModuleFilter
+            resultFilter = app.accessResultFilter
+        }
+        .onDisappear {
+            app.accessSearchText = searchText
+            app.accessModuleFilter = moduleFilter
+            app.accessResultFilter = resultFilter
         }
         .onChange(of: appSearchToken) { _, _ in focusSearchFlag = true }
         .onChange(of: appRefreshToken) { _, _ in sbRun { await store.refreshPermissions() } }

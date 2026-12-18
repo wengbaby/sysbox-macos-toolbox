@@ -24,6 +24,7 @@ struct LaunchItemsView: View {
     @State private var signatureCache: [String: String] = [:]
     @State private var focusSearchFlag = false
     @State private var didLoad = false
+    @State private var didRestorePageState = false
 
     private var filtered: [LaunchItem] {
         var list = store.launchItems
@@ -77,6 +78,28 @@ struct LaunchItemsView: View {
             didLoad = true
             await store.refreshLaunchItems()
         }
+        .onAppear {
+            guard !didRestorePageState else { return }
+            didRestorePageState = true
+            scopeFilter = app.launchScopeFilter
+            searchText = app.launchSearchText
+            thirdPartyOnly = app.launchThirdPartyOnly
+            orphanedOnly = app.launchOrphanedOnly
+            runningOnly = app.launchRunningOnly
+            recentOnly = app.launchRecentOnly
+            selectedID = app.launchSelectedID
+            inspectorShown = app.launchInspectorShown
+        }
+        .onDisappear {
+            app.launchScopeFilter = scopeFilter
+            app.launchSearchText = searchText
+            app.launchThirdPartyOnly = thirdPartyOnly
+            app.launchOrphanedOnly = orphanedOnly
+            app.launchRunningOnly = runningOnly
+            app.launchRecentOnly = recentOnly
+            app.launchSelectedID = selectedID
+            app.launchInspectorShown = inspectorShown
+        }
         .onChange(of: app.searchFocusToken) { _, _ in focusSearchFlag = true }
         .onChange(of: app.refreshToken) { _, _ in sbRun { await store.refreshLaunchItems() } }
         .sheet(item: $confirm) { request in SBConfirmSheet(request: request) }
@@ -89,35 +112,30 @@ struct LaunchItemsView: View {
 
     private var controlsBar: some View {
         VStack(alignment: .leading, spacing: SBSpace.s2_5) {
+            // 设计验收 DR-04：来源分段独占一行、均分宽度并使用短标签；960 pt 最小窗口下
+            // 六个来源全部可见，不再依赖横向 ScrollView（旧实现末项被裁且无滚动提示）。
+            SBSegmentedTabs(options: scopeOptions,
+                            selection: Binding(get: { scopeFilter?.rawValue ?? "all" }, set: { newValue in
+                                scopeFilter = LaunchItemScope(rawValue: newValue)
+                            }),
+                            fillWidth: true)
             HStack(spacing: SBSpace.s2) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    SBSegmentedTabs(options: scopeOptions, selection: Binding(get: { scopeFilter?.rawValue ?? "all" }, set: { newValue in
-                        scopeFilter = LaunchItemScope(rawValue: newValue)
-                    }))
-                }
+                SBChip(title: "第三方", count: count(thirdParty: true), isSelected: thirdPartyOnly) { thirdPartyOnly.toggle() }
+                SBChip(title: "失效项", count: count(orphaned: true), isSelected: orphanedOnly) { orphanedOnly.toggle() }
+                SBChip(title: "运行中", count: count(running: true), isSelected: runningOnly) { runningOnly.toggle() }
+                SBChip(title: "最近新增", count: count(recent: true), isSelected: recentOnly) { recentOnly.toggle() }
                 Spacer(minLength: SBSpace.s2)
-                SBSearchField(placeholder: "搜索 label / 路径…", text: $searchText, width: 220, focusTrigger: focusSearchFlag) { focusSearchFlag = false }
+                SBSearchField(placeholder: "搜索 label / 路径…", text: $searchText, width: 200, focusTrigger: focusSearchFlag) { focusSearchFlag = false }
                 SBIconButton(systemImage: "arrow.clockwise", label: "刷新启动项", help: "重新枚举六类来源（⌘R）") {
                     sbRun { await store.refreshLaunchItems() }
                 }
-                SBButton(title: "打开登录项设置", systemImage: "arrow.up.right.square", kind: .secondary, size: .small) {
-                    store.openLoginItemsSettings()
-                }
             }
-            HStack(spacing: SBSpace.s2) {
-                Text("筛选")
-                    .font(SBFont.caption)
-                    .foregroundStyle(SBColor.text.tertiary)
-                SBChip(title: "仅第三方", count: count(thirdParty: true), isSelected: thirdPartyOnly) { thirdPartyOnly.toggle() }
-                SBChip(title: "仅失效项", count: count(orphaned: true), isSelected: orphanedOnly) { orphanedOnly.toggle() }
-                SBChip(title: "仅运行中", count: count(running: true), isSelected: runningOnly) { runningOnly.toggle() }
-                SBChip(title: "仅最近新增", count: count(recent: true), isSelected: recentOnly) { recentOnly.toggle() }
-                Spacer(minLength: SBSpace.s2)
-                Text(summaryText)
-                    .font(SBFont.caption)
-                    .foregroundStyle(SBColor.text.tertiary)
-                    .lineLimit(1)
-            }
+            Text(summaryText)
+                .font(SBFont.caption)
+                .foregroundStyle(SBColor.text.tertiary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, SBSpace.s6)
         .padding(.top, SBSpace.s4)
@@ -134,11 +152,11 @@ struct LaunchItemsView: View {
 
     private func scopeShortName(_ scope: LaunchItemScope) -> String {
         switch scope {
-        case .userAgent: return "用户 Agents"
-        case .globalAgent: return "全局 Agents"
-        case .globalDaemon: return "全局 Daemons"
-        case .systemAgent: return "系统 Agents"
-        case .systemDaemon: return "系统 Daemons"
+        case .userAgent: return "用户 Agent"
+        case .globalAgent: return "全局 Agent"
+        case .globalDaemon: return "全局 Daemon"
+        case .systemAgent: return "系统 Agent"
+        case .systemDaemon: return "系统 Daemon"
         }
     }
 

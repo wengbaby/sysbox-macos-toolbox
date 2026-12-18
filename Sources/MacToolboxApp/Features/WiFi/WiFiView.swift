@@ -20,6 +20,7 @@ struct WiFiView: View {
     @State private var didLoad = false
     @State private var didAutoPickBand = false
     @State private var focusSearchFlag = false
+    @State private var didRestorePageState = false
 
     private var wifi: WiFiSnapshot { store.wifi }
     private var current: WiFiCurrentInfo? { wifi.current }
@@ -68,6 +69,16 @@ struct WiFiView: View {
                 rssiHistory.append(Double(rssi))
                 if rssiHistory.count > 30 { rssiHistory.removeFirst(rssiHistory.count - 30) }
             }
+        }
+        .onAppear {
+            guard !didRestorePageState else { return }
+            didRestorePageState = true
+            band = app.wifiBand
+            searchText = app.wifiSearchText
+        }
+        .onDisappear {
+            app.wifiBand = band
+            app.wifiSearchText = searchText
         }
         .onChange(of: app.refreshToken) { _, _ in sbRun { await store.refreshWiFi() } }
         .onChange(of: app.searchFocusToken) { _, _ in focusSearchFlag = true }

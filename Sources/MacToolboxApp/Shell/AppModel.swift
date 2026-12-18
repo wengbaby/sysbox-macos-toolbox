@@ -2,6 +2,7 @@
 
 import SwiftUI
 import Observation
+import MacToolboxCore
 
 enum NetworkTab: String, CaseIterable, Hashable, Identifiable {
     case interfaces = "接口"
@@ -58,6 +59,27 @@ final class AppModel {
     var pendingNetworkTab: NetworkTab? = nil
     var pendingNetworkPortFilter: String? = nil
     var pendingToolsTab: ToolsTab? = nil
+
+    // DR-22：切换模块时页面被销毁，仅保留这些轻量上下文；不恢复隐藏页常驻。
+    var processHighCPUOnly = false
+    var processSelectedPID: Int32? = nil
+    var processInspectorShown = false
+
+    var launchScopeFilter: LaunchItemScope? = nil
+    var launchSearchText = ""
+    var launchThirdPartyOnly = false
+    var launchOrphanedOnly = false
+    var launchRunningOnly = false
+    var launchRecentOnly = false
+    var launchSelectedID: String? = nil
+    var launchInspectorShown = false
+
+    var wifiBand: SBWiFiBand = .ghz5
+    var wifiSearchText = ""
+
+    var accessSearchText = ""
+    var accessModuleFilter = "全部模块"
+    var accessResultFilter = "全部结果"
 
     /// 菜单栏常驻开关（UserDefaults 持久化；由 MenuBarExtra isInserted 绑定）。
     var menuBarEnabled: Bool = (UserDefaults.standard.object(forKey: "sysbox.menuBarEnabled") as? Bool) ?? true {

@@ -21,6 +21,7 @@ struct ProcessesView: View {
     @State private var tableWidth: CGFloat = 900
     @State private var rows: [ProcessSample] = []
     @State private var highCPUCount: Int = 0
+    @State private var didRestorePageState = false
 
     private var highCPUThreshold: Double {
         if store.cpuBasis == .perCore { return 20 }
@@ -76,17 +77,9 @@ struct ProcessesView: View {
             inspector
                 .inspectorColumnWidth(min: 320, ideal: 360, max: 380)
         }
-        .onAppear {
-            store.setProcessListPublishingEnabled(true)
-            refreshRows()
-            Task { await store.refreshProcesses() }
-            handlePendingPID()
-            if !didInitialNetworkSample {
-                didInitialNetworkSample = true
-                samplePerProcessNetwork()
-            }
-        }
+        .onAppear { handlePageAppear() }
         .onDisappear {
+            savePageState()
             // 进程页不可见：停止发布 1000+ 行全量数组，只保留核心层轻量摘要（QA D-01）。
             store.setProcessListPublishingEnabled(false)
         }
@@ -114,6 +107,30 @@ struct ProcessesView: View {
         .sheet(item: $confirm) { request in
             SBConfirmSheet(request: request)
         }
+    }
+
+    private func handlePageAppear() {
+        if !didRestorePageState {
+            didRestorePageState = true
+            highCPUOnly = app.processHighCPUOnly
+            selectedPID = app.processSelectedPID
+            inspectorShown = app.processInspectorShown
+        }
+        store.setProcessListPublishingEnabled(true)
+        refreshRows()
+        Task { await store.refreshProcesses() }
+        handlePendingPID()
+        if !didInitialNetworkSample {
+            didInitialNetworkSample = true
+            samplePerProcessNetwork()
+        }
+    }
+
+    /// DR-22：把页内上下文存入 AppModel，返回时恢复（不恢复隐藏页常驻）。
+    private func savePageState() {
+        app.processHighCPUOnly = highCPUOnly
+        app.processSelectedPID = selectedPID
+        app.processInspectorShown = inspectorShown
     }
 
     // MARK: - 筛选条
@@ -213,6 +230,15 @@ struct ProcessesView: View {
                 .onChange(of: highlightPID) { _, newValue in
                     guard newValue != nil else { return }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { highlightPID = nil }
+                }
+                .onAppear {
+                    // 轻量滚动位置恢复：回到上次选中行（不引入常驻页面或全局滚动监听）。
+                    guard let pid = selectedPID else { return }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+                            proxy.scrollTo(pid, anchor: .center)
+                        }
+                    }
                 }
             }
             Rectangle().fill(SBColor.border.hairline).frame(height: 1)

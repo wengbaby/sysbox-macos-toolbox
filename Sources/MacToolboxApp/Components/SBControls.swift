@@ -225,7 +225,7 @@ struct SBToggle: View {
             }))
             .labelsHidden()
             .toggleStyle(.switch)
-            .tint(SBColor.accent.fill)
+            .tint(SBColor.accent.switchTint)
             .disabled(!isEnabled)
             .opacity(isEnabled ? 1 : 0.45)
             .overlay {

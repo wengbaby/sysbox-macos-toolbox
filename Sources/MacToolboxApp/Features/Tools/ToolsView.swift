@@ -230,7 +230,7 @@ struct QuickActionsTab: View {
         case .toggleHiddenFiles: return store.hiddenFilesShown ? "切换为隐藏" : "切换为显示"
         case .toggleSleepInhibit: return isSleepActive ? "结束防休眠" : "开启防休眠"
         case .showMemoryPressure: return "读取内存压力"
-        case .flushDNSCache: return "授权并刷新…"
+        case .flushDNSCache: return "刷新 DNS…"
         default: return "执行"
         }
     }
@@ -245,7 +245,8 @@ struct QuickActionsTab: View {
     }
 
     private func primaryKind(for action: QuickActionKind) -> SBButtonKind {
-        action.requiresAdminAuthorization ? .secondary : .primary
+        // 设计验收 DR-03：一屏只允许一个实心琥珀主操作；其余全部 Secondary/Ghost。
+        action == .flushDNSCache ? .primary : .secondary
     }
 
     private func helpText(for action: QuickActionKind) -> String {
