@@ -14,8 +14,10 @@
 | [docs/architecture-business.md](docs/architecture-business.md) | 业务架构（Workbuddy 许边界）：范围与 D1–D5 决策、业务域地图、47 项功能清单、关键业务流程、权限分级 L0–L3、隐私与降级矩阵、版本路线 |
 | [docs/design-system.md](docs/design-system.md) | SysBox 设计系统（Workbuddy UI Designer）：精密仪表台视觉概念、颜色/字体/间距令牌、壳层与组件库、图标与各页线框、可访问性 |
 | [docs/motion-spec.md](docs/motion-spec.md) | SysBox 动效规范：时长/曲线令牌、页面切换、Signal Rail、悬停/按压、数值滚动、图表、Toast 及减少动态效果降级 |
+| [docs/2026-12-19-sysbox-gemini-design-tech-review.md](docs/2026-12-19-sysbox-gemini-design-tech-review.md) | Gemini 对设计/动效/SwiftUI 技术方案的评审：总体需修改、5 个翻车点、5 个实现风险、降级策略、8 条验收判据及领队采用结论 |
 
 ## Gemini 对话索引
 | 日期(UTC+8) | 模式 | 档位 | 主题 | 会话链接 | 产出 |
 |---|---|---|---|---|---|
 | 2026-12-19 02:01 | prd | Helium+高 | macOS 原生系统工具箱 PRD（SysBox） | [打开](https://gemini.google.com/app/5eb05d3eb5a33622) | [docs/2026-12-19-macos-toolbox-prd.md](docs/2026-12-19-macos-toolbox-prd.md) |
+| 2026-12-19 02:22 | ask | Helium+高 | SysBox 设计/动效/SwiftUI 技术方案评审 | [打开](https://gemini.google.com/app/8fcb4e6ae4ec11bd) | [docs/2026-12-19-sysbox-gemini-design-tech-review.md](docs/2026-12-19-sysbox-gemini-design-tech-review.md) |
