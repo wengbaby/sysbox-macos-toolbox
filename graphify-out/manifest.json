@@ -606,21 +606,1191 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1797616378.6177292,
-    "seen": 1797616405.210818,
-    "ast_hash": "c9c5331ea8ca3312e5f1e1ce10ff3959",
+    "mtime": 1797628146.8649461,
+    "seen": 1797628242.768158,
+    "ast_hash": "e3c4545d3a03a0e9f7671e5e0146beed",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797616378.617482,
-    "seen": 1797616405.210819,
-    "ast_hash": "0822bfac8e65055d1e498fb16bcc8b67",
+    "mtime": 1797628004.794279,
+    "seen": 1797628242.768159,
+    "ast_hash": "5627f3e88b22c035b28d7f6757e9fb79",
     "semantic_hash": ""
   },
   "docs/README.md": {
     "mtime": 1797616378.617806,
     "seen": 1797616405.2108202,
     "ast_hash": "2b876d6178d259e467c70bd53234d0ad",
+    "semantic_hash": ""
+  },
+  "Package.swift": {
+    "mtime": 1797622306.8631158,
+    "seen": 1797628242.768012,
+    "ast_hash": "9dda243cb585c48528e4f99293430225",
+    "semantic_hash": ""
+  },
+  "Resources/Assets.xcassets/AppIcon.appiconset/Contents.json": {
+    "mtime": 1797618236.4090462,
+    "seen": 1797628242.768013,
+    "ast_hash": "15d485b165803d71a9c763f102fedd2c",
+    "semantic_hash": ""
+  },
+  "Resources/Assets.xcassets/Contents.json": {
+    "mtime": 1797618236.4091845,
+    "seen": 1797628242.7680142,
+    "ast_hash": "ee613c71a35a7100f8a141a67180f5a7",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Components/Charts/SBCharts.swift": {
+    "mtime": 1797627877.739052,
+    "seen": 1797628242.7680151,
+    "ast_hash": "fbc52ef985b5878f78993260f8604408",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Components/SBButton.swift": {
+    "mtime": 1797627877.738933,
+    "seen": 1797628242.7680159,
+    "ast_hash": "98f6d1951d7353f0ebc371610f26cb50",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Components/SBCard.swift": {
+    "mtime": 1797627877.739071,
+    "seen": 1797628242.7680168,
+    "ast_hash": "7ccb6264027579c572e21044246bcac9",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Components/SBConfirmSheet.swift": {
+    "mtime": 1797627877.738893,
+    "seen": 1797628242.7680168,
+    "ast_hash": "5d15f13cc7dbc91cedcccc26f83e0a53",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Components/SBControls.swift": {
+    "mtime": 1797627877.73891,
+    "seen": 1797628242.768018,
+    "ast_hash": "1c06900c671cd42dfd5d54013969be94",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Components/SBFeedback.swift": {
+    "mtime": 1797627877.738875,
+    "seen": 1797628242.768019,
+    "ast_hash": "57c3be4cef50c46be4535df6429ec77f",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Components/SBNumericText.swift": {
+    "mtime": 1797627877.739212,
+    "seen": 1797628242.76802,
+    "ast_hash": "3ed32d0676d556bf18afd4a4c49cd337",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Components/SBToast.swift": {
+    "mtime": 1797627877.739191,
+    "seen": 1797628242.768021,
+    "ast_hash": "ea25bcd3fbcd824c1dc0e2a38ca4e97c",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/DesignSystem/DesignTokens.swift": {
+    "mtime": 1797627877.73711,
+    "seen": 1797628242.768022,
+    "ast_hash": "3755d0bc701f6e17028af500c436f184",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/DesignSystem/SBEnvironment.swift": {
+    "mtime": 1797627877.737048,
+    "seen": 1797628242.768022,
+    "ast_hash": "b68edab9d78048d44e546eeea1fdea56",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/DesignSystem/SBMotion.swift": {
+    "mtime": 1797627877.737087,
+    "seen": 1797628242.768023,
+    "ast_hash": "16d79342ba3cd41308a099ed28b09667",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Features/Access/AccessAuditView.swift": {
+    "mtime": 1797627877.738246,
+    "seen": 1797628242.768024,
+    "ast_hash": "5b410a1986ec1af6a3c87dab66eb3ec6",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift": {
+    "mtime": 1797627877.738857,
+    "seen": 1797628242.7680252,
+    "ast_hash": "04bd4eb6450ee6c3dac44a5b8da145f3",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Features/Network/NetworkDNSTab.swift": {
+    "mtime": 1797627877.738584,
+    "seen": 1797628242.768026,
+    "ast_hash": "1369976771be0d21a02017a35e79c40c",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Features/Network/NetworkDiagnosticsTab.swift": {
+    "mtime": 1797627877.738288,
+    "seen": 1797628242.7680268,
+    "ast_hash": "c371970760866483bf9dcd8a1554630e",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Features/Network/NetworkInterfacesTraffic.swift": {
+    "mtime": 1797627877.738446,
+    "seen": 1797628242.768028,
+    "ast_hash": "9996f82de9070301cd1e5013b55276ad",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Features/Network/NetworkRoutesConnections.swift": {
+    "mtime": 1797627877.738426,
+    "seen": 1797628242.768028,
+    "ast_hash": "500d7b0f62bc53fb781facb2c6431f66",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Features/Network/NetworkView.swift": {
+    "mtime": 1797627877.738464,
+    "seen": 1797628242.768029,
+    "ast_hash": "8399e209c518baf9ca4be882a093a25c",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Features/Overview/OverviewModel.swift": {
+    "mtime": 1797627877.738725,
+    "seen": 1797628242.76803,
+    "ast_hash": "bb9b33577ed76a9d8907573a37b0f2d2",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Features/Overview/OverviewView.swift": {
+    "mtime": 1797627877.738837,
+    "seen": 1797628242.768031,
+    "ast_hash": "a6853a75900c6e76c78fc750e47a8ab3",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Features/Processes/ProcessesView.swift": {
+    "mtime": 1797627877.738268,
+    "seen": 1797628242.768032,
+    "ast_hash": "557b08112f8d9a816a25b64183ab446b",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Features/Proxy/ProxyView.swift": {
+    "mtime": 1797627877.738226,
+    "seen": 1797628242.768033,
+    "ast_hash": "23984f00a14bc15048c5aca6106ff54b",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Features/Proxy/SBPortProbe.swift": {
+    "mtime": 1797627877.738105,
+    "seen": 1797628242.768033,
+    "ast_hash": "fa2c9b8d18d81a9a3b0991d59a2f62fa",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Features/Settings/SettingsView.swift": {
+    "mtime": 1797627877.738069,
+    "seen": 1797628242.768034,
+    "ast_hash": "1f39f4fb8b9d992fcc4ad179efbdc84d",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Features/Shared/FeatureComponents.swift": {
+    "mtime": 1797627877.738603,
+    "seen": 1797628242.7680352,
+    "ast_hash": "8ba50db587a8cc3afd1eb8ebd1b7d30b",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Features/Tools/ToolsView.swift": {
+    "mtime": 1797627877.738087,
+    "seen": 1797628242.7680361,
+    "ast_hash": "ce5b08885e849cf0fa828451684dd02e",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Features/WiFi/WiFiView.swift": {
+    "mtime": 1797627877.738048,
+    "seen": 1797628242.768037,
+    "ast_hash": "ac646dd890710dfabdfbc9c283a0f55b",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Shell/AppModel.swift": {
+    "mtime": 1797627877.737129,
+    "seen": 1797628242.7680378,
+    "ast_hash": "24b0090ba0aea29f2b9986cb873cb600",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Shell/AppModule.swift": {
+    "mtime": 1797627877.737148,
+    "seen": 1797628242.7680378,
+    "ast_hash": "3000de6e61721b0e6f81d58c3739c597",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Shell/CommandPalette.swift": {
+    "mtime": 1797627877.737754,
+    "seen": 1797628242.768039,
+    "ast_hash": "5029334f7c748bf90738152501198c49",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Shell/MenuBarPanel.swift": {
+    "mtime": 1797627877.737609,
+    "seen": 1797628242.76804,
+    "ast_hash": "92cb6d55254753e3b7ff74595098bbc5",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Shell/RootView.swift": {
+    "mtime": 1797627877.737462,
+    "seen": 1797628242.768041,
+    "ast_hash": "e0881a44271f09900c9cbf8c69fc12b3",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Shell/SidebarView.swift": {
+    "mtime": 1797627877.73731,
+    "seen": 1797628242.768042,
+    "ast_hash": "a87142c7a092c6e5c566007b09265086",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Shell/SysBoxApp.swift": {
+    "mtime": 1797627877.737903,
+    "seen": 1797628242.768042,
+    "ast_hash": "319043aa10ffd34319b89e79d532b07c",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/Shell/WindowActivityMonitor.swift": {
+    "mtime": 1797627877.737927,
+    "seen": 1797628242.768043,
+    "ast_hash": "97a15bb9bde0c3087db7b6644ca8de79",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Audit/AuditLogger.swift": {
+    "mtime": 1797618053.5496867,
+    "seen": 1797628242.768044,
+    "ast_hash": "777c19b85ccdfdc4588a0c39c94a5301",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Core/InputValidator.swift": {
+    "mtime": 1797618614.4582717,
+    "seen": 1797628242.768045,
+    "ast_hash": "1ac00be3b909cbdea89f5cc9adb7e421",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Core/SystemCommand.swift": {
+    "mtime": 1797617616.1334836,
+    "seen": 1797628242.7680461,
+    "ast_hash": "54e7ea1a6c4ef1fd6ee87497bbe71147",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Demo/DemoDataProvider.swift": {
+    "mtime": 1797622306.8628285,
+    "seen": 1797628242.768047,
+    "ast_hash": "fd5acc4da453bf10470d02ffabe1d99e",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Models/ActionModels.swift": {
+    "mtime": 1797617645.1147382,
+    "seen": 1797628242.768047,
+    "ast_hash": "2967ec777fe837743a55b1cdf2117b20",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Models/LaunchItem.swift": {
+    "mtime": 1797618651.6113782,
+    "seen": 1797628242.768048,
+    "ast_hash": "816aa1799e2fb4a14831a8dfb65ad896",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Models/NetworkModels.swift": {
+    "mtime": 1797617701.6806414,
+    "seen": 1797628242.768049,
+    "ast_hash": "52e7ab469815ac641c22fb0c090df88b",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Models/ProcessModels.swift": {
+    "mtime": 1797622232.9795942,
+    "seen": 1797628242.76805,
+    "ast_hash": "7cbaedbf1cb5d876c5e9b434c0b89594",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Models/ProxyModels.swift": {
+    "mtime": 1797617865.0746639,
+    "seen": 1797628242.768051,
+    "ast_hash": "a31e39d9b66682e3eb3a99ccb77914bd",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Models/SystemModels.swift": {
+    "mtime": 1797622306.8618217,
+    "seen": 1797628242.7680519,
+    "ast_hash": "39f29be5452369df6956f74c2a32adfb",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Models/ThroughputModels.swift": {
+    "mtime": 1797617660.1693177,
+    "seen": 1797628242.7680519,
+    "ast_hash": "2ff1dbd34d2b9d25939459f64ee8abe1",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Models/WiFiModels.swift": {
+    "mtime": 1797617675.4473825,
+    "seen": 1797628242.768053,
+    "ast_hash": "ffd7ef5d19d267e8eca0b80ce626dded",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/BatteryReader.swift": {
+    "mtime": 1797622306.8623505,
+    "seen": 1797628242.768054,
+    "ast_hash": "6591a0c1975b8889305bf518fd13751a",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/InterfaceReader.swift": {
+    "mtime": 1797618224.9687064,
+    "seen": 1797628242.768055,
+    "ast_hash": "310f58ba29a49b0a9c77ee7e51d2ecbc",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/LaunchItemService.swift": {
+    "mtime": 1797617770.99715,
+    "seen": 1797628242.7680562,
+    "ast_hash": "5fd6345171f546cfd298bdf756ed4ac5",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/LaunchctlOutputParser.swift": {
+    "mtime": 1797617743.9062665,
+    "seen": 1797628242.768057,
+    "ast_hash": "8eba7ff77cdfc4f367388fc83a398001",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/LaunchdPlistParser.swift": {
+    "mtime": 1797617738.2861989,
+    "seen": 1797628242.768057,
+    "ast_hash": "fee7d079abdd2bae7bf275d4b6524bbc",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/LsofParser.swift": {
+    "mtime": 1797618028.0858865,
+    "seen": 1797628242.768058,
+    "ast_hash": "07ee24ffd3e0930969c68dd8ecf12966",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/NettopParser.swift": {
+    "mtime": 1797617988.181688,
+    "seen": 1797628242.7680588,
+    "ast_hash": "306f7dbde4bfdf58332ef6d375c97b58",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/NetworkInfoService.swift": {
+    "mtime": 1797617978.5295157,
+    "seen": 1797628242.76806,
+    "ast_hash": "a70ddbbc4a3a7928190fcccfe2951f49",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/NetworksetupOutputParser.swift": {
+    "mtime": 1797617865.080809,
+    "seen": 1797628242.768061,
+    "ast_hash": "20c347a3bdbbf5af4ad5785bbf3f8902",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/PSOutputParser.swift": {
+    "mtime": 1797617802.6510344,
+    "seen": 1797628242.7680619,
+    "ast_hash": "cc12688fef63b8b7d07d4aa63901b472",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/PerProcessNetworkService.swift": {
+    "mtime": 1797617988.1843433,
+    "seen": 1797628242.7680619,
+    "ast_hash": "6caa8df43bf2efa2644ab80d47e801b4",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/PermissionService.swift": {
+    "mtime": 1797618053.5468402,
+    "seen": 1797628242.768063,
+    "ast_hash": "14236158ffe2e8ac663dc5c62c8dc71c",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/PingOutputParser.swift": {
+    "mtime": 1797617978.5257418,
+    "seen": 1797628242.768064,
+    "ast_hash": "cb3438e9fb91663de24785ead377652a",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/ProcessArchitectureReader.swift": {
+    "mtime": 1797622269.7547476,
+    "seen": 1797628242.768065,
+    "ast_hash": "d3569aa509fe82f8694f70a85421b3dd",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/ProcessController.swift": {
+    "mtime": 1797617802.6562014,
+    "seen": 1797628242.768066,
+    "ast_hash": "fc8fadf960e6ac551e03e0d86aacc0d8",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/ProcessSampler.swift": {
+    "mtime": 1797622370.5705187,
+    "seen": 1797628242.7680671,
+    "ast_hash": "2ef62ca613857f555a0651fc027d5714",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/ProxyChangeMonitor.swift": {
+    "mtime": 1797617878.8710246,
+    "seen": 1797628242.7680671,
+    "ast_hash": "331811937c85eb3fb04b7d1058c3f098",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/ProxyCommandBuilder.swift": {
+    "mtime": 1797617865.083381,
+    "seen": 1797628242.76807,
+    "ast_hash": "60784755419283aa1e168765b88445bf",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/ProxyRepository.swift": {
+    "mtime": 1797617865.0857375,
+    "seen": 1797628242.768071,
+    "ast_hash": "5cc0bbd86f7299ff667d4026234953a3",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/ProxyService.swift": {
+    "mtime": 1797617878.868145,
+    "seen": 1797628242.768072,
+    "ast_hash": "077302cf7e305fe6e7755cf635406767",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/QuickActionService.swift": {
+    "mtime": 1797618053.5439491,
+    "seen": 1797628242.7680728,
+    "ast_hash": "21612d05d99cca7312d71c1f91e92c4d",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/RouteOutputParser.swift": {
+    "mtime": 1797617833.0534558,
+    "seen": 1797628242.768074,
+    "ast_hash": "ef414e225a687bf0ace353ae518c8081",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/SCUtilDNSParser.swift": {
+    "mtime": 1797618364.8920012,
+    "seen": 1797628242.768074,
+    "ast_hash": "f5a942638541a59a038ae8bdf36fa56e",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/SystemToolsService.swift": {
+    "mtime": 1797618028.0886397,
+    "seen": 1797628242.768075,
+    "ast_hash": "a6d3ff54698e6ca76b7f653831e1d7d4",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Services/WiFiService.swift": {
+    "mtime": 1797617946.0280998,
+    "seen": 1797628242.768076,
+    "ast_hash": "32786311d3c4cd8d51993efa1b61ebf2",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/Settings/AppSettings.swift": {
+    "mtime": 1797618064.7331367,
+    "seen": 1797628242.7680771,
+    "ast_hash": "f82883c9d35cfe26d1b8e5cf7ed433c6",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/State/ToolboxStore+Actions.swift": {
+    "mtime": 1797618179.7928925,
+    "seen": 1797628242.768078,
+    "ast_hash": "3d56b95d1e7a08e6edcde4bbfea1c4e0",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxCore/State/ToolboxStore.swift": {
+    "mtime": 1797622329.6915803,
+    "seen": 1797628242.768078,
+    "ast_hash": "0e6c81d878b7c021c18841db738170e6",
+    "semantic_hash": ""
+  },
+  "Tests/MacToolboxCoreTests/ArchitectureBatterySamplingTests.swift": {
+    "mtime": 1797622430.7111845,
+    "seen": 1797628242.768079,
+    "ast_hash": "c64cb4dc867fd6a4b497fc64ff1fb1b3",
+    "semantic_hash": ""
+  },
+  "Tests/MacToolboxCoreTests/CoreLogicTests.swift": {
+    "mtime": 1797618285.0209596,
+    "seen": 1797628242.7680798,
+    "ast_hash": "38e4e1e78721cba1ef7afefb6e23ee4e",
+    "semantic_hash": ""
+  },
+  "Tests/MacToolboxCoreTests/ProcessAndThroughputTests.swift": {
+    "mtime": 1797618285.027017,
+    "seen": 1797628242.768081,
+    "ast_hash": "dea491f54d821c3d056442ac21995ba1",
+    "semantic_hash": ""
+  },
+  "Tests/MacToolboxCoreTests/ProxyAndNetworkTests.swift": {
+    "mtime": 1797618614.4588258,
+    "seen": 1797628242.768082,
+    "ast_hash": "318f07c7802bbfe7fe3346da2248fdb0",
+    "semantic_hash": ""
+  },
+  "Tests/MacToolboxCoreTests/SettingsAuditStoreTests.swift": {
+    "mtime": 1797618614.4591246,
+    "seen": 1797628242.7680829,
+    "ast_hash": "d8c6d43e6856ec8adf54ff3d7017ad05",
+    "semantic_hash": ""
+  },
+  "docs/assets/build-app-icon.py": {
+    "mtime": 1797618226.9831488,
+    "seen": 1797628242.768084,
+    "ast_hash": "dca86b4820f6da30b9f502068f85dfb7",
+    "semantic_hash": ""
+  },
+  "docs/qa/harness/probe/main.swift": {
+    "mtime": 1797620107.8862991,
+    "seen": 1797628242.768084,
+    "ast_hash": "0aaa85f84adce1575e16c9c8c5ab8478",
+    "semantic_hash": ""
+  },
+  "docs/qa/harness/render/main.swift": {
+    "mtime": 1797621261.4962862,
+    "seen": 1797628242.768085,
+    "ast_hash": "57a1c04565a0ec4e0a3fe332ba880eeb",
+    "semantic_hash": ""
+  },
+  "docs/qa/harness/security/main.swift": {
+    "mtime": 1797621098.70267,
+    "seen": 1797628242.768086,
+    "ast_hash": "6d4e34a28c15f430f7499ad2e3608adc",
+    "semantic_hash": ""
+  },
+  "scripts/build_app.sh": {
+    "mtime": 1797618805.3072722,
+    "seen": 1797628242.7680871,
+    "ast_hash": "e271bd07b9e556fd440c4cecb2b8a208",
+    "semantic_hash": ""
+  },
+  "scripts/build_dmg.sh": {
+    "mtime": 1797628015.8078563,
+    "seen": 1797628242.7680871,
+    "ast_hash": "5ff0eae8c7bca07df97a6f6cf330fe73",
+    "semantic_hash": ""
+  },
+  "Sources/MacToolboxApp/README.md": {
+    "mtime": 1797625941.8850555,
+    "seen": 1797628242.768159,
+    "ast_hash": "65f55e61273508e8760831f5024c9cdf",
+    "semantic_hash": ""
+  },
+  "docs/2026-12-19-macos-toolbox-prd.md": {
+    "mtime": 1797616910.4340458,
+    "seen": 1797628242.76816,
+    "ast_hash": "793ca66f727ff044eafa0b0e56595473",
+    "semantic_hash": ""
+  },
+  "docs/2026-12-19-sysbox-gemini-design-tech-review.md": {
+    "mtime": 1797617926.3884523,
+    "seen": 1797628242.768161,
+    "ast_hash": "5835344a937d6c96ab53745dbd46b844",
+    "semantic_hash": ""
+  },
+  "docs/2026-12-19-sysbox-gemini-performance-review.md": {
+    "mtime": 1797622238.4496298,
+    "seen": 1797628242.768162,
+    "ast_hash": "f3bdf825be9691eff361b3e6b475f1fc",
+    "semantic_hash": ""
+  },
+  "docs/architecture-business.md": {
+    "mtime": 1797617242.6191206,
+    "seen": 1797628242.7681642,
+    "ast_hash": "5bd3602b9e6b761d6753ef2135a24b85",
+    "semantic_hash": ""
+  },
+  "docs/architecture-technical.md": {
+    "mtime": 1797618749.8189561,
+    "seen": 1797628242.768165,
+    "ast_hash": "5069d1042c35fe31a7c07ebd63bf49a9",
+    "semantic_hash": ""
+  },
+  "docs/design-review-rerun.md": {
+    "mtime": 1797628102.803931,
+    "seen": 1797628242.7681658,
+    "ast_hash": "8ff94a6edcd1db4deaa9737b55290110",
+    "semantic_hash": ""
+  },
+  "docs/design-review.md": {
+    "mtime": 1797627269.2529714,
+    "seen": 1797628242.7681658,
+    "ast_hash": "5092ec6d248214eedd14a50550fae06f",
+    "semantic_hash": ""
+  },
+  "docs/design-system.md": {
+    "mtime": 1797628206.6107914,
+    "seen": 1797628242.768167,
+    "ast_hash": "34d75e358a0de6263fce405fc9f3f40a",
+    "semantic_hash": ""
+  },
+  "docs/gemini-tech-review.md": {
+    "mtime": 1797618749.7992826,
+    "seen": 1797628242.768168,
+    "ast_hash": "3349035f84eed1d920d9fcdc4c50d657",
+    "semantic_hash": ""
+  },
+  "docs/motion-spec.md": {
+    "mtime": 1797617689.009641,
+    "seen": 1797628242.768169,
+    "ast_hash": "5fc37a7a7a277fb67b29931f06b9986a",
+    "semantic_hash": ""
+  },
+  "docs/qa-report.md": {
+    "mtime": 1797621885.1714416,
+    "seen": 1797628242.768169,
+    "ast_hash": "6ffc4a3263c783b3a64a9b674c47b77c",
+    "semantic_hash": ""
+  },
+  "docs/qa-rerun-report.md": {
+    "mtime": 1797626952.309945,
+    "seen": 1797628242.7681699,
+    "ast_hash": "024671abc2874a40236d3b6508eb8ee3",
+    "semantic_hash": ""
+  },
+  "docs/qa/README.md": {
+    "mtime": 1797628206.604372,
+    "seen": 1797628242.768171,
+    "ast_hash": "4d0170654e70a314c5e18ec7a493d83c",
+    "semantic_hash": ""
+  },
+  "docs/qa/data/capture-limitation.txt": {
+    "mtime": 1797621479.307078,
+    "seen": 1797628242.768172,
+    "ast_hash": "4bd6d07722f5924e4b2900193720ab4e",
+    "semantic_hash": ""
+  },
+  "docs/qa/data/code-evidence.txt": {
+    "mtime": 1797621365.1262066,
+    "seen": 1797628242.768173,
+    "ast_hash": "709bdada011522bd71cb3ac68ce103cb",
+    "semantic_hash": ""
+  },
+  "docs/qa/data/code-evidence2.txt": {
+    "mtime": 1797621418.6195872,
+    "seen": 1797628242.768173,
+    "ast_hash": "16b488bb76bfbf708f54a0aac7ec529b",
+    "semantic_hash": ""
+  },
+  "docs/qa/data/code-evidence3.txt": {
+    "mtime": 1797621437.6082687,
+    "seen": 1797628242.7681742,
+    "ast_hash": "2073f06d283a830725204275b2873012",
+    "semantic_hash": ""
+  },
+  "docs/qa/data/coldstart.txt": {
+    "mtime": 1797620950.439581,
+    "seen": 1797628242.7681751,
+    "ast_hash": "5f8abaf213b36a20110ebc2c7f183f76",
+    "semantic_hash": ""
+  },
+  "docs/qa/data/core-probe.md": {
+    "mtime": 1797620119.3405497,
+    "seen": 1797628242.768176,
+    "ast_hash": "4a502e93926894f239f4b16f7bd43064",
+    "semantic_hash": ""
+  },
+  "docs/qa/data/cpu-caliber.txt": {
+    "mtime": 1797621452.0402763,
+    "seen": 1797628242.768176,
+    "ast_hash": "8134a31ce09e3296313a80c35942994e",
+    "semantic_hash": ""
+  },
+  "docs/qa/data/foreground-cpu.txt": {
+    "mtime": 1797621625.3896947,
+    "seen": 1797628242.7681768,
+    "ast_hash": "c0f8e72d259bad6a8819d3f7f2224b31",
+    "semantic_hash": ""
+  },
+  "docs/qa/data/idle-resource.txt": {
+    "mtime": 1797621024.684992,
+    "seen": 1797628242.768178,
+    "ast_hash": "8888fdb6dd5158e313f27d02e29f11a0",
+    "semantic_hash": ""
+  },
+  "docs/qa/data/render-report.md": {
+    "mtime": 1797621353.8196435,
+    "seen": 1797628242.768179,
+    "ast_hash": "d9e5f191ea2b7a94070de45b345b1f7e",
+    "semantic_hash": ""
+  },
+  "docs/qa/data/security-probe.md": {
+    "mtime": 1797621100.0498335,
+    "seen": 1797628242.76818,
+    "ast_hash": "2cce93fa4af3a384ea732fcce4f2c1a3",
+    "semantic_hash": ""
+  },
+  "docs/qa/data/system-crosscheck-launchctl.txt": {
+    "mtime": 1797621129.0643992,
+    "seen": 1797628242.76818,
+    "ast_hash": "d7f7c3eb7bf9051d9403651e25188a63",
+    "semantic_hash": ""
+  },
+  "docs/qa/data/system-crosscheck-net.txt": {
+    "mtime": 1797621118.7626338,
+    "seen": 1797628242.768181,
+    "ast_hash": "1b91835821f398ac4e893f08f2635153",
+    "semantic_hash": ""
+  },
+  "docs/qa/data/system-crosscheck-proxy.txt": {
+    "mtime": 1797621106.5788748,
+    "seen": 1797628242.768182,
+    "ast_hash": "d2b11d2fa15d3903ab5ad607e54affab",
+    "semantic_hash": ""
+  },
+  "docs/qa/profiles/sample-app-idle.txt": {
+    "mtime": 1797620212.1121628,
+    "seen": 1797628242.768183,
+    "ast_hash": "2a3756d28905fb83538934a167cab592",
+    "semantic_hash": ""
+  },
+  "docs/qa/profiles/sample-foreground-sampling.txt": {
+    "mtime": 1797621625.3711693,
+    "seen": 1797628242.768184,
+    "ast_hash": "b79e95457a515e771fdd82d9cf7ab500",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/data/core-probe-rerun.md": {
+    "mtime": 1797626899.5369642,
+    "seen": 1797628242.768184,
+    "ast_hash": "582c012b8ecb2d913fa82d4682c47da0",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/data/launch-crosscheck.txt": {
+    "mtime": 1797626909.8557632,
+    "seen": 1797628242.7681851,
+    "ast_hash": "26ceaede5659c13648aca17ad76c3ba8",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/data/perf-occluded.txt": {
+    "mtime": 1797626438.6167898,
+    "seen": 1797628242.768186,
+    "ast_hash": "db8ea7e30490a4829b3af6eef43f4210",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/data/perf-overview.txt": {
+    "mtime": 1797626337.4303935,
+    "seen": 1797628242.7681868,
+    "ast_hash": "0a64c1b0c6da8aa18714f2faabf3c583",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/data/perf-processes-2.txt": {
+    "mtime": 1797626573.581707,
+    "seen": 1797628242.768188,
+    "ast_hash": "a895f5696a3f455f4efcdbd9065af0d8",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/data/perf-processes.txt": {
+    "mtime": 1797626412.7013059,
+    "seen": 1797628242.768188,
+    "ast_hash": "23ede4e0cac95f54fbca569513bc6335",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/data/perf-restored.txt": {
+    "mtime": 1797626498.0771592,
+    "seen": 1797628242.768189,
+    "ast_hash": "e0980f167a1ba7e77f2f53eb97ffc169",
+    "semantic_hash": ""
+  },
+  "docs/release-notes.md": {
+    "mtime": 1797628004.796717,
+    "seen": 1797628242.76819,
+    "ast_hash": "b077b9af32cf76949e8d815fcaf18adb",
+    "semantic_hash": ""
+  },
+  "docs/visual-assets.md": {
+    "mtime": 1797618355.9693203,
+    "seen": 1797628242.7681909,
+    "ast_hash": "51364c975b1cada96df483ba36df9d94",
+    "semantic_hash": ""
+  },
+  "Resources/Assets.xcassets/AppIcon.appiconset/icon_128x128.png": {
+    "mtime": 1797618233.7277448,
+    "seen": 1797628242.768192,
+    "ast_hash": "ef9f83bef60cc0608f8bd9814e8fb4d8",
+    "semantic_hash": ""
+  },
+  "Resources/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png": {
+    "mtime": 1797618233.886225,
+    "seen": 1797628242.768193,
+    "ast_hash": "3e63e52df98017541082c9fd89c8d846",
+    "semantic_hash": ""
+  },
+  "Resources/Assets.xcassets/AppIcon.appiconset/icon_16x16.png": {
+    "mtime": 1797618233.6603346,
+    "seen": 1797628242.768194,
+    "ast_hash": "1d3b04fce63507b762d057cb4983e57d",
+    "semantic_hash": ""
+  },
+  "Resources/Assets.xcassets/AppIcon.appiconset/icon_16x16@2x.png": {
+    "mtime": 1797618233.6638308,
+    "seen": 1797628242.768194,
+    "ast_hash": "72e82c9d751b34a3272c56f757a1dd1e",
+    "semantic_hash": ""
+  },
+  "Resources/Assets.xcassets/AppIcon.appiconset/icon_256x256.png": {
+    "mtime": 1797618234.0508256,
+    "seen": 1797628242.7681952,
+    "ast_hash": "3e63e52df98017541082c9fd89c8d846",
+    "semantic_hash": ""
+  },
+  "Resources/Assets.xcassets/AppIcon.appiconset/icon_256x256@2x.png": {
+    "mtime": 1797618234.4843009,
+    "seen": 1797628242.768196,
+    "ast_hash": "51c7507f03df17b2cc68b9ab126d193e",
+    "semantic_hash": ""
+  },
+  "Resources/Assets.xcassets/AppIcon.appiconset/icon_32x32.png": {
+    "mtime": 1797618233.6670456,
+    "seen": 1797628242.768197,
+    "ast_hash": "72e82c9d751b34a3272c56f757a1dd1e",
+    "semantic_hash": ""
+  },
+  "Resources/Assets.xcassets/AppIcon.appiconset/icon_32x32@2x.png": {
+    "mtime": 1797618233.6770668,
+    "seen": 1797628242.7681978,
+    "ast_hash": "bada7f6b61557a410879cbd2cbf39b0d",
+    "semantic_hash": ""
+  },
+  "Resources/Assets.xcassets/AppIcon.appiconset/icon_512x512.png": {
+    "mtime": 1797618234.917443,
+    "seen": 1797628242.768199,
+    "ast_hash": "51c7507f03df17b2cc68b9ab126d193e",
+    "semantic_hash": ""
+  },
+  "Resources/Assets.xcassets/AppIcon.appiconset/icon_512x512@2x.png": {
+    "mtime": 1797618236.4086957,
+    "seen": 1797628242.768199,
+    "ast_hash": "e8c44844bca062b094dc7fef08825886",
+    "semantic_hash": ""
+  },
+  "docs/assets/app-icon-1024.png": {
+    "mtime": 1797618233.6544626,
+    "seen": 1797628242.7682,
+    "ast_hash": "e8c44844bca062b094dc7fef08825886",
+    "semantic_hash": ""
+  },
+  "docs/assets/app-icon-preview.png": {
+    "mtime": 1797618236.8003201,
+    "seen": 1797628242.7682009,
+    "ast_hash": "aafdaa0a85fa17ac105bec562d966dce",
+    "semantic_hash": ""
+  },
+  "docs/assets/source/app-icon-raw-1024.png": {
+    "mtime": 1797618231.4776113,
+    "seen": 1797628242.768202,
+    "ast_hash": "e1aa3e06a3492f83d398b9da37b581df",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/shots/r2-01-overview.png": {
+    "mtime": 1797626876.848663,
+    "seen": 1797628242.768202,
+    "ast_hash": "06611ae876e182fff7116fdcd709f7f6",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/shots/r2-02-processes.png": {
+    "mtime": 1797626693.3080115,
+    "seen": 1797628242.768203,
+    "ast_hash": "e788e62917d4b0ba8ba42c68c425703c",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/shots/r2-03-processes-inspector.png": {
+    "mtime": 1797626757.6389422,
+    "seen": 1797628242.768204,
+    "ast_hash": "b9f1f4ae59e4f7ff4e30fae9833f15f2",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/shots/r2-04-proxy.png": {
+    "mtime": 1797626768.2658231,
+    "seen": 1797628242.7682052,
+    "ast_hash": "95428c38b5b28d150b82f20e9b46f6cc",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/shots/r2-05-wifi.png": {
+    "mtime": 1797626777.2628083,
+    "seen": 1797628242.7682061,
+    "ast_hash": "b27fa5eae83e92bede12ce349387816e",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/shots/r2-05b-wifi-tall.png": {
+    "mtime": 1797626809.5685236,
+    "seen": 1797628242.7682061,
+    "ast_hash": "13bd8b5ae53013d001d9ac81ef902753",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/shots/r2-06-network.png": {
+    "mtime": 1797626828.0229397,
+    "seen": 1797628242.768207,
+    "ast_hash": "04976c343f95fefd915a5c89d322c6d2",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/shots/r2-07-launch.png": {
+    "mtime": 1797626878.9036217,
+    "seen": 1797628242.7682078,
+    "ast_hash": "d8564d2638f74f9a9c87c913f95be2e5",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/shots/r2-08-tools.png": {
+    "mtime": 1797626881.154923,
+    "seen": 1797628242.768209,
+    "ast_hash": "454ca85bc634f39e02a65fc4bf043c62",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/shots/r2-09-settings-live.png": {
+    "mtime": 1797626805.9980235,
+    "seen": 1797628242.76821,
+    "ast_hash": "f4c4fd7a51f7b6ed13a02e12eb3de368",
+    "semantic_hash": ""
+  },
+  "docs/qa/rerun/shots/r2-10-access.png": {
+    "mtime": 1797626883.24595,
+    "seen": 1797628242.768211,
+    "ast_hash": "8c76450548ca77d42362e918aa95ba26",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/live-01-overview.png": {
+    "mtime": 1797621500.937136,
+    "seen": 1797628242.768211,
+    "ast_hash": "c740ba2af258450c4bd001cdcc0ec1a1",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/live-03-\u8fdb\u7a0b.png": {
+    "mtime": 1797621536.2848,
+    "seen": 1797628242.768212,
+    "ast_hash": "c39b6eb11227d55caff9a2c493f0e4d5",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/live-04-\u542f\u52a8\u9879.png": {
+    "mtime": 1797621537.9991612,
+    "seen": 1797628242.768213,
+    "ast_hash": "c8ed9941ec56c26601f71e7896b61043",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/live-05-\u4ee3\u7406.png": {
+    "mtime": 1797621539.717497,
+    "seen": 1797628242.768214,
+    "ast_hash": "9303fb98bf932145a1adc3b31cbc0c25",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/live-06-Wi-Fi.png": {
+    "mtime": 1797621542.187759,
+    "seen": 1797628242.768214,
+    "ast_hash": "e4c74ee53b26be322444889ebdd49cb0",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/live-07-\u7f51\u7edc.png": {
+    "mtime": 1797621543.9669163,
+    "seen": 1797628242.768215,
+    "ast_hash": "cc28108ed67b7ec0432788fe0cab50e8",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/live-08-\u7cfb\u7edf\u5de5\u5177.png": {
+    "mtime": 1797621545.9341938,
+    "seen": 1797628242.7682161,
+    "ast_hash": "3668351ef9f5e5acf5130ecc5a0768f3",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/live-09-\u6743\u9650\u4e0e\u5ba1\u8ba1.png": {
+    "mtime": 1797621547.8938441,
+    "seen": 1797628242.768217,
+    "ast_hash": "522324d409f7afe7639a84b50e08e126",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/live-10-\u603b\u89c8.png": {
+    "mtime": 1797621549.526972,
+    "seen": 1797628242.768217,
+    "ast_hash": "4bccead175bc0ffb22caca5ed98432ec",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/overlay-command-palette.png": {
+    "mtime": 1797621326.5799317,
+    "seen": 1797628242.768218,
+    "ast_hash": "21b007cd6f693a2df2ecfdad61fbd218",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/overlay-toast-stack.png": {
+    "mtime": 1797621325.216504,
+    "seen": 1797628242.768219,
+    "ast_hash": "bcfe27a13fe9f15867874f482ea0a7f2",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/page-access.png": {
+    "mtime": 1797621319.8332589,
+    "seen": 1797628242.76822,
+    "ast_hash": "ab1134c541c006a33538280efe0893b0",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/page-launch.png": {
+    "mtime": 1797621313.7771294,
+    "seen": 1797628242.768221,
+    "ast_hash": "b77101b27fcb57a6972ed2538537273d",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/page-network.png": {
+    "mtime": 1797621317.5072663,
+    "seen": 1797628242.768221,
+    "ast_hash": "4b18755c16ee7b8bd939f64a2cea99f4",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/page-overview-dark.png": {
+    "mtime": 1797621321.091324,
+    "seen": 1797628242.7682219,
+    "ast_hash": "cfab0621614a7edd69778b77cb206bdb",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/page-overview.png": {
+    "mtime": 1797621311.4689837,
+    "seen": 1797628242.768223,
+    "ast_hash": "115181d22db7074446b869f6eb92ab03",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/page-processes-dark.png": {
+    "mtime": 1797621322.1589127,
+    "seen": 1797628242.768224,
+    "ast_hash": "3907441de9c91dd9dbb64d67d766a51d",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/page-processes.png": {
+    "mtime": 1797621312.580071,
+    "seen": 1797628242.768225,
+    "ast_hash": "b277f007a18757e12263015d12ae00b0",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/page-proxy.png": {
+    "mtime": 1797621314.9166143,
+    "seen": 1797628242.768225,
+    "ast_hash": "def3303d6dd6f28b13cff9eb7f7f088f",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/page-settings.png": {
+    "mtime": 1797621328.415356,
+    "seen": 1797628242.7682261,
+    "ast_hash": "d90416b551014fdd2020daa826227db1",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/page-tools.png": {
+    "mtime": 1797621318.712438,
+    "seen": 1797628242.768227,
+    "ast_hash": "27bf9735d0093b5ed535142575deec6f",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/page-wifi-tall.png": {
+    "mtime": 1797621323.793509,
+    "seen": 1797628242.768228,
+    "ast_hash": "7b29c0ba7484930ec28defd72441fd59",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/page-wifi.png": {
+    "mtime": 1797621316.1154869,
+    "seen": 1797628242.768228,
+    "ast_hash": "bd6ec1f5460f2fad9c2ea5482962ef16",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/panel-menubar.png": {
+    "mtime": 1797621329.5616689,
+    "seen": 1797628242.768229,
+    "ast_hash": "5cf3e860063ef855b2940be65756776c",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/probe-fullscreen.png": {
+    "mtime": 1797621460.316765,
+    "seen": 1797628242.76823,
+    "ast_hash": "f5af377dfc36ce0577b3efbb1c0d1358",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/sheet-confirm-admin.png": {
+    "mtime": 1797621327.4300942,
+    "seen": 1797628242.768231,
+    "ast_hash": "594c12bda1c6732c390b390dd24aa9ef",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/shell-access.png": {
+    "mtime": 1797621319.8483539,
+    "seen": 1797628242.7682319,
+    "ast_hash": "10a1b0676a48d16f87920886f2e529b4",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/shell-launch.png": {
+    "mtime": 1797621313.7909622,
+    "seen": 1797628242.7682319,
+    "ast_hash": "3aaac74d67df486ceaaf42827ee37a51",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/shell-network.png": {
+    "mtime": 1797621317.5207129,
+    "seen": 1797628242.768233,
+    "ast_hash": "64399e3edbcbba63ce80a63139e7ced0",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/shell-overlay-toast.png": {
+    "mtime": 1797621325.231482,
+    "seen": 1797628242.768234,
+    "ast_hash": "9902ef759d88a056fa0c61c2552799e9",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/shell-overview-dark.png": {
+    "mtime": 1797621321.1062217,
+    "seen": 1797628242.768235,
+    "ast_hash": "b13e370e96d80c461e9c44bfb6fb97b5",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/shell-overview.png": {
+    "mtime": 1797621311.4834287,
+    "seen": 1797628242.768236,
+    "ast_hash": "e5601e25af0f63c5548d4186e89dca14",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/shell-processes-dark.png": {
+    "mtime": 1797621322.173476,
+    "seen": 1797628242.768237,
+    "ast_hash": "833bc312c5f06e64c1e2b87ec8ab472a",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/shell-processes.png": {
+    "mtime": 1797621312.5938709,
+    "seen": 1797628242.768237,
+    "ast_hash": "57eebdb816d6f24b9665e67d4a0f33d3",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/shell-proxy.png": {
+    "mtime": 1797621314.9296849,
+    "seen": 1797628242.768238,
+    "ast_hash": "2f6075e5ee876044a2217498b08c6512",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/shell-sidebar-dark.png": {
+    "mtime": 1797621310.2327597,
+    "seen": 1797628242.768239,
+    "ast_hash": "612473489687865855bbb8477189d76c",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/shell-sidebar-light.png": {
+    "mtime": 1797621309.2815006,
+    "seen": 1797628242.7682402,
+    "ast_hash": "dfe1f68b8c34f0f39b845e5667d6f42d",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/shell-tools.png": {
+    "mtime": 1797621318.7266684,
+    "seen": 1797628242.7682402,
+    "ast_hash": "f3d8053daaf49d6427b3ce9bf906e83d",
+    "semantic_hash": ""
+  },
+  "docs/qa/shots/shell-wifi.png": {
+    "mtime": 1797621316.1285675,
+    "seen": 1797628242.768241,
+    "ast_hash": "81d73178a63ade2369c89581926e8cdf",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/launch-items.png": {
+    "mtime": 1797627987.4772341,
+    "seen": 1797628242.768242,
+    "ast_hash": "3fb74afe0179ea1e628087ddf4ae0f41",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/overview.png": {
+    "mtime": 1797627987.4717405,
+    "seen": 1797628242.7682428,
+    "ast_hash": "38bf4748703377828256f2338941a540",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/settings.png": {
+    "mtime": 1797627987.479644,
+    "seen": 1797628242.768244,
+    "ast_hash": "c979d8def46ce41e3617c4d9b1acbf21",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/tools.png": {
+    "mtime": 1797627987.4745238,
+    "seen": 1797628242.768244,
+    "ast_hash": "756da8957c0727efed6bbde979f56fd8",
     "semantic_hash": ""
   }
 }

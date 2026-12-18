@@ -11,3 +11,5 @@ xcuserdata/
 .workbuddy/
 
 .agent-teams/
+
+graphify-out/cache/
