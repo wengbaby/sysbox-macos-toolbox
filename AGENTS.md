@@ -15,6 +15,7 @@
 | [docs/design-system.md](docs/design-system.md) | SysBox 设计系统（Workbuddy UI Designer）：精密仪表台视觉概念、颜色/字体/间距令牌、壳层与组件库、图标与各页线框、可访问性 |
 | [docs/motion-spec.md](docs/motion-spec.md) | SysBox 动效规范：时长/曲线令牌、页面切换、Signal Rail、悬停/按压、数值滚动、图表、Toast 及减少动态效果降级 |
 | [docs/2026-12-19-sysbox-gemini-design-tech-review.md](docs/2026-12-19-sysbox-gemini-design-tech-review.md) | Gemini 对设计/动效/SwiftUI 技术方案的评审：总体需修改、5 个翻车点、5 个实现风险、降级策略、8 条验收判据及领队采用结论 |
+| [docs/2026-12-19-sysbox-gemini-performance-review.md](docs/2026-12-19-sysbox-gemini-performance-review.md) | Gemini 对前台 CPU 29–44%/328MB 的性能诊断：根因、最小改动修复顺序、NSWindow occlusion 降频、Table/Store 拆分与 10 条验收清单 |
 | [docs/visual-assets.md](docs/visual-assets.md) | SysBox 品牌视觉资产：Pulse Mark 应用图标设计、生成与后处理记录、AppIcon.appiconset 规格与验证 |
 | [docs/architecture-technical.md](docs/architecture-technical.md) | 技术架构与核心层实现：分层架构、Swift 并发、权限/命令安全、代理回读回滚状态机、公开 API、测试策略、已知限制 |
 | [docs/gemini-tech-review.md](docs/gemini-tech-review.md) | Gemini 技术评审 5 点逐项落地：SMAppService 边界、结构化代理与回读回滚、CoreWLAN 降级、getifaddrs/nettop、进程保护与 PID 复用 |
@@ -25,3 +26,4 @@
 |---|---|---|---|---|---|
 | 2026-12-19 02:01 | prd | Helium+高 | macOS 原生系统工具箱 PRD（SysBox） | [打开](https://gemini.google.com/app/5eb05d3eb5a33622) | [docs/2026-12-19-macos-toolbox-prd.md](docs/2026-12-19-macos-toolbox-prd.md) |
 | 2026-12-19 02:22 | ask | Helium+高 | SysBox 设计/动效/SwiftUI 技术方案评审 | [打开](https://gemini.google.com/app/8fcb4e6ae4ec11bd) | [docs/2026-12-19-sysbox-gemini-design-tech-review.md](docs/2026-12-19-sysbox-gemini-design-tech-review.md) |
+| 2026-12-19 03:36 | ask | Helium+高 | SysBox 前台 CPU/内存性能诊断与 SwiftUI 修复方案 | [打开](https://gemini.google.com/app/7f2ec62ebdf70922) | [docs/2026-12-19-sysbox-gemini-performance-review.md](docs/2026-12-19-sysbox-gemini-performance-review.md) |
