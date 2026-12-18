@@ -1,0 +1,101 @@
+// AppModel.swift — 前端 UI 状态（导航、命令面板、跨页跳转上下文）；业务状态在核心层 ToolboxStore。
+
+import SwiftUI
+import Observation
+
+enum NetworkTab: String, CaseIterable, Hashable, Identifiable {
+    case interfaces = "接口"
+    case traffic = "流量"
+    case dns = "DNS"
+    case routes = "路由"
+    case connections = "连接"
+    case diagnostics = "诊断"
+    var id: String { rawValue }
+    var symbol: String {
+        switch self {
+        case .interfaces: return "network"
+        case .traffic: return "chart.xyaxis.line"
+        case .dns: return "globe"
+        case .routes: return "point.topleft.down.to.point.bottomright.curvepath"
+        case .connections: return "antenna.radiowaves.left.and.right"
+        case .diagnostics: return "stethoscope"
+        }
+    }
+}
+
+enum ToolsTab: String, CaseIterable, Hashable, Identifiable {
+    case quick = "快捷工具"
+    case disk = "磁盘"
+    case battery = "电池"
+    case sensors = "传感器"
+    var id: String { rawValue }
+    var symbol: String {
+        switch self {
+        case .quick: return "bolt"
+        case .disk: return "internaldrive"
+        case .battery: return "battery.75"
+        case .sensors: return "thermometer"
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class AppModel {
+    /// 当前选中模块
+    var selection: SBModule = .overview
+    /// 已访问过的模块（保持页面状态：筛选、选中、滚动不丢失）
+    var visited: Set<SBModule> = [.overview]
+
+    // 命令面板
+    var commandPaletteVisible = false
+    var commandQuery = ""
+
+    // 跨页跳转上下文
+    var pendingProcessPID: Int32? = nil
+    var pendingNetworkTab: NetworkTab? = nil
+    var pendingNetworkPortFilter: String? = nil
+    var pendingToolsTab: ToolsTab? = nil
+
+    /// 递增后当前页面把键盘焦点移到页内搜索框（⌘F）。
+    var searchFocusToken: Int = 0
+    /// 全局刷新计数（⌘R 触发）。
+    var refreshToken: Int = 0
+
+    func select(_ module: SBModule) {
+        visited.insert(module)
+        if selection != module { selection = module }
+    }
+
+    func openProcess(pid: Int32?) {
+        pendingProcessPID = pid
+        select(.processes)
+    }
+
+    func openNetwork(tab: NetworkTab, portFilter: String? = nil) {
+        pendingNetworkTab = tab
+        pendingNetworkPortFilter = portFilter
+        select(.network)
+    }
+
+    func openTools(tab: ToolsTab) {
+        pendingToolsTab = tab
+        select(.tools)
+    }
+
+    func openCommandPalette() {
+        commandQuery = ""
+        commandPaletteVisible = true
+    }
+
+    func closeCommandPalette() {
+        commandPaletteVisible = false
+    }
+
+    func cycleModule(by offset: Int) {
+        let all = SBModule.allCases
+        guard let idx = all.firstIndex(of: selection) else { return }
+        let next = (idx + offset + all.count) % all.count
+        select(all[next])
+    }
+}

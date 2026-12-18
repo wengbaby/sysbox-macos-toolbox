@@ -1,0 +1,606 @@
+// SBCharts.swift — Sparkline / 实时折线 / 环形仪表 / 存储条 / 信道拥塞图（DESIGN-SYSTEM §6.13；MOTION-SPEC §4.7）
+// 评审修订：实时图表只在首次可见时做一次性描线（500–600 ms）；实时追加直接更新，不做长描线/持续补间。
+
+import SwiftUI
+
+// MARK: - Sparkline
+
+struct SBSparkline: View {
+    let values: [Double]
+    var height: CGFloat = 32
+    var lineWidth: CGFloat = 1.6
+    var accentPoint: Bool = true
+    var isActive: Bool = true
+
+    @State private var progress: CGFloat = 0
+    @State private var hasDrawn = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var normalized: [Double] {
+        guard let minV = values.min(), let maxV = values.max() else { return [] }
+        guard maxV > minV else { return values.map { _ in 0.5 } }
+        return values.map { ($0 - minV) / (maxV - minV) }
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let norm = normalized
+            if norm.count < 2 {
+                Path { p in
+                    p.move(to: CGPoint(x: 0, y: geo.size.height - 1))
+                    p.addLine(to: CGPoint(x: geo.size.width, y: geo.size.height - 1))
+                }
+                .stroke(SBColor.border.hairline, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            } else {
+                ZStack(alignment: .bottomTrailing) {
+                    SparklineAreaShape(values: norm)
+                        .fill(LinearGradient(colors: [SBColor.trace.primary.opacity(0.22), Color.clear],
+                                             startPoint: .top, endPoint: .bottom))
+                        .opacity(progress > 0.02 ? 1 : 0)
+                    SparklineLineShape(values: norm)
+                        .trim(from: 0, to: progress)
+                        .stroke(SBColor.trace.primary,
+                                style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
+                    if accentPoint, progress > 0.99, let last = norm.last {
+                        Circle()
+                            .fill(SBColor.accent.fill)
+                            .frame(width: 6, height: 6)
+                            .overlay(Circle().stroke(SBColor.bg.surface, lineWidth: 1.5))
+                            .position(x: geo.size.width - 3, y: max(3, min(geo.size.height - 3, geo.size.height * (1 - CGFloat(last)))))
+                    }
+                }
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
+        .onAppear {
+            guard !hasDrawn else { return }
+            hasDrawn = true
+            if reduceMotion || !isActive { progress = 1 }
+            else { withAnimation(SBMotion.chartDraw) { progress = 1 } }
+        }
+        .onChange(of: reduceMotion) { _, rm in
+            if rm { progress = 1 }
+        }
+    }
+}
+
+struct SparklineLineShape: Shape {
+    let values: [Double]
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        guard values.count > 1, rect.width > 0, rect.height > 0 else { return p }
+        let stepX = rect.width / CGFloat(values.count - 1)
+        for (i, v) in values.enumerated() {
+            let pt = CGPoint(x: rect.minX + CGFloat(i) * stepX,
+                             y: rect.maxY - CGFloat(max(0, min(1, v))) * rect.height)
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        return p
+    }
+}
+
+struct SparklineAreaShape: Shape {
+    let values: [Double]
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        guard let first = values.first, values.count > 1, rect.width > 0, rect.height > 0 else { return p }
+        let stepX = rect.width / CGFloat(values.count - 1)
+        p.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - CGFloat(max(0, min(1, first))) * rect.height))
+        for (i, v) in values.enumerated().dropFirst() {
+            p.addLine(to: CGPoint(x: rect.minX + CGFloat(i) * stepX,
+                                  y: rect.maxY - CGFloat(max(0, min(1, v))) * rect.height))
+        }
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+// MARK: - 实时折线图
+
+struct SBChartSeries: Identifiable {
+    let id = UUID()
+    var name: String
+    var color: Color
+    var values: [Double]
+    var dashed: Bool = false
+    var area: Bool = false
+    var symbol: String? = nil
+
+    init(name: String, color: Color, values: [Double], dashed: Bool = false, area: Bool = false) {
+        self.name = name; self.color = color; self.values = values; self.dashed = dashed; self.area = area
+    }
+}
+
+struct SBLineChartView: View {
+    let series: [SBChartSeries]
+    var timestamps: [Date] = []
+    var yMax: Double? = nil
+    var height: CGFloat = 180
+    var yLabel: (Double) -> String = { String(format: "%.1f", $0) }
+    var xLabel: (Date) -> String = { SBFormat.shortTime($0) }
+    var accessibilityTitle: String = "实时趋势图"
+    var accessibilitySummary: String = ""
+    var axisWidth: CGFloat = 52
+
+    @State private var reveal: CGFloat = 0
+    @State private var hasDrawn = false
+    @State private var hoverIndex: Int? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
+
+    private let bottomInset: CGFloat = 18
+    private let topInset: CGFloat = 8
+
+    private var pointCount: Int { series.map { $0.values.count }.max() ?? 0 }
+    private var maxValue: Double {
+        if let yMax { return max(0.0001, yMax) }
+        let m = series.flatMap { $0.values }.max() ?? 1
+        return quantizedMax(m)
+    }
+
+    private func quantizedMax(_ m: Double) -> Double {
+        guard m > 0 else { return 1 }
+        let exp = floor(log10(m))
+        let base = pow(10, exp)
+        let f = m / base
+        let nice: Double
+        if f <= 1 { nice = 1 } else if f <= 2 { nice = 2 } else if f <= 5 { nice = 5 } else { nice = 10 }
+        return nice * base
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let plot = CGRect(x: axisWidth + 6, y: topInset, width: max(10, geo.size.width - axisWidth - 14), height: max(10, geo.size.height - topInset - bottomInset))
+            ZStack(alignment: .topLeading) {
+                // Y 轴刻度与水平网格
+                ForEach(0..<5, id: \.self) { i in
+                    let value = maxValue * Double(4 - i) / 4
+                    let y = plot.minY + plot.height * CGFloat(i) / 4
+                    Text(yLabel(value))
+                        .font(SBFont.overline)
+                        .foregroundStyle(SBColor.text.tertiary)
+                        .frame(width: axisWidth, alignment: .trailing)
+                        .position(x: axisWidth / 2, y: y)
+                    Path { p in
+                        p.move(to: CGPoint(x: plot.minX, y: y))
+                        p.addLine(to: CGPoint(x: plot.maxX, y: y))
+                    }
+                    .stroke(SBColor.trace.grid(for: scheme), style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
+                }
+
+                // 序列
+                ForEach(Array(series.enumerated()), id: \.element.id) { _, s in
+                    let pts = points(for: s.values, in: plot)
+                    if s.area, pts.count > 1 {
+                        areaPath(points: pts, in: plot)
+                            .fill(LinearGradient(colors: [s.color.opacity(0.22), Color.clear], startPoint: .top, endPoint: .bottom))
+                            .opacity(reveal > 0.02 ? 1 : 0)
+                    }
+                    linePath(points: pts)
+                        .trim(from: 0, to: reveal)
+                        .stroke(s.color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round, dash: s.dashed ? [5, 3] : []))
+                }
+
+                // X 轴标签
+                if let first = timestamps.first, let last = timestamps.last, pointCount > 1 {
+                    Text(xLabel(first)).font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
+                        .position(x: plot.minX + 16, y: plot.maxY + 11)
+                    Text(xLabel(last)).font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
+                        .position(x: plot.maxX - 16, y: plot.maxY + 11)
+                    if pointCount > 4 {
+                        let mid = timestamps[timestamps.count / 2]
+                        Text(xLabel(mid)).font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
+                            .position(x: plot.midX, y: plot.maxY + 11)
+                    }
+                }
+
+                // 悬停十字准线
+                if let idx = hoverIndex, idx < pointCount, pointCount > 1 {
+                    let x = plot.minX + plot.width * CGFloat(idx) / CGFloat(pointCount - 1)
+                    Path { p in
+                        p.move(to: CGPoint(x: x, y: plot.minY))
+                        p.addLine(to: CGPoint(x: x, y: plot.maxY))
+                    }
+                    .stroke(SBColor.text.tertiary, lineWidth: 1)
+                    ForEach(Array(series.enumerated()), id: \.element.id) { _, s in
+                        if idx < s.values.count {
+                            let y = plot.maxY - plot.height * CGFloat(min(1, max(0, s.values[idx] / maxValue)))
+                            Circle().fill(SBColor.bg.surface).frame(width: 10, height: 10)
+                                .overlay(Circle().stroke(s.color, lineWidth: 2))
+                                .position(x: x, y: y)
+                        }
+                    }
+                    hoverCard(index: idx)
+                        .position(x: min(max(x, plot.minX + 74), geo.size.width - 78), y: plot.minY + 44)
+                        .transition(.opacity)
+                }
+            }
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let loc):
+                    let rel = (loc.x - plot.minX) / max(1, plot.width)
+                    let idx = Int(round(rel * CGFloat(max(0, pointCount - 1))))
+                    hoverIndex = max(0, min(pointCount - 1, idx))
+                case .ended:
+                    hoverIndex = nil
+                }
+            }
+        }
+        .frame(height: height)
+        .mask(alignment: .leading) {
+            GeometryReader { g in
+                Rectangle().frame(width: g.size.width * reveal, height: g.size.height)
+            }
+        }
+        .onAppear {
+            guard !hasDrawn else { return }
+            hasDrawn = true
+            if reduceMotion { reveal = 1 }
+            else { withAnimation(SBMotion.chartDraw) { reveal = 1 } }
+        }
+        .onChange(of: reduceMotion) { _, rm in if rm { reveal = 1 } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityTitle)
+        .accessibilityValue(accessibilitySummary)
+    }
+
+    private func points(for values: [Double], in plot: CGRect) -> [CGPoint] {
+        guard values.count > 1 else { return [] }
+        return values.enumerated().map { i, v in
+            let x = plot.minX + plot.width * CGFloat(i) / CGFloat(values.count - 1)
+            let y = plot.maxY - plot.height * CGFloat(min(1, max(0, v / maxValue)))
+            return CGPoint(x: x, y: y)
+        }
+    }
+
+    private func linePath(points: [CGPoint]) -> Path {
+        var p = Path()
+        guard let first = points.first else { return p }
+        p.move(to: first)
+        for pt in points.dropFirst() { p.addLine(to: pt) }
+        return p
+    }
+
+    private func areaPath(points: [CGPoint], in plot: CGRect) -> Path {
+        var p = Path()
+        guard let first = points.first, let last = points.last else { return p }
+        p.move(to: CGPoint(x: first.x, y: plot.maxY))
+        p.addLine(to: first)
+        for pt in points.dropFirst() { p.addLine(to: pt) }
+        p.addLine(to: CGPoint(x: last.x, y: plot.maxY))
+        p.closeSubpath()
+        return p
+    }
+
+    private func hoverCard(index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if index < timestamps.count {
+                Text(SBFormat.time(timestamps[index])).font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
+            }
+            ForEach(series) { s in
+                if index < s.values.count {
+                    HStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 1).fill(s.color).frame(width: 8, height: 3)
+                        Text(s.name).font(SBFont.caption).foregroundStyle(SBColor.text.secondary)
+                        Spacer(minLength: 6)
+                        Text(yLabel(s.values[index])).font(SBFont.monoBadge).foregroundStyle(SBColor.text.primary)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(minWidth: 132)
+        .background(SBColor.bg.elevated, in: RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous).strokeBorder(SBColor.border.hairline, lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.18), radius: 12, x: 0, y: 4)
+    }
+}
+
+/// 图例项：色块 + 名称 + 当前值。
+struct SBChartLegendItem: View {
+    let color: Color
+    let name: String
+    var value: String? = nil
+    var dashed: Bool = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if dashed {
+                Path { p in p.move(to: CGPoint(x: 0, y: 1.5)); p.addLine(to: CGPoint(x: 14, y: 1.5)) }
+                    .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 3]))
+                    .frame(width: 14, height: 3)
+            } else {
+                RoundedRectangle(cornerRadius: 1.5).fill(color).frame(width: 12, height: 3)
+            }
+            Text(name).font(SBFont.callout).foregroundStyle(SBColor.text.secondary)
+            if let value {
+                Text(value).font(SBFont.monoBadge).foregroundStyle(SBColor.text.primary).monospacedDigit()
+            }
+        }
+    }
+}
+
+// MARK: - 环形仪表
+
+struct SBGaugeRing: View {
+    let progress: Double          // 0...1
+    var valueText: String
+    var unit: String? = nil
+    var caption: String? = nil
+    var size: CGFloat = 116
+    var lineWidth: CGFloat = 8
+    var color: Color = SBColor.trace.primary
+
+    @State private var shown: CGFloat = 0
+    @State private var hasAppeared = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: SBSpace.s2) {
+            ZStack {
+                Circle().stroke(SBColor.bg.sunken, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                Circle()
+                    .trim(from: 0, to: max(0.001, min(1, shown)))
+                    .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                VStack(spacing: 1) {
+                    SBReadout(value: valueText, unit: unit, size: size < 100 ? .m : .l, valueColor: SBColor.text.primary)
+                }
+            }
+            .frame(width: size, height: size)
+            if let caption {
+                Text(caption).font(SBFont.caption).foregroundStyle(SBColor.text.tertiary).multilineTextAlignment(.center)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(valueText + (unit ?? ""))
+        .onAppear {
+            guard !hasAppeared else { return }
+            hasAppeared = true
+            if reduceMotion { shown = CGFloat(progress) }
+            else { withAnimation(SBMotion.chartDraw) { shown = CGFloat(progress) } }
+        }
+        .onChange(of: progress) { _, newValue in
+            guard hasAppeared else { return }
+            if reduceMotion { shown = CGFloat(newValue) }
+            else { withAnimation(.easeOut(duration: 0.24)) { shown = CGFloat(newValue) } }
+        }
+    }
+}
+
+// MARK: - 堆叠存储条
+
+struct SBStorageBar: View {
+    let usedFraction: Double        // 实际已用
+    let purgeableFraction: Double   // 可清除（相对总量）
+    var height: CGFloat = 12
+    var showHatch: Bool = true
+
+    @State private var grown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var segments: [(CGFloat, Bool)] {
+        let used = max(0, min(1, usedFraction))
+        let purge = max(0, min(1 - used, purgeableFraction))
+        return [(CGFloat(used), false), (CGFloat(purge), true)]
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let spacing: CGFloat = 2
+            let usable = max(0, geo.size.width - spacing)
+            HStack(spacing: spacing) {
+                let total = segments.reduce(0) { $0 + $1.0 }
+                let usedW = total > 0 ? usable * segments[0].0 : 0
+                let purgeW = total > 0 ? usable * segments[1].0 : 0
+                // 已用
+                RoundedRectangle(cornerRadius: height / 2, style: .continuous)
+                    .fill(SBColor.trace.primary)
+                    .frame(width: max(0, usedW), height: height)
+                    .scaleEffect(x: grown ? 1 : 0.001, anchor: .leading)
+                // 可清除：40% 青 + 斜线纹
+                ZStack {
+                    RoundedRectangle(cornerRadius: height / 2, style: .continuous)
+                        .fill(SBColor.trace.primary.opacity(0.40))
+                    if showHatch {
+                        Canvas { ctx, size in
+                            var x: CGFloat = -height
+                            while x < size.width + height {
+                                var p = Path()
+                                p.move(to: CGPoint(x: x, y: size.height))
+                                p.addLine(to: CGPoint(x: x + height, y: 0))
+                                ctx.stroke(p, with: .color(SBColor.bg.surface.opacity(0.65)), lineWidth: 1.2)
+                                x += 4
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: height / 2, style: .continuous))
+                    }
+                }
+                .frame(width: max(0, purgeW), height: height)
+                .scaleEffect(x: grown ? 1 : 0.001, anchor: .leading)
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 1)
+            .background(SBColor.bg.sunken, in: Capsule(style: .continuous))
+        }
+        .frame(height: height + 2)
+        .onAppear {
+            if reduceMotion { grown = true }
+            else { withAnimation(.easeOut(duration: 0.48)) { grown = true } }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - 信道拥塞图（Wi-Fi）
+
+struct SBChannelAP: Identifiable, Equatable {
+    let id: String
+    var ssid: String?
+    var bssid: String
+    var channel: Int
+    var widthMHz: Int
+    var rssi: Int
+    var isCurrent: Bool
+    var security: String?
+}
+
+enum SBWiFiBand: String, CaseIterable, Hashable {
+    case ghz2_4 = "2.4 GHz"
+    case ghz5 = "5 GHz"
+    case ghz6 = "6 GHz"
+    var displayName: String { rawValue }
+    var shortName: String {
+        switch self { case .ghz2_4: return "2.4 GHz"; case .ghz5: return "5 GHz"; case .ghz6: return "6 GHz" }
+    }
+}
+
+struct SBChannelChart: View {
+    let aps: [SBChannelAP]
+    let band: SBWiFiBand
+    var height: CGFloat = 220
+
+    @State private var grown = false
+    @State private var hoveredID: String? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
+
+    private let minDBM: Double = -90
+    private let maxDBM: Double = -30
+
+    var body: some View {
+        GeometryReader { geo in
+            let left: CGFloat = 46, bottom: CGFloat = 30, top: CGFloat = 10, right: CGFloat = 10
+            let plot = CGRect(x: left, y: top, width: max(10, geo.size.width - left - right), height: max(10, geo.size.height - top - bottom))
+            ZStack(alignment: .topLeading) {
+                // 网格
+                ForEach([-30, -50, -70, -90], id: \.self) { dbm in
+                    let y = yPos(Double(dbm), plot: plot)
+                    Text("\(dbm)").font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
+                        .frame(width: left - 8, alignment: .trailing)
+                        .position(x: (left - 8) / 2, y: y)
+                    Path { p in p.move(to: CGPoint(x: plot.minX, y: y)); p.addLine(to: CGPoint(x: plot.maxX, y: y)) }
+                        .stroke(SBColor.trace.grid(for: scheme), style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
+                }
+                Text("dBm").font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
+                    .position(x: 16, y: 8)
+                // 信道刻度
+                ForEach(channelTicks, id: \.self) { ch in
+                    let x = xPos(Double(ch), plot: plot, widthMHz: 20)
+                    Text("\(ch)").font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
+                        .position(x: x, y: plot.maxY + 12)
+                }
+                // AP 柱
+                ForEach(Array(aps.enumerated()), id: \.element.id) { index, ap in
+                    let centerX = xPos(Double(ap.channel), plot: plot, widthMHz: Double(ap.widthMHz))
+                    let barWidth = max(5, CGFloat(ap.widthMHz) / channelSpan * plot.width)
+                    let topY = yPos(Double(ap.rssi), plot: plot)
+                    let barHeight = max(2, plot.maxY - topY)
+                    let isHovered = hoveredID == ap.id
+                    ZStack(alignment: .top) {
+                        if ap.isCurrent {
+                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                .fill(SBColor.accent.fill.opacity(isHovered ? 0.95 : 0.82))
+                                .overlay(RoundedRectangle(cornerRadius: 2, style: .continuous).strokeBorder(SBColor.accent.pressed, lineWidth: 1))
+                            Image(systemName: "triangle.fill")
+                                .font(.system(size: 7, weight: .bold))
+                                .foregroundStyle(SBColor.accent.fill)
+                                .rotationEffect(.degrees(180))
+                                .offset(y: -8)
+                        } else {
+                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                .fill(SBColor.trace.primary.opacity(index.hasEvenParity ? 0.28 : 0.16))
+                                .overlay(RoundedRectangle(cornerRadius: 2, style: .continuous).strokeBorder(SBColor.trace.primary.opacity(0.85), lineWidth: 1))
+                        }
+                    }
+                    .frame(width: barWidth, height: barHeight)
+                    .scaleEffect(y: grown ? 1 : 0.001, anchor: .bottom)
+                    .position(x: centerX, y: plot.maxY - barHeight / 2)
+                    .onHover { inside in hoveredID = inside ? ap.id : (hoveredID == ap.id ? nil : hoveredID) }
+                    .zIndex(isHovered ? 5 : 1)
+                }
+                if let hovered = aps.first(where: { $0.id == hoveredID }) {
+                    apTooltip(hovered)
+                        .position(x: min(max(xPos(Double(hovered.channel), plot: plot, widthMHz: Double(hovered.widthMHz)), plot.minX + 104), plot.maxX - 104),
+                                  y: max(44, yPos(Double(hovered.rssi), plot: plot) - 46))
+                        .zIndex(10)
+                }
+            }
+        }
+        .frame(height: height)
+        .onAppear {
+            guard !grown else { return }
+            if reduceMotion { grown = true }
+            else { withAnimation(.easeOut(duration: 0.36)) { grown = true } }
+        }
+        .onChange(of: band) { _, _ in
+            grown = false
+            if reduceMotion { grown = true }
+            else { withAnimation(.easeOut(duration: 0.36)) { grown = true } }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(band.displayName) 信道拥塞图")
+        .accessibilityValue(accessibilitySummary)
+    }
+
+    private var channelSpan: CGFloat {
+        switch band {
+        case .ghz2_4: return 15
+        case .ghz5: return 200
+        case .ghz6: return 240
+        }
+    }
+
+    private var channelTicks: [Int] {
+        switch band {
+        case .ghz2_4: return [1, 6, 11, 14]
+        case .ghz5: return [36, 64, 100, 149, 177]
+        case .ghz6: return [1, 65, 129, 193]
+        }
+    }
+
+    private func xPos(_ channel: Double, plot: CGRect, widthMHz: Double) -> CGFloat {
+        switch band {
+        case .ghz2_4: return plot.minX + plot.width * CGFloat((channel - 1) / 14)
+        case .ghz5: return plot.minX + plot.width * CGFloat((channel - 32) / 145)
+        case .ghz6: return plot.minX + plot.width * CGFloat((channel - 1) / 232)
+        }
+    }
+
+    private func yPos(_ dbm: Double, plot: CGRect) -> CGFloat {
+        let clamped = max(minDBM, min(maxDBM, dbm))
+        let f = (clamped - minDBM) / (maxDBM - minDBM)
+        return plot.maxY - plot.height * CGFloat(f)
+    }
+
+    private var accessibilitySummary: String {
+        guard !aps.isEmpty else { return "未扫描到该频段的 AP" }
+        let current = aps.first(where: { $0.isCurrent })
+        return "\(band.displayName) 共 \(aps.count) 个 AP，本机信道 \(current?.channel ?? 0)，RSSI \(current.map { SBFormat.rssi($0.rssi) } ?? "未知")"
+    }
+
+    private func apTooltip(_ ap: SBChannelAP) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(ap.ssid ?? "隐藏网络").font(SBFont.bodyStrong).foregroundStyle(SBColor.text.primary)
+            Text(ap.bssid).font(SBFont.monoS).foregroundStyle(SBColor.text.secondary)
+            Text("信道 \(ap.channel) · \(ap.widthMHz) MHz · \(SBFormat.rssi(ap.rssi))").font(SBFont.caption).foregroundStyle(SBColor.text.secondary)
+            if let sec = ap.security, !sec.isEmpty {
+                Text(sec).font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .frame(minWidth: 168, alignment: .leading)
+        .background(SBColor.bg.elevated, in: RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous).strokeBorder(SBColor.border.hairline, lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.18), radius: 12, x: 0, y: 4)
+    }
+}
+
+private extension Int {
+    var hasEvenParity: Bool { self % 2 == 0 }
+}

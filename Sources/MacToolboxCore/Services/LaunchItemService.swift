@@ -1,0 +1,289 @@
+import Foundation
+import ServiceManagement
+import AppKit
+
+public enum LaunchItemError: Error, LocalizedError, Equatable {
+    case invalidDraft(String)
+    case invalidLabel(String)
+    case invalidPath(String)
+    case pathNotAllowed(String)
+    case alreadyExists(label: String, path: String)
+    case writeFailed(String)
+    case lintFailed(String)
+    case launchctlFailed(String)
+    case systemLocked
+    case unsupportedScope
+    case registrationFailed(String)
+    case deletionNotAvailableInTransitionState(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .invalidDraft(let reason): return reason
+        case .invalidLabel(let label): return "LaunchAgent Label 不合法：\(label)"
+        case .invalidPath(let path): return "plist 路径不合法：\(InputValidator.sanitizeForLog(path))"
+        case .pathNotAllowed(let path): return "仅允许操作用户级 LaunchAgents 目录内的 plist：\(InputValidator.sanitizeForLog(path))"
+        case .alreadyExists(let label, let path): return "已存在同 Label 的 LaunchAgent（\(label)）：\(path)"
+        case .writeFailed(let reason): return "写入 plist 失败：\(reason)"
+        case .lintFailed(let output): return "plutil 校验失败：\(InputValidator.sanitizeForLog(output, maxLength: 200))"
+        case .launchctlFailed(let output): return "launchctl 执行失败：\(InputValidator.sanitizeForLog(output.isEmpty ? "无输出" : output, maxLength: 200))"
+        case .systemLocked: return "该系统启动项受 SIP 保护（系统锁定，只读），禁止启停与删除"
+        case .unsupportedScope: return "该来源不支持此操作"
+        case .registrationFailed(let reason): return "登录项注册失败：\(reason)"
+        case .deletionNotAvailableInTransitionState(let path):
+            return "过渡态（未安装特权助手）不提供系统级 plist 删除；请经 Finder 认证后手动移入废纸篓：\(path)"
+        }
+    }
+}
+
+/// 启动项枚举、状态合并、用户级 LaunchAgent 增删改、SMAppService 登录项注册。
+public final class LaunchItemService: @unchecked Sendable {
+    private let executor: any SystemCommandExecuting
+    private let fileManager: FileManager
+
+    public init(executor: any SystemCommandExecuting = SafeProcessRunner.shared, fileManager: FileManager = .default) {
+        self.executor = executor
+        self.fileManager = fileManager
+    }
+
+    public var userAgentsDirectory: String { LaunchItemScope.userAgent.directoryPath }
+
+    private var guiDomain: String { "gui/\(getuid())" }
+
+    // MARK: 枚举
+
+    /// 枚举六类来源（含用户/系统 LaunchAgents、LaunchDaemons 与系统锁定项），并合并 launchctl 状态。
+    public func listItems() async -> [LaunchItem] {
+        async let userListResult = try? executor.run(.launchctl, ["list"], timeout: 8)
+        async let sysPrintResult = try? executor.run(.launchctl, ["print", "system"], timeout: 15)
+        async let guiDisabledResult = try? executor.run(.launchctl, ["print-disabled", guiDomain], timeout: 8)
+        async let sysDisabledResult = try? executor.run(.launchctl, ["print-disabled", "system"], timeout: 8)
+
+        let userRuntime = LaunchctlOutputParser.parseList((await userListResult)?.stdout ?? "")
+        let sysRuntime = LaunchctlOutputParser.parsePrintServices((await sysPrintResult)?.stdout ?? "")
+        let guiDisabled = LaunchctlOutputParser.parseDisabled((await guiDisabledResult)?.stdout ?? "")
+        let sysDisabled = LaunchctlOutputParser.parseDisabled((await sysDisabledResult)?.stdout ?? "")
+
+        var items: [LaunchItem] = []
+        for scope in LaunchItemScope.allCases {
+            let dir = scope.directoryPath
+            let names = ((try? fileManager.contentsOfDirectory(atPath: dir)) ?? [])
+                .filter { $0.hasSuffix(".plist") }
+                .sorted()
+            for name in names {
+                let path = dir + "/" + name
+                guard var item = LaunchdPlistParser.item(forFileAt: path, scope: scope, fileManager: fileManager) else { continue }
+                if scope.runsInSystemDomain {
+                    item = LaunchctlOutputParser.merge(base: item, runtime: sysRuntime, disabled: sysDisabled)
+                } else {
+                    item = LaunchctlOutputParser.merge(base: item, runtime: userRuntime, disabled: guiDisabled)
+                }
+                items.append(item)
+            }
+        }
+        return items
+    }
+
+    // MARK: SMAppService 登录项
+
+    public func loginItemStatus() -> LoginItemRegistrationState {
+        switch SMAppService.mainApp.status {
+        case .enabled: return .enabled
+        case .notRegistered: return .notRegistered
+        case .requiresApproval: return .requiresApproval
+        case .notFound: return .notFound
+        @unknown default: return .unknown
+        }
+    }
+
+    public func registerLoginItem() throws {
+        do {
+            try SMAppService.mainApp.register()
+        } catch {
+            throw LaunchItemError.registrationFailed(error.localizedDescription)
+        }
+    }
+
+    public func unregisterLoginItem() throws {
+        do {
+            try SMAppService.mainApp.unregister()
+        } catch {
+            throw LaunchItemError.registrationFailed(error.localizedDescription)
+        }
+    }
+
+    @MainActor
+    public func openLoginItemsSettings() {
+        if let url = SystemSettingsPane.loginItems.url {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    // MARK: 用户级 LaunchAgent 添加/删除/启停
+
+    public func addUserAgent(_ draft: LaunchAgentDraft) async throws -> LaunchItem {
+        if let error = draft.validationError(fileManager: fileManager) {
+            throw LaunchItemError.invalidDraft(error)
+        }
+        let dir = userAgentsDirectory
+        do {
+            try fileManager.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        } catch {
+            throw LaunchItemError.writeFailed(error.localizedDescription)
+        }
+        let path = dir + "/" + draft.plistFileName
+        guard !fileManager.fileExists(atPath: path) else {
+            throw LaunchItemError.alreadyExists(label: draft.label, path: path)
+        }
+        let data = try LaunchdPlistParser.buildPlistData(for: draft, fileManager: fileManager)
+        do {
+            try data.write(to: URL(fileURLWithPath: path), options: .atomic)
+        } catch {
+            throw LaunchItemError.writeFailed(error.localizedDescription)
+        }
+        // plutil -lint 双重校验
+        let lint = try? await executor.run(.plutil, ["-lint", path], timeout: 5)
+        if lint?.exitCode != 0 {
+            try? fileManager.removeItem(atPath: path)
+            throw LaunchItemError.lintFailed(lint?.combinedOutput ?? "plutil 不可用")
+        }
+        let domain = guiDomain
+        var bootstrap = try await executor.run(.launchctl, ["bootstrap", domain, path], timeout: 8)
+        if !bootstrap.succeeded && (bootstrap.combinedOutput.localizedCaseInsensitiveContains("already") || bootstrap.combinedOutput.localizedCaseInsensitiveContains("37:")) {
+            _ = try? await executor.run(.launchctl, ["bootout", "\(domain)/\(draft.label)"], timeout: 8)
+            bootstrap = try await executor.run(.launchctl, ["bootstrap", domain, path], timeout: 8)
+        }
+        if !bootstrap.succeeded {
+            try? fileManager.removeItem(atPath: path)
+            throw LaunchItemError.launchctlFailed(bootstrap.combinedOutput.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        _ = try? await executor.run(.launchctl, ["enable", "\(domain)/\(draft.label)"], timeout: 5)
+        var item = LaunchdPlistParser.item(forFileAt: path, scope: .userAgent, fileManager: fileManager)
+            ?? LaunchItem(id: "userAgent|\(path)", label: draft.label, plistPath: path, scope: .userAgent)
+        let runtimeResult = try? await executor.run(.launchctl, ["list"], timeout: 8)
+        item = LaunchctlOutputParser.merge(base: item, runtime: LaunchctlOutputParser.parseList(runtimeResult?.stdout ?? ""), disabled: [:])
+        return item
+    }
+
+    public func setUserAgentEnabled(label: String, path: String, enabled: Bool) async throws {
+        try validateUserAgentLocation(path)
+        guard InputValidator.isValidLaunchLabel(label) else { throw LaunchItemError.invalidLabel(label) }
+        let domain = guiDomain
+        if enabled {
+            let enable = try await executor.run(.launchctl, ["enable", "\(domain)/\(label)"], timeout: 8)
+            if !enable.succeeded { throw LaunchItemError.launchctlFailed(enable.combinedOutput) }
+            let boot = try await executor.run(.launchctl, ["bootstrap", domain, path], timeout: 8)
+            if !boot.succeeded {
+                let text = boot.combinedOutput
+                let alreadyLoaded = text.localizedCaseInsensitiveContains("already") || text.contains("37:") || text.contains("5: Input/output error")
+                if alreadyLoaded {
+                    let kick = try await executor.run(.launchctl, ["kickstart", "-k", "\(domain)/\(label)"], timeout: 8)
+                    if !kick.succeeded { throw LaunchItemError.launchctlFailed(kick.combinedOutput) }
+                } else {
+                    throw LaunchItemError.launchctlFailed(text)
+                }
+            }
+        } else {
+            let disable = try await executor.run(.launchctl, ["disable", "\(domain)/\(label)"], timeout: 8)
+            if !disable.succeeded { throw LaunchItemError.launchctlFailed(disable.combinedOutput) }
+            // 停止正在运行的实例；未加载时 bootout 会报错，这里忽略并由上层刷新回读状态。
+            _ = try? await executor.run(.launchctl, ["bootout", "\(domain)/\(label)"], timeout: 8)
+        }
+    }
+
+    /// 删除用户级 LaunchAgent：先 bootout，再移入废纸篓（可恢复，不做静默 rm）。
+    @discardableResult
+    public func removeUserAgent(label: String, path: String) async throws -> URL {
+        try validateUserAgentLocation(path)
+        guard InputValidator.isValidLaunchLabel(label) else { throw LaunchItemError.invalidLabel(label) }
+        guard fileManager.fileExists(atPath: path) else {
+            throw LaunchItemError.invalidPath(path)
+        }
+        if label == (URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent) || !label.isEmpty {
+            _ = try? await executor.run(.launchctl, ["bootout", "\(guiDomain)/\(label)"], timeout: 8)
+        }
+        var resulting: NSURL?
+        do {
+            try fileManager.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: &resulting)
+        } catch {
+            throw LaunchItemError.writeFailed("移入废纸篓失败：\(error.localizedDescription)")
+        }
+        return (resulting as URL?) ?? URL(fileURLWithPath: path)
+    }
+
+    // MARK: 全局（/Library）项
+
+    /// 通过系统管理员授权对话框启停 `/Library/LaunchAgents` 或 `/Library/LaunchDaemons` 项。
+    public func togglePrivilegedItem(_ item: LaunchItem, enabled: Bool) async throws {
+        guard !item.scope.isSystemProtected else { throw LaunchItemError.systemLocked }
+        guard item.scope == .globalAgent || item.scope == .globalDaemon else { throw LaunchItemError.unsupportedScope }
+        guard InputValidator.isValidLaunchLabel(item.label) else { throw LaunchItemError.invalidLabel(item.label) }
+        guard InputValidator.isValidAbsolutePath(item.plistPath),
+              item.plistPath.hasPrefix(item.scope.directoryPath + "/") else {
+            throw LaunchItemError.invalidPath(item.plistPath)
+        }
+        let domain = item.scope == .globalDaemon ? "system" : guiDomain
+        var commands: [PrivilegedCommand] = []
+        if enabled {
+            commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["enable", "\(domain)/\(item.label)"]))
+            if item.state == .running || item.state == .loaded {
+                commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["kickstart", "-k", "\(domain)/\(item.label)"]))
+            } else {
+                commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["bootstrap", domain, item.plistPath]))
+            }
+        } else {
+            commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["disable", "\(domain)/\(item.label)"]))
+            commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["bootout", "\(domain)/\(item.label)"]))
+        }
+        let result = try await executor.runPrivilegedBatch(commands, timeout: 30)
+        if result.timedOut { throw CommandError.timedOut(executable: "launchctl", seconds: 30) }
+        if result.exitCode != 0 {
+            let text = result.stderr.isEmpty ? result.stdout : result.stderr
+            if text.localizedCaseInsensitiveContains("no such process") || text.localizedCaseInsensitiveContains("not loaded") {
+                return
+            }
+            throw LaunchItemError.launchctlFailed(text)
+        }
+    }
+
+    /// 过渡态：系统级 plist 删除不提供自动化通道（没有受控特权助手时不得以 rm/任意路径写入越权）。
+    public func deletePrivilegedItem(_ item: LaunchItem) async throws {
+        guard !item.scope.isSystemProtected else { throw LaunchItemError.systemLocked }
+        guard item.scope == .globalAgent || item.scope == .globalDaemon else { throw LaunchItemError.unsupportedScope }
+        throw LaunchItemError.deletionNotAvailableInTransitionState(item.plistPath)
+    }
+
+    // MARK: 签名核验（仅按需调用，不在列表刷新中执行）
+
+    public func signatureStatus(for item: LaunchItem) async -> String {
+        guard let path = item.programPath, FileManager.default.fileExists(atPath: path) else {
+            return "无关联可执行文件"
+        }
+        do {
+            let result = try await executor.run(.codesign, ["--verify", "--verbose=2", path], timeout: 8)
+            if result.succeeded { return "签名有效" }
+            let text = result.combinedOutput
+            if text.localizedCaseInsensitiveContains("not signed at all") {
+                return "未签名"
+            }
+            return "签名校验失败"
+        } catch {
+            return "签名校验不可用"
+        }
+    }
+
+    // MARK: 路径护栏
+
+    private func validateUserAgentLocation(_ path: String) throws {
+        guard InputValidator.isValidAbsolutePath(path) else { throw LaunchItemError.invalidPath(path) }
+        let dirURL = URL(fileURLWithPath: userAgentsDirectory).standardizedFileURL
+        let fileURL = URL(fileURLWithPath: path).standardizedFileURL
+        guard fileURL.pathExtension.lowercased() == "plist" else { throw LaunchItemError.pathNotAllowed(path) }
+        guard fileURL.deletingLastPathComponent().path == dirURL.path else { throw LaunchItemError.pathNotAllowed(path) }
+        // 解析符号链接后仍须位于同一目录（防止 plist 是指向任意位置的符号链接）。
+        let resolvedDir = dirURL.resolvingSymlinksInPath().path
+        let resolvedFile = fileURL.resolvingSymlinksInPath()
+        guard resolvedFile.deletingLastPathComponent().path == resolvedDir else {
+            throw LaunchItemError.pathNotAllowed(path)
+        }
+    }
+}

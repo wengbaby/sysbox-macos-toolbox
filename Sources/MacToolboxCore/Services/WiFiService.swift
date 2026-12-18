@@ -1,0 +1,344 @@
+import Foundation
+import CoreWLAN
+import CoreLocation
+import AppKit
+
+public enum WiFiNaming {
+    public static func securityName(raw: Int) -> String {
+        switch raw {
+        case 0: return "开放（无加密）"
+        case 1: return "WEP"
+        case 2: return "WPA Personal"
+        case 3: return "WPA/WPA2 Personal"
+        case 4: return "WPA2 Personal"
+        case 5: return "Personal"
+        case 6: return "Dynamic WEP"
+        case 7: return "WPA Enterprise"
+        case 8: return "WPA/WPA2 Enterprise"
+        case 9: return "WPA2 Enterprise"
+        case 10: return "Enterprise"
+        case 11: return "WPA3 Personal"
+        case 12: return "WPA3 Enterprise"
+        case 13: return "WPA3 Transition"
+        case 14: return "OWE"
+        case 15: return "OWE Transition"
+        default: return "安全类型 \(raw)"
+        }
+    }
+
+    public static func phyName(raw: Int) -> String {
+        switch raw {
+        case 1: return "802.11a"
+        case 2: return "802.11b"
+        case 3: return "802.11g"
+        case 4: return "802.11n (Wi-Fi 4)"
+        case 5: return "802.11ac (Wi-Fi 5)"
+        case 6: return "802.11ax (Wi-Fi 6)"
+        case 7: return "802.11be (Wi-Fi 7)"
+        default: return "未知"
+        }
+    }
+
+    public static func channelWidth(raw: Int) -> Int? {
+        switch raw {
+        case 1: return 20
+        case 2: return 40
+        case 3: return 80
+        case 4: return 160
+        default: return nil
+        }
+    }
+
+    public static func bandName(bandRaw: Int, channel: Int) -> String? {
+        switch bandRaw {
+        case 1: return "2.4 GHz"
+        case 2: return "5 GHz"
+        case 3: return "6 GHz"
+        default:
+            // 回退：按信道号推断
+            if channel >= 1 && channel <= 14 { return "2.4 GHz" }
+            if channel >= 32 && channel <= 177 { return "5 GHz" }
+            return nil
+        }
+    }
+
+    /// 扫描网络的安全类型：按强度优先选择 supportsSecurity 为真的类型。
+    public static func securityName(for network: CWNetwork) -> String {
+        let preference: [Int] = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]
+        for raw in preference {
+            guard let security = CWSecurity(rawValue: raw), network.supportsSecurity(security) else { continue }
+            if raw == 0 { return securityName(raw: 0) }
+            return securityName(raw: raw)
+        }
+        return "未知"
+    }
+
+    public static func isSecure(network: CWNetwork) -> Bool {
+        if let none = CWSecurity(rawValue: 0), network.supportsSecurity(none) {
+            // 同时支持开放与加密时，以不可用开放判断；若仅支持 none 则开放。
+            let others = [1, 2, 4, 6, 7, 11, 13, 14].contains { raw in
+                if let s = CWSecurity(rawValue: raw) { return network.supportsSecurity(s) }
+                return false
+            }
+            return others
+        }
+        return true
+    }
+}
+
+/// CoreWLAN 封装：读取当前连接、扫描周边网络、加入/断开/开关电源。
+/// macOS 14+ 未授予定位权限时 SSID/BSSID 被系统隐藏：保留 RSSI/信道/速率等指标并给出可操作说明。
+@MainActor
+public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDelegate {
+    private let locationManager = CLLocationManager()
+    private var scannedNetworks: [String: CWNetwork] = [:]
+    private var didRequestAuthorization = false
+
+    public override init() {
+        super.init()
+        locationManager.delegate = self
+        locationManager.desiredAccuracy = kCLLocationAccuracyThreeKilometers
+    }
+
+    public var authorizationStatus: LocationAuthorizationState {
+        Self.map(locationManager.authorizationStatus)
+    }
+
+    public static func map(_ status: CLAuthorizationStatus) -> LocationAuthorizationState {
+        switch status {
+        case .notDetermined: return .notDetermined
+        case .restricted: return .restricted
+        case .denied: return .denied
+        case .authorizedAlways, .authorized: return .authorized
+        @unknown default: return .unknown
+        }
+    }
+
+    /// 仅在进入 Wi-Fi 模块、用户触发时调用（延迟申请定位）。
+    public func requestLocationAuthorization() {
+        guard locationManager.authorizationStatus == .notDetermined, !didRequestAuthorization else { return }
+        didRequestAuthorization = true
+        locationManager.requestWhenInUseAuthorization()
+    }
+
+    public func openLocationSettings() {
+        if let url = SystemSettingsPane.locationServices.url {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    nonisolated public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.objectWillChange.send()
+        }
+    }
+
+    private var interface: CWInterface? {
+        CWWiFiClient.shared().interface()
+    }
+
+    private static let noHardwareMessage = "未检测到活跃 Wi-Fi 接口（可能无 Wi-Fi 硬件或接口已停用）"
+    private static let redactedMessage = "未授予定位权限：SSID/BSSID 已被系统隐藏（RSSI、信道、速率等指标仍可读）。前往 系统设置 → 隐私与安全性 → 定位服务 授权后恢复显示。"
+    private static let deniedMessage = "定位服务被拒绝：SSID/BSSID 已被系统隐藏（RSSI、信道、速率等指标仍可读）。请在 系统设置 → 隐私与安全性 → 定位服务 中为 SysBox 开启定位。"
+    private static let restrictedMessage = "定位服务受系统限制（可能由屏幕使用时间或 MDM 策略管控），SSID/BSSID 不可读。"
+
+    /// 读取当前 Wi-Fi 状态（不主动扫描）。Power off 或无硬件时给出明确说明。
+    public func readCurrent(previous: WiFiSnapshot? = nil) -> WiFiSnapshot {
+        let auth = authorizationStatus
+        var snapshot = previous ?? WiFiSnapshot()
+        snapshot.locationAuthorization = auth
+        snapshot.isScanning = false
+        snapshot.isAvailable = true
+        guard let iface = interface else {
+            snapshot.isAvailable = false
+            snapshot.current = nil
+            snapshot.networks = []
+            snapshot.message = Self.noHardwareMessage
+            return snapshot
+        }
+        let powerOn = iface.powerOn()
+        if !powerOn {
+            snapshot.current = WiFiCurrentInfo(interfaceName: iface.interfaceName ?? "en0", powerOn: false, isAssociated: false, note: "Wi-Fi 电源已关闭")
+            snapshot.networks = []
+            snapshot.message = "Wi-Fi 已关闭，可在此重新开启"
+            return snapshot
+        }
+        let rawSSID = iface.ssid()
+        let rawBSSID = iface.bssid()
+        let rssiValue = iface.rssiValue()
+        let noiseValue = iface.noiseMeasurement()
+        let txRate = iface.transmitRate()
+        let channel = iface.wlanChannel()
+        let isAssociated = rawSSID != nil || rawBSSID != nil || (rssiValue < 0 && rssiValue > -120)
+        let channelNumber = channel?.channelNumber
+        let band = channel.map { WiFiNaming.bandName(bandRaw: $0.channelBand.rawValue, channel: $0.channelNumber) } ?? nil
+        let width = channel.flatMap { WiFiNaming.channelWidth(raw: $0.channelWidth.rawValue) }
+        let rssi: Int? = rssiValue < 0 ? rssiValue : nil
+        let noise: Int? = noiseValue < 0 ? noiseValue : nil
+        let ssidRedacted = isAssociated && rawSSID == nil
+        var note: String?
+        if ssidRedacted {
+            switch auth {
+            case .denied: note = Self.deniedMessage
+            case .restricted: note = Self.restrictedMessage
+            default: note = Self.redactedMessage
+            }
+        } else if !isAssociated {
+            note = "当前未关联任何 Wi-Fi 网络"
+        }
+        let current = WiFiCurrentInfo(
+            interfaceName: iface.interfaceName ?? "en0",
+            powerOn: true,
+            isAssociated: isAssociated,
+            ssid: rawSSID,
+            bssid: rawBSSID,
+            ssidRedacted: ssidRedacted,
+            rssi: rssi,
+            noise: noise,
+            channel: channelNumber,
+            channelWidthMHz: width,
+            band: band,
+            transmitRateMbps: isAssociated ? txRate : nil,
+            phyMode: WiFiNaming.phyName(raw: iface.activePHYMode().rawValue),
+            security: WiFiNaming.securityName(raw: iface.security().rawValue),
+            countryCode: iface.countryCode(),
+            hardwareAddress: iface.hardwareAddress(),
+            note: note
+        )
+        snapshot.current = current
+        if let note {
+            snapshot.message = note
+        }
+        return snapshot
+    }
+
+    /// 主动扫描周边网络。未授权定位时仍返回扫描结果（SSID 为 nil）并标注信息受限。
+    public func scan(previous: WiFiSnapshot? = nil) async -> WiFiSnapshot {
+        var snapshot = readCurrent(previous: previous)
+        guard snapshot.isAvailable, let iface = interface, iface.powerOn() else {
+            return snapshot
+        }
+        snapshot.isScanning = true
+        let result: Result<[CWNetwork], Error> = await Task.detached(priority: .userInitiated) { () -> Result<[CWNetwork], Error> in
+            do {
+                let set = try iface.scanForNetworks(withSSID: nil)
+                return .success(Array(set))
+            } catch {
+                return .failure(error)
+            }
+        }.value
+        snapshot.isScanning = false
+        switch result {
+        case .success(let networks):
+            var cache: [String: CWNetwork] = [:]
+            var items: [WiFiNetwork] = []
+            for (index, net) in networks.enumerated() {
+                let ssid = net.ssid
+                let bssid = net.bssid
+                let id = bssid ?? ssid ?? "hidden-\(index)-\(net.rssiValue)-\(net.wlanChannel?.channelNumber ?? 0)"
+                cache[id] = net
+                let channel = net.wlanChannel
+                let noiseValue = net.noiseMeasurement
+                items.append(WiFiNetwork(
+                    id: id,
+                    ssid: ssid,
+                    bssid: bssid,
+                    rssi: net.rssiValue,
+                    noise: noiseValue < 0 ? noiseValue : nil,
+                    channel: channel?.channelNumber,
+                    channelWidthMHz: channel.flatMap { WiFiNaming.channelWidth(raw: $0.channelWidth.rawValue) },
+                    band: channel.flatMap { WiFiNaming.bandName(bandRaw: $0.channelBand.rawValue, channel: $0.channelNumber) },
+                    isSecure: WiFiNaming.isSecure(network: net),
+                    security: WiFiNaming.securityName(for: net),
+                    phyMode: nil
+                ))
+            }
+            scannedNetworks = cache
+            items.sort { ($0.ssid ?? "\u{10FFFF}") < ($1.ssid ?? "\u{10FFFF}") || ($0.ssid == $1.ssid && $0.rssi > $1.rssi) }
+            snapshot.networks = items
+            snapshot.lastScanAt = Date()
+            if items.isEmpty {
+                snapshot.message = "扫描未发现周边网络"
+            } else if items.allSatisfy({ $0.ssid == nil }) {
+                snapshot.message = (snapshot.current?.ssidRedacted == true ? Self.redactedMessage : Self.noHardwareMessage) + " 当前扫描结果中的 SSID 均为空。"
+            } else if snapshot.current?.ssidRedacted == true {
+                snapshot.message = Self.redactedMessage
+            }
+        case .failure(let error):
+            snapshot.networks = []
+            snapshot.lastScanAt = Date()
+            snapshot.message = "扫描失败：\(Self.describe(error))"
+        }
+        return snapshot
+    }
+
+    // MARK: 操作
+
+    public func join(network: WiFiNetwork, password: String?) async -> ActionResult {
+        guard let iface = interface else {
+            return .failure("未检测到活跃 Wi-Fi 接口")
+        }
+        let auth = authorizationStatus
+        if auth == .denied || auth == .restricted {
+            return .failure("定位服务不可用，系统不允许识别/加入该 Wi-Fi 网络", detail: "请在系统设置 → 隐私与安全性 → 定位服务 中授权后重试。")
+        }
+        guard network.ssid != nil else {
+            return .failure("该网络 SSID 被系统隐藏，请先授予定位权限并重新扫描")
+        }
+        guard let cwNetwork = scannedNetworks[network.id] else {
+            return .failure("请先扫描附近网络，再从扫描结果中选择要加入的网络")
+        }
+        if network.isSecure && (password ?? "").isEmpty {
+            return .failure("该网络需要密码")
+        }
+        do {
+            try iface.associate(to: cwNetwork, password: password)
+            return .ok("已请求加入 Wi-Fi「\(network.ssid ?? "")」", detail: "连接建立可能需要数秒；密码仅通过 CoreWLAN 会话传递，不落盘。")
+        } catch {
+            return .failure("加入 Wi-Fi 失败：\(Self.describe(error))", detail: "请核对密码，或改用系统 Wi-Fi 菜单加入。")
+        }
+    }
+
+    public func disconnect() async -> ActionResult {
+        guard let iface = interface else {
+            return .failure("未检测到活跃 Wi-Fi 接口")
+        }
+        guard iface.powerOn() else {
+            return .failure("Wi-Fi 已关闭")
+        }
+        iface.disassociate()
+        return .ok("已请求断开当前 Wi-Fi 连接")
+    }
+
+    public func setPower(_ on: Bool) async -> ActionResult {
+        guard let iface = interface else {
+            return .failure("未检测到活跃 Wi-Fi 接口")
+        }
+        do {
+            try iface.setPower(on)
+            return .ok(on ? "已开启 Wi-Fi" : "已关闭 Wi-Fi")
+        } catch {
+            return .failure("\(on ? "开启" : "关闭") Wi-Fi 失败：\(Self.describe(error))", detail: "可尝试在系统设置 → Wi-Fi 中切换，或在支持的情况下授予管理员权限。")
+        }
+    }
+
+    public static func describe(_ error: Error) -> String {
+        let ns = error as NSError
+        if ns.domain == "CWErrorDomain" || ns.domain.contains("CW") {
+            switch ns.code {
+            case -3903: return "当前网络/硬件不支持该操作"
+            case -3904: return "参数格式不合法"
+            case -3905: return "关联超时（可能密码错误或信号过弱）"
+            case -3907: return "安全能力不匹配"
+            case -3909: return "关联被拒绝（密码错误或 AP 拒绝）"
+            case -3910: return "认证算法不支持"
+            case -3912: return "认证失败（密码可能错误）"
+            case -3920: return "认证失败（密码可能错误或企业认证需要配置）"
+            case -3902: return "未知错误"
+            default: return "\(ns.localizedDescription)（\(ns.code)）"
+            }
+        }
+        return ns.localizedDescription
+    }
+}

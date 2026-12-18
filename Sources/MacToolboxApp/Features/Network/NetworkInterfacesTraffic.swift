@@ -1,0 +1,243 @@
+// NetworkInterfacesTraffic.swift — 网络 · 接口 / 流量（NW-01 / NW-02）
+
+import SwiftUI
+import AppKit
+import MacToolboxCore
+
+// MARK: - 接口
+
+struct NetworkInterfacesTab: View {
+    @EnvironmentObject private var store: ToolboxStore
+    @Environment(SBToastCenter.self) private var toasts
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var preview: SBPreviewPayload? = nil
+
+    private var displayAll: Bool { store.settings.showInternalInterfaces }
+
+    var body: some View {
+        SBPageScroll(spacing: SBSpace.s4) {
+            HStack(spacing: SBSpace.s2) {
+                Text("接口（显示 \(store.displayedInterfaces.count) / 共 \(store.interfaces.count) 个）")
+                    .font(SBFont.bodyMedium)
+                    .foregroundStyle(SBColor.text.primary)
+                if let route = store.defaultRoute {
+                    SBStatusBadge(text: "默认路由接口：\(route.interfaceName)", kind: .info, systemImage: "arrow.triangle.branch", compact: true)
+                }
+                Spacer()
+                SBToggle(title: "显示全部接口", isOn: displayAll, help: "包含 awdl0 / llw0 / anpi* 等系统内部接口；默认折叠") { newValue in
+                    store.settingsStore.update { $0.showInternalInterfaces = newValue }
+                }
+                .fixedSize()
+            }
+            if store.displayedInterfaces.isEmpty {
+                if store.networkLoaded {
+                    SBEmptyState(kind: .noData, title: "未检测到网络接口",
+                                 message: "getifaddrs 未返回任何接口；请检查系统网络状态或重新读取。",
+                                 primaryTitle: "重新读取", primaryImage: "arrow.clockwise",
+                                 primaryAction: { sbRun { await store.refreshNetwork() } })
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
+                        ForEach(0..<3, id: \.self) { _ in
+                            VStack(alignment: .leading, spacing: SBSpace.s2_5) {
+                                SBSkeletonBlock(height: 14, width: 120)
+                                SBSkeletonBlock(height: 22, width: 180)
+                                SBSkeletonBlock(height: 12)
+                                SBSkeletonBlock(height: 12)
+                            }
+                            .sbCardSurface(padding: SBSpace.s4)
+                        }
+                    }
+                }
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
+                    ForEach(store.displayedInterfaces) { iface in
+                        interfaceCard(iface)
+                    }
+                }
+            }
+            Text("内部接口（awdl0 / llw0 / anpi* 等）默认折叠；VPN 隧道接口以 utun* 识别并标注。读取自 getifaddrs，不修改任何网络配置。")
+                .font(SBFont.caption)
+                .foregroundStyle(SBColor.text.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .sheet(item: $preview) { payload in
+            SBTextPreviewSheet(title: payload.title, subtitle: payload.subtitle, systemImage: payload.systemImage, text: payload.text)
+        }
+    }
+
+    private func interfaceCard(_ iface: NetworkInterfaceInfo) -> some View {
+        let connected = iface.isUp && iface.isRunning
+        let isVPN = iface.name.hasPrefix("utun") || iface.name.hasPrefix("ipsec") || iface.name.hasPrefix("ppp")
+        let gateway: String? = (store.defaultRoute?.interfaceName == iface.name) ? store.defaultRoute?.gateway : nil
+        return VStack(alignment: .leading, spacing: SBSpace.s3) {
+            HStack(alignment: .center, spacing: SBSpace.s2) {
+                Group {
+                    if connected {
+                        Circle().fill(SBColor.status.success.fill).frame(width: 8, height: 8)
+                    } else if iface.primaryIPv4 != nil {
+                        Image(systemName: "circle.lefthalf.filled").font(.system(size: 11, weight: .medium)).foregroundStyle(SBColor.text.secondary)
+                    } else {
+                        Circle().strokeBorder(SBColor.border.control, lineWidth: 1.5).frame(width: 8, height: 8)
+                    }
+                }
+                .frame(width: 12, height: 12)
+                Text(iface.name)
+                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(SBColor.text.primary)
+                    .lineLimit(1)
+                Text(iface.typeDescription)
+                    .font(SBFont.caption)
+                    .foregroundStyle(SBColor.text.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: SBSpace.s1)
+                if iface.isDefaultRouteInterface {
+                    SBStatusBadge(text: "默认路由", kind: .accent, compact: true)
+                }
+                if isVPN {
+                    SBStatusBadge(text: "VPN 隧道", kind: .info, systemImage: "lock.shield.fill", compact: true)
+                }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(iface.primaryIPv4 ?? "—")
+                    .font(.system(size: 19, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(iface.primaryIPv4 == nil ? SBColor.text.tertiary : SBColor.text.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if let first = iface.ipv4Addresses.first {
+                    Text("/\(first.netmask)")
+                        .font(SBFont.caption)
+                        .foregroundStyle(SBColor.text.tertiary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Text(connected ? "已连接" : (iface.isUp ? "无 IP / 链路未就绪" : "未连接"))
+                    .font(SBFont.caption)
+                    .foregroundStyle(connected ? SBColor.status.success.text : SBColor.text.tertiary)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                SBKVRow(label: "网关", value: gateway ?? "—（非默认路由接口）", labelWidth: 64)
+                SBKVRow(label: "MTU", value: iface.mtu.map { "\($0)" } ?? "—", labelWidth: 64)
+                SBKVRow(label: "MAC", value: iface.macAddress ?? "—", labelWidth: 64)
+                SBKVRow(label: "IPv6", value: iface.ipv6Addresses.isEmpty ? "—" : iface.ipv6Addresses.map { $0.address }.joined(separator: "  "), labelWidth: 64, selectable: false)
+                if iface.ipv4Addresses.count > 1 {
+                    SBKVRow(label: "其他 IPv4", value: iface.ipv4Addresses.dropFirst().map { "\($0.address)/\($0.netmask)" }.joined(separator: "  "), labelWidth: 64, selectable: false)
+                }
+            }
+            HStack(spacing: SBSpace.s2) {
+                SBButton(title: "复制 IP", systemImage: "doc.on.doc", kind: .ghost, size: .small, isEnabled: iface.primaryIPv4 != nil) {
+                    let text = iface.ipv4Addresses.map { "\(iface.name) \($0.address)/\($0.netmask)" }.joined(separator: "\n")
+                    sbCopyToPasteboard(text.isEmpty ? iface.name : text)
+                    toasts.show(kind: .info, title: "已复制接口地址", message: text.isEmpty ? iface.name : text, mergeKey: "copy-ip")
+                }
+                SBButton(title: "复制 JSON", systemImage: "curlybraces", kind: .ghost, size: .small) {
+                    let encoder = JSONEncoder()
+                    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                    if let data = try? encoder.encode(iface), let text = String(data: data, encoding: .utf8) {
+                        sbCopyToPasteboard(text)
+                        toasts.show(kind: .info, title: "已复制接口 JSON", message: iface.name, mergeKey: "copy-json")
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(SBSpace.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(SBColor.bg.surface, in: RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous).strokeBorder(SBColor.border.hairline, lineWidth: 1))
+        .sbShadow(SBShadow.l1(colorScheme))
+        .opacity(connected ? 1 : 0.8)
+        .accessibilityElement(children: .contain)
+    }
+
+    @Environment(\.colorScheme) private var colorScheme
+}
+
+// MARK: - 流量
+
+enum SBTrafficWindow: String, CaseIterable, Hashable, Identifiable {
+    case last60 = "60 s"
+    case last5m = "5 min"
+    var id: String { rawValue }
+    var pointLimit: Int { self == .last60 ? 30 : 120 }
+}
+
+struct NetworkTrafficTab: View {
+    @EnvironmentObject private var store: ToolboxStore
+    @State private var window: SBTrafficWindow = .last60
+    @State private var revealTick = 0
+
+    private var samples: [ThroughputSample] {
+        let valid = store.throughputHistory.filter { $0.timestamp != Date(timeIntervalSince1970: 0) }
+        return Array(valid.suffix(window.pointLimit))
+    }
+
+    private var rxValues: [Double] { samples.map(\.rxBytesPerSecond) }
+    private var txValues: [Double] { samples.map(\.txBytesPerSecond) }
+
+    private var timeout: Bool { samples.count < 2 }
+
+    var body: some View {
+        SBPageScroll(spacing: SBSpace.s4) {
+            SBCard(padding: SBSpace.s5, spacing: SBSpace.s3) {
+                HStack(spacing: SBSpace.s2) {
+                    SBOverlineText(text: "实时流量 · \(store.defaultRoute?.interfaceName ?? "全部接口")")
+                    Spacer()
+                    SBSegmentedTabs(options: SBTrafficWindow.allCases.map { SBSegmentedOption(id: $0, title: $0.rawValue) }, selection: $window)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: SBSpace.s6) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("↓ Rx 下载").font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
+                        SBReadout(value: SBFormat.rate(store.latestThroughput.rxBytesPerSecond), size: .l, valueColor: SBColor.trace.primary)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("↑ Tx 上传").font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
+                        SBReadout(value: SBFormat.rate(store.latestThroughput.txBytesPerSecond), size: .l, valueColor: SBColor.trace.secondary)
+                    }
+                    Spacer(minLength: SBSpace.s2)
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text("累计  ↓ \(SBFormat.bytesInt(Int64(store.latestThroughput.totalRxBytes))) · ↑ \(SBFormat.bytesInt(Int64(store.latestThroughput.totalTxBytes)))")
+                            .font(SBFont.monoS).foregroundStyle(SBColor.text.secondary)
+                        Text("采样 \(String(format: "%.1f", store.settings.refreshInterval)) s · 显示 \(samples.count) 点 · \(store.latestThroughput.interfaceCount) 个接口")
+                            .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
+                    }
+                }
+                if timeout {
+                    VStack(spacing: SBSpace.s2) {
+                        Text("等待至少 2 个吞吐采样点…")
+                            .font(SBFont.bodyMedium).foregroundStyle(SBColor.text.secondary)
+                        Text("系统吞吐来自 getifaddrs 的 AF_LINK 计数器差分，采样后自动出现曲线（不依赖 nettop）。")
+                            .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 190)
+                    .background(SBColor.bg.sunken, in: RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous))
+                } else {
+                    SBLineChartView(
+                        series: [
+                            SBChartSeries(name: "Rx 下载", color: SBColor.trace.primary, values: rxValues, area: true),
+                            SBChartSeries(name: "Tx 上传", color: SBColor.trace.secondary, values: txValues, dashed: true)
+                        ],
+                        timestamps: samples.map(\.timestamp),
+                        height: 200,
+                        yLabel: { SBFormat.rate($0) },
+                        xLabel: { SBFormat.time($0) },
+                        accessibilityTitle: "最近 \(window.rawValue) 网络吞吐",
+                        accessibilitySummary: "下载平均 \(SBFormat.rate(average(rxValues)))，峰值 \(SBFormat.rate(rxValues.max() ?? 0))；上传平均 \(SBFormat.rate(average(txValues)))",
+                        axisWidth: 74
+                    )
+                }
+                HStack(spacing: SBSpace.s4) {
+                    SBChartLegendItem(color: SBColor.trace.primary, name: "Rx 下载（实线）", value: SBFormat.rate(store.latestThroughput.rxBytesPerSecond))
+                    SBChartLegendItem(color: SBColor.trace.secondary, name: "Tx 上传（虚线）", value: SBFormat.rate(store.latestThroughput.txBytesPerSecond), dashed: true)
+                    Spacer()
+                }
+            }
+            SBInlineBanner(kind: .info, title: "吞吐口径",
+                           message: "系统级吞吐由 getifaddrs 接口计数器差分得到，始终可用；计数溢出 / 热插拔以断点处理，不产生负尖峰。每进程网络吞吐见「进程」页（不可用时显示「—」）。")
+        }
+    }
+
+    private func average(_ values: [Double]) -> Double {
+        values.isEmpty ? 0 : values.reduce(0, +) / Double(values.count)
+    }
+}

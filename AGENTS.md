@@ -16,6 +16,8 @@
 | [docs/motion-spec.md](docs/motion-spec.md) | SysBox 动效规范：时长/曲线令牌、页面切换、Signal Rail、悬停/按压、数值滚动、图表、Toast 及减少动态效果降级 |
 | [docs/2026-12-19-sysbox-gemini-design-tech-review.md](docs/2026-12-19-sysbox-gemini-design-tech-review.md) | Gemini 对设计/动效/SwiftUI 技术方案的评审：总体需修改、5 个翻车点、5 个实现风险、降级策略、8 条验收判据及领队采用结论 |
 | [docs/visual-assets.md](docs/visual-assets.md) | SysBox 品牌视觉资产：Pulse Mark 应用图标设计、生成与后处理记录、AppIcon.appiconset 规格与验证 |
+| [docs/architecture-technical.md](docs/architecture-technical.md) | 技术架构与核心层实现：分层架构、Swift 并发、权限/命令安全、代理回读回滚状态机、公开 API、测试策略、已知限制 |
+| [docs/gemini-tech-review.md](docs/gemini-tech-review.md) | Gemini 技术评审 5 点逐项落地：SMAppService 边界、结构化代理与回读回滚、CoreWLAN 降级、getifaddrs/nettop、进程保护与 PID 复用 |
 
 ## Gemini 对话索引
 | 日期(UTC+8) | 模式 | 档位 | 主题 | 会话链接 | 产出 |

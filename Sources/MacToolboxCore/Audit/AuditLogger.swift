@@ -1,0 +1,171 @@
+import Foundation
+
+public enum AuditResult: String, Codable, Sendable {
+    case success, failure, partial, cancelled, rolledBack, degraded
+
+    public var displayName: String {
+        switch self {
+        case .success: return "成功"
+        case .failure: return "失败"
+        case .partial: return "部分成功"
+        case .cancelled: return "用户取消"
+        case .rolledBack: return "已回滚"
+        case .degraded: return "降级未执行"
+        }
+    }
+}
+
+public enum AuditRollbackState: String, Codable, Sendable {
+    case notApplicable, rollbackAvailable, rolledBack, rollbackFailed, irreversible
+
+    public var displayName: String {
+        switch self {
+        case .notApplicable: return "不适用"
+        case .rollbackAvailable: return "可回滚"
+        case .rolledBack: return "已回滚"
+        case .rollbackFailed: return "回滚失败"
+        case .irreversible: return "不可回滚"
+        }
+    }
+}
+
+public struct AuditEntry: Codable, Sendable, Equatable, Identifiable {
+    public let id: UUID
+    public let timestamp: Date
+    public let module: String
+    public let action: String
+    public let target: String
+    public let result: AuditResult
+    public let rollbackState: AuditRollbackState
+    public let privilegeLevel: PrivilegeLevel
+    public let authorizationMethod: AuthorizationMethod
+    public let detail: String?
+
+    public init(id: UUID = UUID(), timestamp: Date = Date(), module: String, action: String, target: String, result: AuditResult, rollbackState: AuditRollbackState = .notApplicable, privilegeLevel: PrivilegeLevel = .L1, authorizationMethod: AuthorizationMethod = .userPreconfirmation, detail: String? = nil) {
+        self.id = id
+        self.timestamp = timestamp
+        self.module = module
+        self.action = action
+        self.target = target
+        self.result = result
+        self.rollbackState = rollbackState
+        self.privilegeLevel = privilegeLevel
+        self.authorizationMethod = authorizationMethod
+        self.detail = detail.map { InputValidator.sanitizeForLog($0, maxLength: 300) }
+    }
+}
+
+/// 本地追加式操作审计日志（JSONL）。严禁记录密码、令牌、环境变量明文。
+@MainActor
+public final class AuditLogger: ObservableObject {
+    @Published public private(set) var entries: [AuditEntry] = []
+    public let fileURL: URL?
+    public let maxEntries: Int
+
+    public init(fileURL: URL? = LocalDataLocation.applicationSupportDirectory().appendingPathComponent("audit-log.jsonl"), maxEntries: Int = 500) {
+        self.fileURL = fileURL
+        self.maxEntries = maxEntries
+        load()
+    }
+
+    public func log(
+        module: String,
+        action: String,
+        target: String,
+        result: AuditResult,
+        rollbackState: AuditRollbackState = .notApplicable,
+        privilegeLevel: PrivilegeLevel = .L1,
+        authorizationMethod: AuthorizationMethod = .userPreconfirmation,
+        detail: String? = nil
+    ) {
+        let entry = AuditEntry(
+            module: module,
+            action: action,
+            target: InputValidator.sanitizeForLog(target, maxLength: 240),
+            result: result,
+            rollbackState: rollbackState,
+            privilegeLevel: privilegeLevel,
+            authorizationMethod: authorizationMethod,
+            detail: detail
+        )
+        entries.append(entry)
+        if entries.count > maxEntries {
+            entries.removeFirst(entries.count - maxEntries)
+            rewriteFile()
+        } else {
+            appendToFile(entry)
+        }
+    }
+
+    public func clear() {
+        entries.removeAll()
+        if let fileURL {
+            try? FileManager.default.removeItem(at: fileURL)
+        }
+    }
+
+    /// 导出为 Markdown（已脱敏）。
+    public func exportMarkdown() -> String {
+        var lines: [String] = ["# SysBox 本地操作审计日志", "", "导出时间：\(ISO8601DateFormatter().string(from: Date()))", "", "| 时间 | 模块 | 动作 | 目标对象 | 结果 | 回滚状态 | 权限 | 授权方式 | 详情 |", "|---|---|---|---|---|---|---|---|---|"]
+        let formatter = ISO8601DateFormatter()
+        for entry in entries {
+            let fields = [
+                formatter.string(from: entry.timestamp),
+                entry.module,
+                entry.action,
+                entry.target,
+                entry.result.displayName,
+                entry.rollbackState.displayName,
+                entry.privilegeLevel.rawValue,
+                entry.authorizationMethod.displayName,
+                entry.detail ?? ""
+            ].map { $0.replacingOccurrences(of: "|", with: "\\|").replacingOccurrences(of: "\n", with: " ") }
+            lines.append("| " + fields.joined(separator: " | ") + " |")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    // MARK: 持久化
+
+    private func load() {
+        guard let fileURL, let data = try? Data(contentsOf: fileURL), let text = String(data: data, encoding: .utf8) else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        var loaded: [AuditEntry] = []
+        for line in text.split(whereSeparator: \.isNewline) {
+            guard let lineData = String(line).data(using: .utf8), let entry = try? decoder.decode(AuditEntry.self, from: lineData) else { continue }
+            loaded.append(entry)
+        }
+        entries = Array(loaded.suffix(maxEntries))
+    }
+
+    private func appendToFile(_ entry: AuditEntry) {
+        guard let fileURL else { return }
+        LocalDataLocation.ensureDirectory(fileURL.deletingLastPathComponent())
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(entry), var line = String(data: data, encoding: .utf8) else { return }
+        line += "\n"
+        if let existing = try? Data(contentsOf: fileURL) {
+            var merged = existing
+            merged.append(Data(line.utf8))
+            try? merged.write(to: fileURL, options: .atomic)
+        } else {
+            try? Data(line.utf8).write(to: fileURL, options: .atomic)
+        }
+    }
+
+    private func rewriteFile() {
+        guard let fileURL else { return }
+        LocalDataLocation.ensureDirectory(fileURL.deletingLastPathComponent())
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        var lines: [String] = []
+        for entry in entries {
+            if let data = try? encoder.encode(entry), let line = String(data: data, encoding: .utf8) {
+                lines.append(line)
+            }
+        }
+        try? Data((lines.joined(separator: "\n") + "\n").utf8).write(to: fileURL, options: .atomic)
+    }
+}
