@@ -9,3 +9,5 @@ xcuserdata/
 *.app
 !docs/assets/**
 .workbuddy/
+
+.agent-teams/

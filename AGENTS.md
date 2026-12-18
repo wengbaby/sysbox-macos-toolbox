@@ -10,7 +10,9 @@
 | 文档 | 内容 |
 |---|---|
 | [README.md](README.md) | 项目入口 |
+| [docs/2026-12-19-macos-toolbox-prd.md](docs/2026-12-19-macos-toolbox-prd.md) | macOS 原生系统工具箱 PRD（工作代号 SysBox，Gemini 产出）：一句话摘要、背景与问题、目标与非目标、目标用户与场景、P0/P1/P2 功能需求（自启动/进程/代理/Wi-Fi/网络/磁盘/电池/传感器/快捷工具）、非功能需求、可验证验收标准、风险与未决问题、MVP 与迭代路线 |
 
 ## Gemini 对话索引
 | 日期(UTC+8) | 模式 | 档位 | 主题 | 会话链接 | 产出 |
 |---|---|---|---|---|---|
+| 2026-12-19 02:01 | prd | Helium+高 | macOS 原生系统工具箱 PRD（SysBox） | [打开](https://gemini.google.com/app/5eb05d3eb5a33622) | [docs/2026-12-19-macos-toolbox-prd.md](docs/2026-12-19-macos-toolbox-prd.md) |
