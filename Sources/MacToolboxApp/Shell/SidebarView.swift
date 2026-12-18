@@ -89,10 +89,11 @@ struct SBSamplingCapsule: View {
 
     @ViewBuilder private var breathingDot: some View {
         if breathes && !reduceMotion && windowActive {
+            // PhaseAnimator 自身在阶段间循环；动画闭包只给单程 easeInOut（不可再套 repeatForever，否则永不收束会持续重绘）。
             PhaseAnimator([false, true]) { phase in
                 Circle().fill(SBColor.status.success.fill).frame(width: 7, height: 7).opacity(phase ? 0.45 : 1.0)
             } animation: { _ in
-                SBMotion.breathe
+                Animation.easeInOut(duration: 1.6)
             }
         } else {
             Circle().fill(SBColor.status.success.fill).frame(width: 7, height: 7)
@@ -126,13 +127,19 @@ struct SidebarView: View {
                                            isSelected: app.selection == module,
                                            badge: badge(for: module),
                                            railNS: railNS,
-                                           action: { app.select(module) })
+                                           action: {
+                                               guard app.selection != module else { return }
+                                               app.select(module)
+                                           })
                         }
                     }
                 }
                 .padding(.horizontal, SBSpace.s2)
                 .padding(.bottom, SBSpace.s3)
             }
+            // 选中变化（点击 / ⌘1–8 / 命令面板 / 跨页跳转）统一由隐式动画驱动 Signal Rail 的 matchedGeometry 滑动；
+            // 减少动态效果时按行独立 id + 无动画 → 纯淡入 / 瞬时高亮。
+            .animation(reduceMotion ? nil : SBMotion.snappy, value: app.selection)
             Spacer(minLength: 0)
             bottomArea
         }

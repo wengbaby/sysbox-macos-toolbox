@@ -59,9 +59,7 @@ struct ProcessesView: View {
         }
         .onReceive(store.$processes) { samples in
             recordHistory(samples)
-            if let pid = selectedPID, !samples.contains(where: { $0.pid == pid }) {
-                // 进程退出后不自动收起检查器，保留「进程已退出」提示
-            }
+            // 进程退出后不自动收起检查器：selected 会变为 nil，检查器显示已退出提示
         }
         .onChange(of: app.searchFocusToken) { _, _ in focusSearchFlag = true }
         .onChange(of: app.pendingProcessPID) { _, _ in handlePendingPID() }
@@ -125,7 +123,8 @@ struct ProcessesView: View {
                                 networkRate: networkRate(for: sample.pid),
                                 networkAvailable: store.perProcessNetwork.isAvailable,
                                 highlighted: highlightPID == sample.pid,
-                                showsDivider: index < filtered.count - 1
+                                showsDivider: index < filtered.count - 1,
+                                compact: compactColumns
                             ) {
                                 select(sample, showInspector: true)
                             }
@@ -163,18 +162,23 @@ struct ProcessesView: View {
         store.processNetworkRates[pid]
     }
 
+    /// 检查器打开时隐藏「用户」列并压缩固定列宽，保证名称列仍可读（内容区变窄时的回流）。
+    private var compactColumns: Bool { inspectorShown }
+
     private var headerRow: some View {
         HStack(spacing: 0) {
             sortHeader("名称", key: .name, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            sortHeader("PID", key: .pid, alignment: .trailing).frame(width: 64)
-            sortHeader("CPU %", key: .cpu, alignment: .trailing).frame(width: 92)
-            sortHeader("内存", key: .memory, alignment: .trailing).frame(width: 96)
+            sortHeader("PID", key: .pid, alignment: .trailing).frame(width: 56)
+            sortHeader("CPU %", key: .cpu, alignment: .trailing).frame(width: 84)
+            sortHeader("内存", key: .memory, alignment: .trailing).frame(width: 88)
             Text("网络")
                 .font(SBFont.captionMedium)
                 .foregroundStyle(SBColor.text.secondary)
-                .frame(width: 150, alignment: .trailing)
-            sortHeader("用户", key: .user, alignment: .trailing).frame(width: 88)
+                .frame(width: compactColumns ? 112 : 124, alignment: .trailing)
+            if !compactColumns {
+                sortHeader("用户", key: .user, alignment: .trailing).frame(width: 84)
+            }
         }
         .padding(.horizontal, SBSpace.s3)
         .frame(height: 30)
@@ -518,6 +522,7 @@ struct ProcessesView: View {
     }
 
     private func recordHistory(_ samples: [ProcessSample]) {
+        guard app.selection == .processes else { return }
         var updated = cpuHistory
         var seen = Set<Int32>()
         for s in samples {
@@ -556,17 +561,17 @@ struct ProcessesView: View {
             title: force ? "强制退出 \(sample.name)？" : "终止进程 \(sample.name)？",
             message: force
                 ? "SIGKILL 无法被进程捕获，未保存的数据将丢失；仅在 SIGTERM 无效或进程无响应时使用。"
-                : "将向 PID \(sample.pid) 发送 SIGTERM，进程可以保存数据后退出。若未响应，可在结果提示中再选择强制退出。",
+                : "将向 PID \(sample.pid) 发送 SIGTERM，进程可以保存数据后退出。SIGTERM 不会自动升级为强制退出；若进程未响应，可再次选择「强制退出…」。",
             impacts: impacts,
             requiresAdmin: requiresAdmin,
             confirmCheckTitle: force ? "我已了解，未保存的数据将丢失" : nil,
             confirmTitle: force ? "强制退出 \(sample.name)" : "终止 \(sample.name)",
             destructive: force,
             onConfirm: { [store] in
-                let result = force
-                    ? await store.terminateProcess(sample, force: true, confirmed: true)
-                    : await store.terminateProcessWithEscalation(sample, confirmed: true)
-                return result.success ? nil : result.message
+                let result = await store.terminateProcess(sample, force: force, confirmed: true)
+                if result.success { return nil }
+                if result.message.contains("取消") { return nil }
+                return result.message
             })
         confirm = request
     }
@@ -582,6 +587,7 @@ struct ProcessRow: View {
     let networkAvailable: Bool
     let highlighted: Bool
     let showsDivider: Bool
+    var compact: Bool = false
     let action: () -> Void
 
     @Environment(\.colorScheme) private var scheme
@@ -625,7 +631,7 @@ struct ProcessRow: View {
                 Text("\(sample.pid)")
                     .font(SBFont.monoS)
                     .foregroundStyle(SBColor.text.secondary)
-                    .frame(width: 64, alignment: .trailing)
+                    .frame(width: 56, alignment: .trailing)
 
                 // CPU%：mini 条形背景 + 等宽数字
                 ZStack(alignment: .trailing) {
@@ -641,14 +647,14 @@ struct ProcessRow: View {
                         .monospacedDigit()
                         .padding(.trailing, 4)
                 }
-                .frame(width: 92, height: 20)
+                .frame(width: 84, height: 20)
 
                 // 内存
                 Text(SBFormat.bytes(Double(sample.memoryBytes)))
                     .font(SBFont.monoS)
                     .foregroundStyle(SBColor.text.primary)
                     .monospacedDigit()
-                    .frame(width: 96, alignment: .trailing)
+                    .frame(width: 88, alignment: .trailing)
 
                 // 网络
                 Group {
@@ -672,15 +678,17 @@ struct ProcessRow: View {
                             .help("每进程网速不可用：\(networkUnavailableHint)")
                     }
                 }
-                .frame(width: 150, alignment: .trailing)
+                .frame(width: compact ? 112 : 124, alignment: .trailing)
 
-                // 用户
-                Text(sample.user)
-                    .font(SBFont.monoS)
-                    .foregroundStyle(SBColor.text.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(width: 88, alignment: .trailing)
+                // 用户（检查器打开时隐藏）
+                if !compact {
+                    Text(sample.user)
+                        .font(SBFont.monoS)
+                        .foregroundStyle(SBColor.text.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(width: 84, alignment: .trailing)
+                }
             }
             .padding(.horizontal, SBSpace.s3)
             .frame(height: 32)

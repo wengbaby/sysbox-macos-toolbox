@@ -53,9 +53,16 @@ final class AppModel {
 
     // 跨页跳转上下文
     var pendingProcessPID: Int32? = nil
+    var networkTab: NetworkTab = .interfaces
+    var toolsTab: ToolsTab = .quick
     var pendingNetworkTab: NetworkTab? = nil
     var pendingNetworkPortFilter: String? = nil
     var pendingToolsTab: ToolsTab? = nil
+
+    /// 菜单栏常驻开关（UserDefaults 持久化；由 MenuBarExtra isInserted 绑定）。
+    var menuBarEnabled: Bool = (UserDefaults.standard.object(forKey: "sysbox.menuBarEnabled") as? Bool) ?? true {
+        didSet { UserDefaults.standard.set(menuBarEnabled, forKey: "sysbox.menuBarEnabled") }
+    }
 
     /// 递增后当前页面把键盘焦点移到页内搜索框（⌘F）。
     var searchFocusToken: Int = 0
@@ -73,12 +80,14 @@ final class AppModel {
     }
 
     func openNetwork(tab: NetworkTab, portFilter: String? = nil) {
+        networkTab = tab
         pendingNetworkTab = tab
         pendingNetworkPortFilter = portFilter
         select(.network)
     }
 
     func openTools(tab: ToolsTab) {
+        toolsTab = tab
         pendingToolsTab = tab
         select(.tools)
     }

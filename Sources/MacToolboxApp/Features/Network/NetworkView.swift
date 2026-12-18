@@ -3,7 +3,7 @@
 import SwiftUI
 import MacToolboxCore
 
-struct NetworkView: View {
+struct NetworkPageView: View {
     @EnvironmentObject private var store: ToolboxStore
     @Environment(AppModel.self) private var app
     @State private var didLoad = false
@@ -59,7 +59,7 @@ struct NetworkView: View {
                     .font(SBFont.section)
                     .foregroundStyle(SBColor.text.primary)
                     .lineLimit(1)
-                Text("网关 \(store.defaultRoute?.gateway ?? "—") · \(store.interfaces.count) 个接口 · \(store.routes.count) 条路由")
+                Text("\(store.interfaces.count) 个接口 · \(store.routes.count) 条路由 · 网关 \(store.defaultRoute?.gateway ?? "—")")
                     .font(SBFont.caption)
                     .foregroundStyle(SBColor.text.tertiary)
             }

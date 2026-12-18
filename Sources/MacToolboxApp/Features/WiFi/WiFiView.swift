@@ -63,6 +63,7 @@ struct WiFiView: View {
             }
         }
         .onReceive(store.$wifi) { snapshot in
+            guard app.selection == .wifi else { return }
             if let rssi = snapshot.current?.rssi {
                 rssiHistory.append(Double(rssi))
                 if rssiHistory.count > 30 { rssiHistory.removeFirst(rssiHistory.count - 30) }
@@ -428,10 +429,10 @@ struct WiFiView: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 Text("名称").frame(maxWidth: .infinity, alignment: .leading)
-                Text("信号").frame(width: 130, alignment: .leading)
-                Text("频段 / 信道 / 频宽").frame(width: 190, alignment: .leading)
-                Text("安全").frame(width: 120, alignment: .leading)
-                Text("操作").frame(width: 84, alignment: .trailing)
+                Text("信号").frame(width: 118, alignment: .leading)
+                Text("频段 / 信道 / 频宽").frame(width: 172, alignment: .leading)
+                Text("安全").frame(width: 110, alignment: .leading)
+                Text("操作").frame(width: 80, alignment: .trailing)
             }
             .font(SBFont.captionMedium)
             .foregroundStyle(SBColor.text.secondary)
@@ -470,20 +471,20 @@ struct WiFiView: View {
                 Text(levelText(level)).font(SBFont.caption).foregroundStyle(SBColor.text.secondary).lineLimit(1)
                 Text("\(SBFormat.rssi(network.rssi))").font(SBFont.monoS).foregroundStyle(SBColor.text.tertiary).lineLimit(1)
             }
-            .frame(width: 130, alignment: .leading)
+            .frame(width: 118, alignment: .leading)
 
             Text("\(network.band ?? "—") · \(network.channel.map { "\($0)" } ?? "—") · \(network.channelWidthMHz.map { "\($0) MHz" } ?? "—")")
                 .font(SBFont.monoS)
                 .foregroundStyle(SBColor.text.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .frame(width: 190, alignment: .leading)
+                .frame(width: 172, alignment: .leading)
 
             Text(network.security ?? (network.isSecure ? "加密网络" : "开放网络"))
                 .font(SBFont.caption)
                 .foregroundStyle(network.isSecure ? SBColor.text.secondary : SBColor.status.warning.text)
                 .lineLimit(1)
-                .frame(width: 120, alignment: .leading)
+                .frame(width: 110, alignment: .leading)
 
             Group {
                 if isCurrent {
@@ -494,7 +495,7 @@ struct WiFiView: View {
                     }
                 }
             }
-            .frame(width: 84, alignment: .trailing)
+            .frame(width: 80, alignment: .trailing)
         }
         .padding(.horizontal, SBSpace.s2_5)
         .frame(height: 38)

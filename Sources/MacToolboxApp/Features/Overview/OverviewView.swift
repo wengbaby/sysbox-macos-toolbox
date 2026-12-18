@@ -90,7 +90,7 @@ struct OverviewView: View {
     }
 
     private func recordHistory() {
-        guard !store.processes.isEmpty else { return }
+        guard app.selection == .overview, !store.processes.isEmpty else { return }
         cpuHistory.append(cpuNormalized)
         if cpuHistory.count > 48 { cpuHistory.removeFirst(cpuHistory.count - 48) }
         memHistory.append(memPercent)
@@ -400,7 +400,8 @@ struct OverviewView: View {
             confirmTitle: "授权并刷新 DNS 缓存",
             onConfirm: { [store] in
                 let result = await store.refreshDNSCache(confirmed: true)
-                return result.success ? nil : result.message
+                if result.success || result.message.contains("取消") { return nil }
+                return result.message
             })
     }
 

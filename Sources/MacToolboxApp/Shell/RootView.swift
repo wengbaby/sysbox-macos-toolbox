@@ -36,9 +36,7 @@ struct RootView: View {
             store.startAutoRefresh()
             await store.refreshAll()
             await store.refreshQuickActionStates()
-            if !store.isDemoMode {
-                await store.refreshPerProcessNetwork()
-            }
+            // 每进程网络吞吐（nettop 两次采样）延迟到首次进入「进程」页再触发，减少启动期开销。
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -110,7 +108,7 @@ struct RootView: View {
         case .launch: LaunchItemsView()
         case .proxy: ProxyView()
         case .wifi: WiFiView()
-        case .network: NetworkView()
+        case .network: NetworkPageView()
         case .tools: ToolsView()
         case .access: AccessAuditView()
         }

@@ -55,6 +55,7 @@ struct MenuBarPanel: View {
         .padding(SBSpace.s3)
         .frame(width: 320)
         .background(reduceTransparency ? SBColor.bg.elevated : SBColor.bg.elevated.opacity(0.98))
+        .preferredColorScheme(store.settings.theme == .system ? nil : (store.settings.theme == .light ? .light : .dark))
     }
 
     private var header: some View {

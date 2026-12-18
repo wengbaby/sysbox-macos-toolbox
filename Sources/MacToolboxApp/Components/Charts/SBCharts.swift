@@ -101,7 +101,7 @@ struct SparklineAreaShape: Shape {
 // MARK: - 实时折线图
 
 struct SBChartSeries: Identifiable {
-    let id = UUID()
+    var id: String { name }
     var name: String
     var color: Color
     var values: [Double]

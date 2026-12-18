@@ -164,7 +164,6 @@ enum SBTrafficWindow: String, CaseIterable, Hashable, Identifiable {
 struct NetworkTrafficTab: View {
     @EnvironmentObject private var store: ToolboxStore
     @State private var window: SBTrafficWindow = .last60
-    @State private var revealTick = 0
 
     private var samples: [ThroughputSample] {
         let valid = store.throughputHistory.filter { $0.timestamp != Date(timeIntervalSince1970: 0) }

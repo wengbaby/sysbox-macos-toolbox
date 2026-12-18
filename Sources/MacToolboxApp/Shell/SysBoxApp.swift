@@ -9,7 +9,6 @@ struct SysBoxApp: App {
     @StateObject private var store = ToolboxStore.shared
     @State private var app = AppModel()
     @State private var toasts = SBToastCenter()
-    @AppStorage("sysbox.menuBarEnabled") private var menuBarEnabled = true
 
     var body: some Scene {
         WindowGroup(id: "main") {
@@ -31,7 +30,7 @@ struct SysBoxApp: App {
                 .environment(toasts)
         }
 
-        MenuBarExtra("SysBox", isInserted: $menuBarEnabled) {
+        MenuBarExtra("SysBox", systemImage: "gauge.with.dots.needle.33percent", isInserted: Binding(get: { app.menuBarEnabled }, set: { app.menuBarEnabled = $0 })) {
             MenuBarPanel()
                 .environmentObject(store)
                 .environment(app)
