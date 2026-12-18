@@ -31,7 +31,13 @@ enum SBSettingsTab: String, CaseIterable, Identifiable, Hashable {
 }
 
 struct SettingsView: View {
-    @EnvironmentObject private var store: ToolboxStore
+    // 性能：不 @EnvironmentObject 整个 ToolboxStore；只镜像设置/权限/演示模式/审计等低频属性，
+    // 避免每 2 s 的进程/吞吐发布把设置窗口整树重算（QA D-01 / Gemini 第 2 步）。
+    private var store: ToolboxStore { ToolboxStore.shared }
+    @State private var settings = AppSettings()
+    @State private var permissions = PermissionSnapshot()
+    @State private var isDemoMode = false
+    @State private var auditEntries: [AuditEntry] = []
     @Environment(AppModel.self) private var app
     @Environment(SBToastCenter.self) private var toasts
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -67,11 +73,25 @@ struct SettingsView: View {
         .sheet(item: $preview) { payload in
             SBTextPreviewSheet(title: payload.title, subtitle: payload.subtitle, systemImage: payload.systemImage, text: payload.text)
         }
-        .onAppear { store.refreshPermissionsAsync() }
+        .onAppear {
+            seedMirrors()
+            store.refreshPermissionsAsync()
+        }
+        .onReceive(store.settingsStore.$settings) { settings = $0 }
+        .onReceive(store.$permissions) { permissions = $0 }
+        .onReceive(store.$isDemoMode) { isDemoMode = $0 }
+        .onReceive(store.auditLogger.$entries) { auditEntries = $0 }
+    }
+
+    private func seedMirrors() {
+        settings = store.settings
+        permissions = store.permissions
+        isDemoMode = store.isDemoMode
+        auditEntries = auditEntries
     }
 
     private var preferredScheme: ColorScheme? {
-        switch store.settings.theme {
+        switch settings.theme {
         case .system: return nil
         case .light: return .light
         case .dark: return .dark
@@ -160,20 +180,20 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: SBSpace.s5) {
             settingsGroup("运行模式") {
                 settingsRow(title: "演示模式", subtitle: "仅展示确定性的示例数据，禁止一切真实系统写入；用于演示与走查界面") {
-                    SBToggle(title: "演示模式", isOn: store.isDemoMode, showLabel: false) { newValue in
+                    SBToggle(title: "演示模式", isOn: isDemoMode, showLabel: false) { newValue in
                         store.setDemoMode(newValue)
                     }
                     .fixedSize()
                 }
                 SBDivider(inset: 14)
                 settingsRow(title: "记录本地操作审计日志", subtitle: "L1 / L2 写操作留痕到本机 JSONL（不记录密码或环境变量明文）") {
-                    SBToggle(title: "记录审计日志", isOn: store.settings.auditLoggingEnabled, showLabel: false) { newValue in
+                    SBToggle(title: "记录审计日志", isOn: settings.auditLoggingEnabled, showLabel: false) { newValue in
                         store.settingsStore.update { $0.auditLoggingEnabled = newValue }
                     }
                     .fixedSize()
                 }
             }
-            if store.isDemoMode {
+            if isDemoMode {
                 SBInlineBanner(kind: .info, title: "演示模式已开启",
                                message: "当前展示示例进程、代理方案、Wi-Fi 与审计数据；所有写操作都会被核心层拒绝并提示，不会读取或修改真实系统状态。可在本页关闭。")
             }
@@ -196,7 +216,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: SBSpace.s5) {
             settingsGroup("主题") {
                 settingsRow(title: "外观", subtitle: "浅色 = 暖纸白；深色 = 阳极氧化石墨；强调色固定为校准琥珀 + 磷光青数据轨迹") {
-                    Picker("外观", selection: Binding(get: { store.settings.theme }, set: { v in store.settingsStore.update { $0.theme = v } })) {
+                    Picker("外观", selection: Binding(get: { settings.theme }, set: { v in store.settingsStore.update { $0.theme = v } })) {
                         ForEach(AppTheme.allCases, id: \.self) { Text($0.displayName).tag($0) }
                     }
                     .labelsHidden()
@@ -209,7 +229,7 @@ struct SettingsView: View {
                 }
                 SBDivider(inset: 14)
                 settingsRow(title: "温度单位", subtitle: "电池温度与后续传感器读数统一使用") {
-                    Picker("温度单位", selection: Binding(get: { store.settings.temperatureUnit }, set: { v in store.settingsStore.update { $0.temperatureUnit = v } })) {
+                    Picker("温度单位", selection: Binding(get: { settings.temperatureUnit }, set: { v in store.settingsStore.update { $0.temperatureUnit = v } })) {
                         ForEach(TemperatureUnit.allCases, id: \.self) { Text($0.displayName).tag($0) }
                     }
                     .labelsHidden()
@@ -239,13 +259,13 @@ struct SettingsView: View {
                 }
                 SBDivider(inset: 14)
                 settingsRow(title: "附加显示 CPU 使用率", subtitle: "在菜单栏图标旁显示 CPU 百分比（单核基准合计 ÷ 逻辑核心数）") {
-                    SBToggle(title: "菜单栏显示 CPU", isOn: store.settings.menuBarShowCPU, showLabel: false) { v in
+                    SBToggle(title: "菜单栏显示 CPU", isOn: settings.menuBarShowCPU, showLabel: false) { v in
                         store.settingsStore.update { $0.menuBarShowCPU = v }
                     }.fixedSize()
                 }
                 SBDivider(inset: 14)
                 settingsRow(title: "附加显示吞吐", subtitle: "在菜单栏图标旁显示系统实时网络速率") {
-                    SBToggle(title: "菜单栏显示吞吐", isOn: store.settings.menuBarShowThroughput, showLabel: false) { v in
+                    SBToggle(title: "菜单栏显示吞吐", isOn: settings.menuBarShowThroughput, showLabel: false) { v in
                         store.settingsStore.update { $0.menuBarShowThroughput = v }
                     }.fixedSize()
                 }
@@ -261,13 +281,13 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: SBSpace.s5) {
             settingsGroup("后台采样") {
                 settingsRow(title: "自动刷新", subtitle: "关闭后采样暂停；可随时在工具栏采样胶囊恢复") {
-                    SBToggle(title: "自动刷新", isOn: store.settings.autoRefreshEnabled, showLabel: false) { v in
+                    SBToggle(title: "自动刷新", isOn: settings.autoRefreshEnabled, showLabel: false) { v in
                         store.settingsStore.update { $0.autoRefreshEnabled = v }
                     }.fixedSize()
                 }
                 SBDivider(inset: 14)
                 settingsRow(title: "采样间隔", subtitle: "默认 2 s；0.5 s 仅用于调试（会关闭数字滚动与图表补间以省电）") {
-                    Picker("采样间隔", selection: Binding(get: { store.settings.refreshInterval }, set: { v in store.settingsStore.update { $0.refreshInterval = v } })) {
+                    Picker("采样间隔", selection: Binding(get: { settings.refreshInterval }, set: { v in store.settingsStore.update { $0.refreshInterval = v } })) {
                         Text("0.5 s · 调试").tag(0.5)
                         Text("1 s").tag(1.0)
                         Text("2 s（默认）").tag(2.0)
@@ -280,7 +300,7 @@ struct SettingsView: View {
                 }
                 SBDivider(inset: 14)
                 settingsRow(title: "防休眠时长", subtitle: "防休眠动作创建的 IOPM 断言持续时长（到期自动释放）") {
-                    Picker("防休眠时长", selection: Binding(get: { store.settings.sleepInhibitMinutes }, set: { v in store.settingsStore.update { $0.sleepInhibitMinutes = v } })) {
+                    Picker("防休眠时长", selection: Binding(get: { settings.sleepInhibitMinutes }, set: { v in store.settingsStore.update { $0.sleepInhibitMinutes = v } })) {
                         Text("15 分钟").tag(15)
                         Text("30 分钟").tag(30)
                         Text("60 分钟").tag(60)
@@ -293,14 +313,14 @@ struct SettingsView: View {
             }
             settingsGroup("历史与数据") {
                 settingsRow(title: "历史保留天数", subtitle: "当前版本历史吞吐仅驻留内存（最近 120 点）；SQLite 历史归档在后续版本接入") {
-                    Stepper(value: Binding(get: { store.settings.historyRetentionDays }, set: { v in store.settingsStore.update { $0.historyRetentionDays = v } }), in: 1...30) {
-                        Text("\(store.settings.historyRetentionDays) 天").font(SBFont.monoM).foregroundStyle(SBColor.text.primary)
+                    Stepper(value: Binding(get: { settings.historyRetentionDays }, set: { v in store.settingsStore.update { $0.historyRetentionDays = v } }), in: 1...30) {
+                        Text("\(settings.historyRetentionDays) 天").font(SBFont.monoM).foregroundStyle(SBColor.text.primary)
                     }
                     .fixedSize()
                 }
                 SBDivider(inset: 14)
                 settingsRow(title: "接口页显示全部接口", subtitle: "包含 awdl0 / llw0 / anpi* 等系统内部接口；默认折叠") {
-                    SBToggle(title: "显示全部接口", isOn: store.settings.showInternalInterfaces, showLabel: false) { v in
+                    SBToggle(title: "显示全部接口", isOn: settings.showInternalInterfaces, showLabel: false) { v in
                         store.settingsStore.update { $0.showInternalInterfaces = v }
                     }.fixedSize()
                 }
@@ -313,13 +333,13 @@ struct SettingsView: View {
     private var permissionsTab: some View {
         VStack(alignment: .leading, spacing: SBSpace.s5) {
             settingsGroup("系统权限与授权") {
-                permissionRow(icon: "location", title: "定位服务", value: store.permissions.locationAuthorization.displayName,
-                              granted: store.permissions.locationAuthorization == .authorized,
+                permissionRow(icon: "location", title: "定位服务", value: permissions.locationAuthorization.displayName,
+                              granted: permissions.locationAuthorization == .authorized,
                               subtitle: "读取 Wi-Fi 的 SSID / BSSID（macOS 14 要求定位授权）",
                               buttonTitle: "打开定位设置") { store.openLocationSettings() }
                 SBDivider(inset: 14)
-                permissionRow(icon: "externaldrive.badge.checkmark", title: "完全磁盘访问", value: store.permissions.fullDiskAccess.displayName,
-                              granted: store.permissions.fullDiskAccess == .likelyGranted,
+                permissionRow(icon: "externaldrive.badge.checkmark", title: "完全磁盘访问", value: permissions.fullDiskAccess.displayName,
+                              granted: permissions.fullDiskAccess == .likelyGranted,
                               subtitle: "读取受保护的目录；未授权时跳过并说明",
                               buttonTitle: "打开系统设置") { store.openSystemSettings(.fullDiskAccess) }
                 SBDivider(inset: 14)
@@ -360,12 +380,12 @@ struct SettingsView: View {
                     }
                 }
                 SBDivider(inset: 14)
-                settingsRow(title: "审计日志", subtitle: "\(store.auditEntries.count) 条 / 上限 500 条 · audit-log.jsonl") {
+                settingsRow(title: "审计日志", subtitle: "\(auditEntries.count) 条 / 上限 500 条 · audit-log.jsonl") {
                     HStack(spacing: SBSpace.s2) {
-                        SBButton(title: "导出预览", systemImage: "square.and.arrow.up", kind: .secondary, size: .small, isEnabled: !store.auditEntries.isEmpty) {
-                            preview = SBPreviewPayload(title: "导出审计日志（脱敏 Markdown）", subtitle: "\(store.auditEntries.count) 条", systemImage: "doc.text", text: store.exportAuditLog())
+                        SBButton(title: "导出预览", systemImage: "square.and.arrow.up", kind: .secondary, size: .small, isEnabled: !auditEntries.isEmpty) {
+                            preview = SBPreviewPayload(title: "导出审计日志（脱敏 Markdown）", subtitle: "\(auditEntries.count) 条", systemImage: "doc.text", text: store.exportAuditLog())
                         }
-                        SBButton(title: "清除日志…", systemImage: "trash", kind: .destructiveGhost, size: .small, isEnabled: !store.auditEntries.isEmpty) {
+                        SBButton(title: "清除日志…", systemImage: "trash", kind: .destructiveGhost, size: .small, isEnabled: !auditEntries.isEmpty) {
                             askClearAudit()
                         }
                     }
@@ -397,9 +417,9 @@ struct SettingsView: View {
         confirm = SBConfirmRequest(
             kind: .danger, systemImage: "trash",
             title: "清除全部本地审计日志？",
-            message: "将删除本机 audit-log.jsonl 与列表中的 \(store.auditEntries.count) 条记录，不可恢复。",
+            message: "将删除本机 audit-log.jsonl 与列表中的 \(auditEntries.count) 条记录，不可恢复。",
             impacts: [
-                SBImpactItem(label: "影响范围", value: "全部 \(store.auditEntries.count) 条审计记录"),
+                SBImpactItem(label: "影响范围", value: "全部 \(auditEntries.count) 条审计记录"),
                 SBImpactItem(label: "存储位置", value: "~/Library/Application Support/SysBox/audit-log.jsonl"),
                 SBImpactItem(label: "可逆性", value: "不可恢复；建议先导出 Markdown 备份")
             ],
@@ -427,7 +447,7 @@ struct SettingsView: View {
             onConfirm: { [store] in
                 await MainActor.run {
                     store.settingsStore.reset()
-                    if store.isDemoMode { store.setDemoMode(false) }
+                    if isDemoMode { store.setDemoMode(false) }
                 }
                 return nil
             })

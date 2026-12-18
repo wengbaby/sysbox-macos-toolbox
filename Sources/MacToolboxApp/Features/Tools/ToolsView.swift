@@ -658,12 +658,13 @@ struct BatteryToolsTab: View {
                         batteryFact("最大容量", b.maxCapacitymAh.map { "\($0) mAh" } ?? "—")
                         batteryFact("循环次数", b.cycleCount.map { "\($0) 次" } ?? "—")
                         batteryFact("温度", tempText(b.temperatureCelsius))
+                        batteryFact("系统 Condition", b.systemCondition ?? "—")
                         batteryFact("电压", b.voltageMillivolts.map { String(format: "%.2f V", Double($0) / 1000) } ?? "—")
                         batteryFact("电流", b.amperageMilliamps.map { "\($0) mA" } ?? "—")
                         batteryFact("功率", b.powerWatts.map { String(format: "%.1f W", $0) } ?? "—")
                         batteryFact("采样时间", SBFormat.time(b.sampledAt))
                     }
-                    Text("电池数据来自 IOKit / pmset 只读接口；本应用不提供充电阈值、SMC 或风扇写入（L3 禁止）。2 小时趋势图需核心层历史采样支持，当前仅展示实时读数。")
+                    Text("电池数据来自 IOKit / pmset 只读接口；健康度口径为「标称最大容量 ÷ 设计容量」（与系统「最大容量」一致），状态直接采用系统 Condition，不再用 80% 阈值自造结论。本应用不提供充电阈值、SMC 或风扇写入（L3 禁止）；2 小时趋势图需核心层历史采样支持，当前仅展示实时读数。")
                         .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary).fixedSize(horizontal: false, vertical: true)
                 }
             }

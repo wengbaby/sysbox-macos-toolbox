@@ -32,34 +32,35 @@ struct SBPulseMark: View {
     }
 }
 
-/// 采样状态胶囊（侧栏底部 / 工具栏 / 菜单栏面板共用）。
+/// 采样状态胶囊（侧栏底部 / 工具栏共用）。
+/// 性能约束：不做任何连续循环动画（QA D-01：工具栏内呼吸动画会触发 SwiftUI/AppKit 布局风暴）；
+/// 运行态用静态实心圆表示，暂停 / 演示态用空心圆与文字区分。
 struct SBSamplingCapsule: View {
-    @EnvironmentObject private var store: ToolboxStore
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.sbWindowActive) private var windowActive
-    var breathes: Bool = false
+    var isDemoMode: Bool
+    var autoRefreshEnabled: Bool
+    var refreshInterval: Double
     var compact: Bool = false
+    var onToggle: (() -> Void)? = nil
 
     private var isRunning: Bool {
-        store.isDemoMode || (store.settings.autoRefreshEnabled && store.settings.refreshInterval > 0)
+        isDemoMode || (autoRefreshEnabled && refreshInterval > 0)
     }
 
     private var title: String {
-        if store.isDemoMode { return "演示 · 示例数据" }
-        if !store.settings.autoRefreshEnabled { return "已暂停" }
-        let interval = store.settings.refreshInterval
+        if isDemoMode { return "演示 · 示例数据" }
+        if !autoRefreshEnabled { return "已暂停" }
+        let interval = refreshInterval
         let text = interval == interval.rounded() ? "\(Int(interval))s" : String(format: "%.1fs", interval)
         return "采样中 · \(text)"
     }
 
     var body: some View {
         Button {
-            guard !store.isDemoMode else { return }
-            store.settingsStore.update { $0.autoRefreshEnabled.toggle() }
+            onToggle?()
         } label: {
             HStack(spacing: SBSpace.s2) {
                 if isRunning {
-                    breathingDot
+                    Circle().fill(SBColor.status.success.fill).frame(width: 7, height: 7)
                 } else {
                     Circle().strokeBorder(SBColor.text.tertiary, lineWidth: 1.5).frame(width: 7, height: 7)
                 }
@@ -67,9 +68,9 @@ struct SBSamplingCapsule: View {
                     .font(SBFont.captionMedium)
                     .foregroundStyle(isRunning ? SBColor.text.secondary : SBColor.text.tertiary)
                     .lineLimit(1)
-                if !compact && !store.isDemoMode {
+                if !compact && !isDemoMode {
                     Spacer(minLength: 0)
-                    Image(systemName: store.settings.autoRefreshEnabled ? "pause.fill" : "play.fill")
+                    Image(systemName: autoRefreshEnabled ? "pause.fill" : "play.fill")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(SBColor.text.tertiary)
                 }
@@ -82,27 +83,21 @@ struct SBSamplingCapsule: View {
             .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
-        .help(store.isDemoMode ? "演示模式仅展示示例数据，不读取真实系统" : (store.settings.autoRefreshEnabled ? "点击暂停自动采样" : "点击恢复自动采样"))
+        .disabled(onToggle == nil)
+        .help(isDemoMode ? "演示模式仅展示示例数据，不读取真实系统" : (autoRefreshEnabled ? "点击暂停自动采样" : "点击恢复自动采样"))
         .accessibilityLabel("采样状态")
         .accessibilityValue(title)
-    }
-
-    @ViewBuilder private var breathingDot: some View {
-        if breathes && !reduceMotion && windowActive {
-            // PhaseAnimator 自身在阶段间循环；动画闭包只给单程 easeInOut（不可再套 repeatForever，否则永不收束会持续重绘）。
-            PhaseAnimator([false, true]) { phase in
-                Circle().fill(SBColor.status.success.fill).frame(width: 7, height: 7).opacity(phase ? 0.45 : 1.0)
-            } animation: { _ in
-                Animation.easeInOut(duration: 1.6)
-            }
-        } else {
-            Circle().fill(SBColor.status.success.fill).frame(width: 7, height: 7)
-        }
     }
 }
 
 struct SidebarView: View {
-    @EnvironmentObject private var store: ToolboxStore
+    // 数据由 RootView 以「轻量镜像」传入，避免每 2 s 的进程发布驱动侧栏重算（QA D-01）。
+    var isDemoMode: Bool = false
+    var autoRefreshEnabled: Bool = true
+    var refreshInterval: Double = 2
+    var launchBadge: Int = 0
+    var accessBadge: Int = 0
+    var onToggleSampling: (() -> Void)? = nil
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -195,12 +190,9 @@ struct SidebarView: View {
     private func badge(for module: SBModule) -> Int? {
         switch module {
         case .launch:
-            let orphaned = store.launchItems.filter { $0.isOrphaned }.count
-            return orphaned > 0 ? orphaned : nil
+            return launchBadge > 0 ? launchBadge : nil
         case .access:
-            let needsLocation = store.permissions.locationAuthorization != .authorized && store.permissions.locationAuthorization != .unknown
-            let needsFDA = store.permissions.fullDiskAccess != .likelyGranted
-            return (needsLocation || needsFDA) ? 1 : nil
+            return accessBadge > 0 ? accessBadge : nil
         default:
             return nil
         }
@@ -208,7 +200,7 @@ struct SidebarView: View {
 
     private var bottomArea: some View {
         VStack(spacing: SBSpace.s1_5) {
-            SBSamplingCapsule()
+            SBSamplingCapsule(isDemoMode: isDemoMode, autoRefreshEnabled: autoRefreshEnabled, refreshInterval: refreshInterval, onToggle: onToggleSampling)
                 .padding(.horizontal, SBSpace.s3)
             Button {
                 openSettings()

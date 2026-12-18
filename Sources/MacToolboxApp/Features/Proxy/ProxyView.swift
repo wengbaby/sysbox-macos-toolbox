@@ -218,7 +218,7 @@ struct ProxyView: View {
                 }
                 Spacer(minLength: 0)
             }
-            Text("代理凭据由系统钥匙串管理，本界面不显示、不落盘明文密码；导出默认剔除密码。")
+            Text("当前版本不支持代理认证凭据（PX-05 未实现）：方案不包含用户名/密码字段，也不会写入系统钥匙串。需要认证的代理请在「系统设置 → 网络 → 代理」中配置；本页导出的 JSON 不含任何凭据。")
                 .font(SBFont.caption)
                 .foregroundStyle(SBColor.text.tertiary)
                 .fixedSize(horizontal: false, vertical: true)

@@ -179,10 +179,10 @@ struct SBShadowLayer {
 
 enum SBShadow {
     static func l1(_ scheme: ColorScheme) -> [SBShadowLayer] {
+        // 单层 E1：少一次离屏阴影合成，降低卡片每 tick 重绘成本（QA D-01 实测优化）。
         scheme == .dark
         ? [.init(color: Color.black.opacity(0.28), radius: 4, x: 0, y: 2)]
-        : [.init(color: Color(sbHex: 0x1A1C1E, opacity: 0.05), radius: 2, x: 0, y: 1),
-           .init(color: Color(sbHex: 0x1A1C1E, opacity: 0.04), radius: 6, x: 0, y: 2)]
+        : [.init(color: Color(sbHex: 0x1A1C1E, opacity: 0.06), radius: 5, x: 0, y: 2)]
     }
     static func l2(_ scheme: ColorScheme) -> [SBShadowLayer] {
         scheme == .dark

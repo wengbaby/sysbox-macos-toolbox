@@ -17,11 +17,34 @@ struct ProcessesView: View {
     @State private var focusSearchFlag = false
     @State private var highlightPID: Int32? = nil
     @State private var didInitialNetworkSample = false
+    @State private var isSamplingNetwork = false
+    @State private var tableWidth: CGFloat = 900
+    @State private var rows: [ProcessSample] = []
+    @State private var highCPUCount: Int = 0
 
-    private var filtered: [ProcessSample] {
-        var list = store.visibleProcesses
-        if highCPUOnly { list = list.filter { $0.cpuPercent >= 20 } }
-        return list
+    private var highCPUThreshold: Double {
+        if store.cpuBasis == .perCore { return 20 }
+        return 20.0 / Double(max(1, store.logicalCPUCount))
+    }
+
+    private var highCPUChipTitle: String {
+        store.cpuBasis == .perCore ? "高 CPU ≥ 20%" : "高 CPU ≥ \(String(format: "%.1f", highCPUThreshold))%"
+    }
+
+    private func displayedCPU(_ sample: ProcessSample) -> Double {
+        sample.cpuPercent(basis: store.cpuBasis, logicalCPUCount: store.logicalCPUCount)
+    }
+
+    private var rosettaCount: Int {
+        store.processSummary.architectureCounts[ProcessArchitecture.x86_64.rawValue] ?? 0
+    }
+
+    /// 缓存过滤/排序结果：仅在进程数组或筛选条件变化时求值一次，避免同一采样周期内多次 body 反复排序 1000+ 行。
+    private func refreshRows() {
+        let base = store.visibleProcesses
+        let threshold = highCPUThreshold
+        highCPUCount = base.reduce(0) { $0 + (displayedCPU($1) >= threshold ? 1 : 0) }
+        rows = highCPUOnly ? base.filter { displayedCPU($0) >= threshold } : base
     }
 
     private var selected: ProcessSample? {
@@ -29,20 +52,23 @@ struct ProcessesView: View {
         return store.processes.first(where: { $0.pid == selectedPID })
     }
 
-    private var ownedCount: Int { store.processes.filter { $0.isOwnedByCurrentUser }.count }
-    private var highCPUCount: Int { store.processes.filter { $0.cpuPercent >= 20 }.count }
-    private var rollEnabled: Bool { store.settings.refreshInterval >= 1.0 }
 
     private var searchBinding: Binding<String> {
         Binding(get: { store.processSearchText }, set: { store.processSearchText = $0 })
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            filterBar
-            tableContainer
+        let owned = store.processSummary.currentUserCount
+        return VStack(spacing: 0) {
+            filterBar(rows: rows, ownedCount: owned, highCount: highCPUCount)
+            tableContainer(rows: rows)
                 .padding(.horizontal, SBSpace.s6)
-                .padding(.bottom, SBSpace.s5)
+                .padding(.bottom, SBSpace.s3)
+            Text("应用组聚合（PR-05）为后续版本：当前为扁平进程列表，保留按 CPU / 内存 / 架构 / 用户排序与筛选。")
+                .font(SBFont.caption)
+                .foregroundStyle(SBColor.text.tertiary)
+                .padding(.horizontal, SBSpace.s6)
+                .padding(.bottom, SBSpace.s4)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(SBColor.bg.canvas)
@@ -51,16 +77,32 @@ struct ProcessesView: View {
                 .inspectorColumnWidth(min: 320, ideal: 360, max: 380)
         }
         .onAppear {
+            store.setProcessListPublishingEnabled(true)
+            refreshRows()
+            Task { await store.refreshProcesses() }
             handlePendingPID()
             if !didInitialNetworkSample {
                 didInitialNetworkSample = true
-                sbRun { await store.refreshPerProcessNetwork() }
+                samplePerProcessNetwork()
             }
         }
+        .onDisappear {
+            // 进程页不可见：停止发布 1000+ 行全量数组，只保留核心层轻量摘要（QA D-01）。
+            store.setProcessListPublishingEnabled(false)
+        }
         .onReceive(store.$processes) { samples in
+            refreshRows()
             recordHistory(samples)
             // 进程退出后不自动收起检查器：selected 会变为 nil，检查器显示已退出提示
         }
+        .onReceive(store.$processSummary) { _ in refreshRows() }
+        .onChange(of: store.processSearchText) { _, _ in refreshRows() }
+        .onChange(of: store.processSort) { _, _ in refreshRows() }
+        .onChange(of: store.processSortAscending) { _, _ in refreshRows() }
+        .onChange(of: store.processOnlyOwned) { _, _ in refreshRows() }
+        .onChange(of: store.processArchitectureFilter) { _, _ in refreshRows() }
+        .onChange(of: store.cpuBasis) { _, _ in refreshRows() }
+        .onChange(of: highCPUOnly) { _, _ in refreshRows() }
         .onChange(of: app.searchFocusToken) { _, _ in focusSearchFlag = true }
         .onChange(of: app.pendingProcessPID) { _, _ in handlePendingPID() }
         .onChange(of: app.refreshToken) { _, _ in
@@ -76,28 +118,52 @@ struct ProcessesView: View {
 
     // MARK: - 筛选条
 
-    private var filterBar: some View {
-        HStack(spacing: SBSpace.s2) {
-            SBChip(title: "全部", count: store.processes.count, isSelected: !store.processOnlyOwned && !highCPUOnly) {
-                store.processOnlyOwned = false
-                highCPUOnly = false
+    private func filterBar(rows: [ProcessSample], ownedCount: Int, highCount: Int) -> some View {
+        VStack(alignment: .leading, spacing: SBSpace.s2) {
+            HStack(spacing: SBSpace.s2) {
+                SBChip(title: "全部", count: store.processSummary.totalCount, isSelected: !store.processOnlyOwned && !highCPUOnly && store.processArchitectureFilter == nil) {
+                    store.processOnlyOwned = false
+                    highCPUOnly = false
+                    store.processArchitectureFilter = nil
+                }
+                SBChip(title: "仅我的", count: ownedCount, isSelected: store.processOnlyOwned) {
+                    store.processOnlyOwned.toggle()
+                    if store.processOnlyOwned && highCPUOnly { highCPUOnly = false }
+                }
+                SBChip(title: highCPUChipTitle, count: highCount, isSelected: highCPUOnly,
+                       help: "阈值按当前 CPU 口径换算：单核基准 20% = 整机 \(String(format: "%.1f", 20.0 / Double(max(1, store.logicalCPUCount))))%") {
+                    highCPUOnly.toggle()
+                    if highCPUOnly { store.processOnlyOwned = false }
+                }
+                SBChip(title: "Rosetta x86_64", count: rosettaCount, isSelected: store.processArchitectureFilter == .x86_64,
+                       help: "仅显示在 Apple Silicon 上以 Rosetta 2 运行的 x86_64 进程（核心层按实际运行架构识别）") {
+                    store.processArchitectureFilter = (store.processArchitectureFilter == .x86_64) ? nil : .x86_64
+                }
+                Spacer(minLength: SBSpace.s2)
+                Text("显示 \(rows.count) / \(store.processSummary.totalCount) · 架构 arm64 \(store.processSummary.architectureCounts["arm64"] ?? 0) · x86_64 \(rosettaCount)")
+                    .font(SBFont.caption)
+                    .foregroundStyle(SBColor.text.tertiary)
+                    .lineLimit(1)
+                    .monospacedDigit()
             }
-            SBChip(title: "仅我的", count: ownedCount, isSelected: store.processOnlyOwned) {
-                store.processOnlyOwned.toggle()
-                if store.processOnlyOwned && highCPUOnly { highCPUOnly = false }
-            }
-            SBChip(title: "高 CPU ≥ 20%", count: highCPUCount, isSelected: highCPUOnly) {
-                highCPUOnly.toggle()
-                if highCPUOnly { store.processOnlyOwned = false }
-            }
-            Spacer(minLength: SBSpace.s2)
-            SBSearchField(placeholder: "搜索进程名 / PID / 用户…", text: searchBinding, width: 240, focusTrigger: focusSearchFlag) {
-                focusSearchFlag = false
-            }
-            SBIconButton(systemImage: "arrow.clockwise", label: "刷新进程", help: "重新采样进程列表（⌘R）") {
-                sbRun {
-                    await store.refreshProcesses()
-                    await store.refreshPerProcessNetwork()
+            HStack(spacing: SBSpace.s2) {
+                Text("CPU 口径").font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
+                Picker("CPU 口径", selection: Binding(get: { store.cpuBasis }, set: { store.cpuBasis = $0 })) {
+                    ForEach(CPUBasis.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 112)
+                .help("单核基准：100% = 占满 1 个核心，可超过 100%；整机归一化：0–100%（除以 \(max(1, store.logicalCPUCount)) 个逻辑核心）")
+                Spacer(minLength: SBSpace.s2)
+                SBSearchField(placeholder: "搜索进程名 / PID / 用户…", text: searchBinding, width: 240, focusTrigger: focusSearchFlag) {
+                    focusSearchFlag = false
+                }
+                SBIconButton(systemImage: "arrow.clockwise", label: "刷新进程", help: "重新采样进程列表（⌘R）") {
+                    sbRun {
+                        await store.refreshProcesses()
+                    }
+                    samplePerProcessNetwork()
                 }
             }
         }
@@ -108,14 +174,14 @@ struct ProcessesView: View {
 
     // MARK: - 表格
 
-    private var tableContainer: some View {
+    private func tableContainer(rows: [ProcessSample]) -> some View {
         VStack(spacing: 0) {
             headerRow
             Rectangle().fill(SBColor.border.strong).frame(height: 1)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(Array(filtered.enumerated()), id: \.element.id) { index, sample in
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, sample in
                             ProcessRow(
                                 sample: sample,
                                 isSelected: selectedPID == sample.pid,
@@ -123,14 +189,16 @@ struct ProcessesView: View {
                                 networkRate: networkRate(for: sample.pid),
                                 networkAvailable: store.perProcessNetwork.isAvailable,
                                 highlighted: highlightPID == sample.pid,
-                                showsDivider: index < filtered.count - 1,
-                                compact: compactColumns
+                                showsDivider: index < rows.count - 1,
+                                compact: compactColumns,
+                                cpuBasis: store.cpuBasis,
+                                logicalCPUCount: store.logicalCPUCount
                             ) {
                                 select(sample, showInspector: true)
                             }
                             .id(sample.pid)
                         }
-                        if filtered.isEmpty {
+                        if rows.isEmpty {
                             emptyState
                         }
                     }
@@ -142,14 +210,18 @@ struct ProcessesView: View {
                         proxy.scrollTo(pid, anchor: .center)
                     }
                 }
-                .onChange(of: highlightPID) { _, pid in
-                    guard let pid else { return }
+                .onChange(of: highlightPID) { _, newValue in
+                    guard newValue != nil else { return }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { highlightPID = nil }
                 }
             }
             Rectangle().fill(SBColor.border.hairline).frame(height: 1)
-            statusBar
+            statusBar(rowsCount: rows.count)
         }
+        .background(GeometryReader { geo in
+            Color.clear.preference(key: ProcessTableWidthKey.self, value: geo.size.width)
+        })
+        .onPreferenceChange(ProcessTableWidthKey.self) { tableWidth = $0 }
         .background(SBColor.bg.surface)
         .clipShape(RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous).strokeBorder(SBColor.border.hairline, lineWidth: 1))
@@ -162,22 +234,26 @@ struct ProcessesView: View {
         store.processNetworkRates[pid]
     }
 
-    /// 检查器打开时隐藏「用户」列并压缩固定列宽，保证名称列仍可读（内容区变窄时的回流）。
-    private var compactColumns: Bool { inspectorShown }
+    /// 检查器打开或内容区变窄时隐藏次要列（架构 / 网络 / 用户），保证名称列仍可读；
+    /// 完整信息可在检查器查看（含架构与 CPU 口径）。
+    private var compactColumns: Bool { inspectorShown || tableWidth < 760 }
 
     private var headerRow: some View {
         HStack(spacing: 0) {
             sortHeader("名称", key: .name, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             sortHeader("PID", key: .pid, alignment: .trailing).frame(width: 56)
-            sortHeader("CPU %", key: .cpu, alignment: .trailing).frame(width: 84)
+            sortHeader(store.cpuBasis == .perCore ? "CPU % · 单核" : "CPU % · 整机", key: .cpu, alignment: .trailing)
+                .frame(width: 96)
+                .help("当前口径：\(store.cpuBasis.displayName)")
             sortHeader("内存", key: .memory, alignment: .trailing).frame(width: 88)
-            Text("网络")
-                .font(SBFont.captionMedium)
-                .foregroundStyle(SBColor.text.secondary)
-                .frame(width: compactColumns ? 112 : 124, alignment: .trailing)
             if !compactColumns {
-                sortHeader("用户", key: .user, alignment: .trailing).frame(width: 84)
+                sortHeader("架构", key: .architecture, alignment: .leading).frame(width: 108).padding(.leading, 10)
+                Text("网络")
+                    .font(SBFont.captionMedium)
+                    .foregroundStyle(SBColor.text.secondary)
+                    .frame(width: 112, alignment: .trailing)
+                sortHeader("用户", key: .user, alignment: .trailing).frame(width: 92)
             }
         }
         .padding(.horizontal, SBSpace.s3)
@@ -190,7 +266,7 @@ struct ProcessesView: View {
                 store.processSortAscending.toggle()
             } else {
                 store.processSort = key
-                store.processSortAscending = (key == .name || key == .pid || key == .user)
+                store.processSortAscending = (key == .name || key == .pid || key == .user || key == .architecture)
             }
         } label: {
             HStack(spacing: 4) {
@@ -222,14 +298,14 @@ struct ProcessesView: View {
 
     private var emptyState: some View {
         Group {
-            if store.processes.isEmpty {
+            if rows.isEmpty && store.processSummary.totalCount == 0 {
                 SBEmptyState(kind: .noData, title: "还没有可显示的进程",
                              message: "采样将在 \(String(format: "%.1f", store.settings.refreshInterval)) 秒后自动刷新；若持续为空请检查 ps 是否可用。",
                              primaryTitle: "立即刷新", primaryImage: "arrow.clockwise",
                              primaryAction: { sbRun { await store.refreshProcesses() } })
             } else {
                 SBEmptyState(kind: .noResults,
-                             title: "没有匹配「\(store.processSearchText.isEmpty ? (highCPUOnly ? "高 CPU ≥ 20%" : "当前筛选") : store.processSearchText)」的进程",
+                             title: "没有匹配「\(store.processSearchText.isEmpty ? (highCPUOnly ? highCPUChipTitle : "当前筛选") : store.processSearchText)」的进程",
                              message: "试试进程名、PID 或用户名，或清除筛选条件。",
                              primaryTitle: "清除筛选", primaryImage: "xmark.circle",
                              primaryAction: {
@@ -241,29 +317,49 @@ struct ProcessesView: View {
         }
     }
 
-    private var statusBar: some View {
+    private func statusBar(rowsCount: Int) -> some View {
         HStack(spacing: SBSpace.s2) {
-            Text("\(store.processes.count) 个进程 · 已显示 \(filtered.count) · 采样 \(String(format: "%.1f", store.settings.refreshInterval)) s · 上次更新 \(store.lastRefreshAt.map { SBFormat.time($0) } ?? "—")")
+            Text("\(store.processSummary.totalCount) 个进程 · 已显示 \(rowsCount) · \(store.samplingIntervalDescription) · 上次更新 \(store.lastRefreshAt.map { SBFormat.time($0) } ?? "—")")
                 .font(SBFont.caption)
                 .foregroundStyle(SBColor.text.tertiary)
                 .monospacedDigit()
             Spacer(minLength: SBSpace.s2)
-            if store.perProcessNetwork.isAvailable {
+            if isSamplingNetwork {
+                HStack(spacing: 4) {
+                    ProgressView().controlSize(.mini)
+                    Text("每进程网速采样中…（nettop 两次采样，约 1–2 s）")
+                }
+                .font(SBFont.caption)
+                .foregroundStyle(SBColor.text.secondary)
+            } else if store.perProcessNetwork.isAvailable {
                 Label("每进程网速：当前用户可见范围", systemImage: "info.circle")
                     .font(SBFont.caption)
                     .foregroundStyle(SBColor.text.tertiary)
                     .help("nettop 仅能读取当前用户可见的 socket；其余进程显示「—」，不填 0。")
             } else {
-                Label("每进程网速不可用：\(store.perProcessNetwork.unavailableReason ?? "原因未知")", systemImage: "info.circle")
-                    .font(SBFont.caption)
-                    .foregroundStyle(SBColor.status.warning.text)
-                    .lineLimit(1)
-                    .help("每进程网速来自 nettop，非 root 下数据不完整或不可用；系统总吞吐（getifaddrs）不受影响。")
-                    .onTapGesture { sbRun { await store.refreshPerProcessNetwork() } }
+                HStack(spacing: 4) {
+                    Label("每进程网速不可用：\(store.perProcessNetwork.unavailableReason ?? "原因未知")", systemImage: "info.circle")
+                        .font(SBFont.caption)
+                        .foregroundStyle(SBColor.status.warning.text)
+                        .lineLimit(1)
+                        .help("每进程网速来自 nettop，非 root 下数据不完整或不可用；系统总吞吐（getifaddrs）不受影响。")
+                    SBButton(title: "重新采样", kind: .ghost, size: .small, help: "重新执行 nettop 双采样") {
+                        samplePerProcessNetwork()
+                    }
+                }
             }
         }
         .padding(.horizontal, SBSpace.s3)
         .frame(height: 28)
+    }
+
+    private func samplePerProcessNetwork() {
+        guard !isSamplingNetwork else { return }
+        isSamplingNetwork = true
+        Task {
+            await store.refreshPerProcessNetwork()
+            isSamplingNetwork = false
+        }
     }
 
     // MARK: - 检查器
@@ -349,11 +445,12 @@ struct ProcessesView: View {
             SBKVRow(label: "父进程", value: "PID \(sample.parentPID)")
             SBKVRow(label: "用户", value: "\(sample.user)（UID \(sample.uid)）")
             SBKVRow(label: "属主", value: sample.isOwnedByCurrentUser ? "当前用户" : "其他用户 / root")
+            SBKVRow(label: "架构", value: sample.architectureSummary)
+            SBKVRow(label: "CPU 口径", value: "\(store.cpuBasis.displayName)：\(SBFormat.percent(displayedCPU(sample)))")
             SBKVRow(label: "线程数", value: sample.threadCount.map { "\($0)" } ?? "—（无权限读取）")
             SBKVRow(label: "启动时间", value: sample.startTime.map { SBFormat.time($0) } ?? "—（无权限读取）")
             SBKVRow(label: "常驻内存", value: SBFormat.bytes(Double(sample.memoryBytes)))
             SBKVRow(label: "Footprint", value: sample.footprintBytes.map { SBFormat.bytes(Double($0)) } ?? "—（不可读）")
-            SBKVRow(label: "CPU", value: "\(SBFormat.percent(sample.cpuPercent))（单核基准）")
             if sample.isProtected, let reason = sample.protectionReason {
                 Label(reason, systemImage: "lock.fill")
                     .font(SBFont.caption)
@@ -369,7 +466,7 @@ struct ProcessesView: View {
             sectionTitle("02", "近 60 秒")
             SBSparkline(values: history, height: 36)
             HStack {
-                Text("CPU \(SBFormat.percent(sample.cpuPercent)) · 采样 \(history.count) 点")
+                Text("CPU \(SBFormat.percent(displayedCPU(sample))) · 采样 \(history.count) 点")
                     .font(SBFont.caption)
                     .foregroundStyle(SBColor.text.tertiary)
                     .monospacedDigit()
@@ -521,22 +618,17 @@ struct ProcessesView: View {
         }
     }
 
+    /// 检查器只需要当前选中进程的 60 秒曲线：仅记录该 PID，避免每 2 s 遍历 1000+ 进程做无用的字典写入。
     private func recordHistory(_ samples: [ProcessSample]) {
-        guard app.selection == .processes else { return }
-        var updated = cpuHistory
-        var seen = Set<Int32>()
-        for s in samples {
-            seen.insert(s.pid)
-            var arr = updated[s.pid] ?? []
-            arr.append(s.cpuPercent)
-            if arr.count > 30 { arr.removeFirst(arr.count - 30) }
-            updated[s.pid] = arr
+        guard app.selection == .processes, let pid = selectedPID else {
+            if !cpuHistory.isEmpty, selectedPID == nil { cpuHistory.removeAll() }
+            return
         }
-        // 清理大量已退出 PID，防止字典无限增长
-        if updated.count > samples.count + 80 {
-            updated = updated.filter { seen.contains($0.key) }
-        }
-        cpuHistory = updated
+        guard let sample = samples.first(where: { $0.pid == pid }) else { return }
+        var arr = cpuHistory[pid] ?? []
+        arr.append(sample.cpuPercent)
+        if arr.count > 30 { arr.removeFirst(arr.count - 30) }
+        cpuHistory = [pid: arr]
     }
 
     private func copyWithToast(_ text: String, what: String) {
@@ -577,6 +669,13 @@ struct ProcessesView: View {
     }
 }
 
+private struct ProcessTableWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 900
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
 // MARK: - 进程行
 
 struct ProcessRow: View {
@@ -588,6 +687,8 @@ struct ProcessRow: View {
     let highlighted: Bool
     let showsDivider: Bool
     var compact: Bool = false
+    var cpuBasis: CPUBasis = .perCore
+    var logicalCPUCount: Int = max(1, ProcessInfo.processInfo.activeProcessorCount)
     let action: () -> Void
 
     @Environment(\.colorScheme) private var scheme
@@ -633,21 +734,22 @@ struct ProcessRow: View {
                     .foregroundStyle(SBColor.text.secondary)
                     .frame(width: 56, alignment: .trailing)
 
-                // CPU%：mini 条形背景 + 等宽数字
+                // CPU%：mini 条形背景 + 等宽数字（固定宽度推算比例，避免每行 GeometryReader 触发布局）
+                let cpu = sample.cpuPercent(basis: cpuBasis, logicalCPUCount: logicalCPUCount)
                 ZStack(alignment: .trailing) {
-                    GeometryReader { geo in
+                    HStack(spacing: 0) {
                         RoundedRectangle(cornerRadius: 2, style: .continuous)
                             .fill(SBColor.trace.primary.opacity(0.14))
-                            .frame(width: max(1, geo.size.width * CGFloat(min(1, sample.cpuPercent / 100.0))), height: 14)
-                            .frame(maxHeight: .infinity)
+                            .frame(width: max(1, 92 * CGFloat(min(1, cpu / 100.0))), height: 14)
+                        Spacer(minLength: 0)
                     }
-                    Text(SBFormat.percent(sample.cpuPercent))
+                    Text(SBFormat.percent(cpu))
                         .font(SBFont.monoBadge)
                         .foregroundStyle(SBColor.text.primary)
                         .monospacedDigit()
                         .padding(.trailing, 4)
                 }
-                .frame(width: 84, height: 20)
+                .frame(width: 96, height: 20)
 
                 // 内存
                 Text(SBFormat.bytes(Double(sample.memoryBytes)))
@@ -656,7 +758,20 @@ struct ProcessRow: View {
                     .monospacedDigit()
                     .frame(width: 88, alignment: .trailing)
 
-                // 网络
+                // 架构（检查器打开时隐藏，完整信息在检查器）
+                if !compact {
+                    Text(sample.architectureSummary)
+                        .font(SBFont.monoS)
+                        .foregroundStyle(sample.isTranslated ? SBColor.status.warning.text : (sample.architecture == .unknown ? SBColor.text.tertiary : SBColor.text.secondary))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(width: 108, alignment: .leading)
+                        .padding(.leading, 10)
+                        .help(sample.isTranslated ? "在 Apple Silicon 上以 Rosetta 2 翻译运行（x86_64）" : "进程实际运行架构：\(sample.architecture.displayName)")
+                }
+
+                // 网络（检查器打开时隐藏，避免挤掉名称列）
+                if !compact {
                 Group {
                     if networkAvailable {
                         if let rate = networkRate {
@@ -678,16 +793,18 @@ struct ProcessRow: View {
                             .help("每进程网速不可用：\(networkUnavailableHint)")
                     }
                 }
-                .frame(width: compact ? 112 : 124, alignment: .trailing)
+                .frame(width: 112, alignment: .trailing)
+                }
 
-                // 用户（检查器打开时隐藏）
+                // 用户（检查器打开时隐藏）；悬停显示完整用户名（QA D-07）
                 if !compact {
                     Text(sample.user)
                         .font(SBFont.monoS)
                         .foregroundStyle(SBColor.text.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .frame(width: 84, alignment: .trailing)
+                        .frame(width: 92, alignment: .trailing)
+                        .help(sample.user)
                 }
             }
             .padding(.horizontal, SBSpace.s3)
@@ -730,7 +847,7 @@ struct ProcessRow: View {
     }
 
     private var accessibilitySummary: String {
-        var parts = ["CPU \(SBFormat.percent(sample.cpuPercent))", "内存 \(SBFormat.bytes(Double(sample.memoryBytes)))"]
+        var parts = ["CPU \(SBFormat.percent(sample.cpuPercent(basis: cpuBasis, logicalCPUCount: logicalCPUCount)))", "内存 \(SBFormat.bytes(Double(sample.memoryBytes)))", "架构 \(sample.architectureSummary)"]
         if let rate = networkRate, networkAvailable {
             parts.append("网络下载 \(SBFormat.rate(rate.bytesInPerSecond))，上传 \(SBFormat.rate(rate.bytesOutPerSecond))")
         } else {

@@ -12,14 +12,14 @@ struct MenuBarPanel: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var scheme
 
+    // 菜单栏面板只读核心层轻量摘要，不做 1000+ 行全量遍历（QA D-01 / Gemini 第 2 步）。
     private var cpuPercent: Double {
-        let cores = max(1, store.systemInfo?.logicalCPUCount ?? ProcessInfo.processInfo.activeProcessorCount)
-        let total = store.processes.reduce(0.0) { $0 + $1.cpuPercent }
-        return total / Double(cores)
+        let cores = max(1, store.logicalCPUCount)
+        return store.processSummary.totalCPUPercent / Double(cores)
     }
 
     private var memoryUsed: UInt64 {
-        store.processes.reduce(UInt64(0)) { $0 + $1.memoryBytes }
+        store.processSummary.totalMemoryBytes
     }
 
     private var memoryTotal: UInt64 {
@@ -54,6 +54,15 @@ struct MenuBarPanel: View {
         }
         .padding(SBSpace.s3)
         .frame(width: 320)
+        .onAppear {
+            // 主窗口遮挡时打开菜单栏面板：立即恢复一次轻量采样（关闭后若主窗仍不可见则再次暂停）。
+            store.resumeSampling()
+        }
+        .onDisappear {
+            if !MainWindowVisibility.isVisible {
+                store.pauseSampling()
+            }
+        }
         .background(reduceTransparency ? SBColor.bg.elevated : SBColor.bg.elevated.opacity(0.98))
         .preferredColorScheme(store.settings.theme == .system ? nil : (store.settings.theme == .light ? .light : .dark))
     }
@@ -172,5 +181,16 @@ struct MenuBarPanel: View {
         if let toolsTab { app.openTools(tab: toolsTab) } else { app.select(module) }
         openWindow(id: "main")
         NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+
+/// 主窗口可见性（用于菜单栏面板关闭后恢复遮挡暂停）。
+enum MainWindowVisibility {
+    @MainActor
+    static var isVisible: Bool {
+        NSApp.windows.contains { window in
+            !(window is NSPanel) && window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible)
+        }
     }
 }

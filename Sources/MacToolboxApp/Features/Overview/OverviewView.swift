@@ -4,32 +4,25 @@ import SwiftUI
 import MacToolboxCore
 
 struct OverviewView: View {
-    @EnvironmentObject private var store: ToolboxStore
     @Environment(AppModel.self) private var app
     @Environment(SBToastCenter.self) private var toasts
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var cpuHistory: [Double] = []
-    @State private var memHistory: [Double] = []
-    @State private var netHistory: [Double] = []
+    // 性能：页面只观察 OverviewModel 的合并快照（每采样周期 1 次更新），不再订阅整个 ToolboxStore。
+    @StateObject private var model = OverviewModel()
     @State private var confirm: SBConfirmRequest? = nil
 
-    private var cores: Int { max(1, store.systemInfo?.logicalCPUCount ?? ProcessInfo.processInfo.activeProcessorCount) }
-    private var cpuSum: Double { store.processes.reduce(0.0) { $0 + $1.cpuPercent } }
-    private var cpuNormalized: Double { min(100, cpuSum / Double(cores)) }
-    private var memUsed: UInt64 { store.processes.reduce(UInt64(0)) { $0 + $1.memoryBytes } }
-    private var memTotal: UInt64 { store.systemInfo?.memoryBytes ?? ProcessInfo.processInfo.physicalMemory }
-    private var memPercent: Double { memTotal > 0 ? min(100, Double(memUsed) / Double(memTotal) * 100) : 0 }
+    private var store: ToolboxStore { ToolboxStore.shared }
+    private var snap: OverviewSnapshot { model.snapshot }
 
-    private var disk: DiskVolumeInfo? {
-        store.diskVolumes.first(where: { $0.mountPath == "/" }) ?? store.diskVolumes.first(where: { $0.isInternal }) ?? store.diskVolumes.first
-    }
+    private var disk: DiskVolumeInfo? { snap.primaryDisk }
+    private var isLoading: Bool { !snap.isLoaded }
+    private var cores: Int { snap.cores }
+    private var cpuSum: Double { snap.cpuSum }
+    private var cpuNormalized: Double { snap.cpuNormalized }
+    private var memUsed: UInt64 { snap.memUsed }
+    private var memTotal: UInt64 { snap.memTotal }
+    private var memPercent: Double { snap.memPercent }
 
-    private var isLoading: Bool {
-        store.lastRefreshAt == nil && store.processes.isEmpty && store.systemInfo == nil
-    }
-
-    private var rollEnabled: Bool { store.settings.refreshInterval >= 1.0 }
 
     private var greeting: String {
         let hour = Calendar.current.component(.hour, from: Date())
@@ -42,7 +35,7 @@ struct OverviewView: View {
     }
 
     private var deviceLine: String {
-        guard let info = store.systemInfo else { return "正在读取设备信息…" }
+        guard let info = snap.systemInfo else { return "正在读取设备信息…" }
         return "\(info.chipName) · \(info.osVersion)"
     }
 
@@ -64,37 +57,11 @@ struct OverviewView: View {
                 }
             }
         }
-        .onAppear { seedHistoryIfNeeded() }
-        .onReceive(store.$processes) { _ in recordHistory() }
-        .onReceive(store.$latestThroughput) { sample in
-            guard sample.timestamp != Date(timeIntervalSince1970: 0) else { return }
-            netHistory.append(sample.rxBytesPerSecond)
-            if netHistory.count > 48 { netHistory.removeFirst(netHistory.count - 48) }
-        }
+        .task { model.start() }
+        .onDisappear { model.stop() }
         .sheet(item: $confirm) { request in
             SBConfirmSheet(request: request)
         }
-    }
-
-    // MARK: - 数据收集
-
-    private func seedHistoryIfNeeded() {
-        if cpuHistory.isEmpty, !store.processes.isEmpty {
-            cpuHistory = [cpuNormalized, cpuNormalized]
-            memHistory = [memPercent, memPercent]
-        }
-        if netHistory.isEmpty {
-            let rx = store.throughputHistory.map(\.rxBytesPerSecond)
-            netHistory = rx.isEmpty ? [0, 0] : Array(rx.suffix(48))
-        }
-    }
-
-    private func recordHistory() {
-        guard app.selection == .overview, !store.processes.isEmpty else { return }
-        cpuHistory.append(cpuNormalized)
-        if cpuHistory.count > 48 { cpuHistory.removeFirst(cpuHistory.count - 48) }
-        memHistory.append(memPercent)
-        if memHistory.count > 48 { memHistory.removeFirst(memHistory.count - 48) }
     }
 
     // MARK: - 问候行 / 权限横幅
@@ -109,14 +76,14 @@ struct OverviewView: View {
                 .font(SBFont.callout)
                 .foregroundStyle(SBColor.text.secondary)
                 .lineLimit(1)
-            if let info = store.systemInfo {
+            if let info = snap.systemInfo {
                 Text("\(info.modelIdentifier) · \(info.architecture)")
                     .font(SBFont.caption)
                     .foregroundStyle(SBColor.text.tertiary)
                     .lineLimit(1)
             }
             Spacer(minLength: SBSpace.s2)
-            if let at = store.lastRefreshAt {
+            if let at = snap.lastRefreshAt {
                 Text("最近采样 \(SBFormat.time(at))")
                     .font(SBFont.monoS)
                     .foregroundStyle(SBColor.text.tertiary)
@@ -125,11 +92,11 @@ struct OverviewView: View {
     }
 
     @ViewBuilder private var permissionBannerIfNeeded: some View {
-        let loc = store.permissions.locationAuthorization
-        let fda = store.permissions.fullDiskAccess
+        let loc = snap.permissions.locationAuthorization
+        let fda = snap.permissions.fullDiskAccess
         let locBad = loc != .authorized && loc != .unknown
         let fdaBad = fda == .likelyDenied
-        if !store.isDemoMode && (locBad || fdaBad) {
+        if !snap.isDemoMode && (locBad || fdaBad) {
             SBInlineBanner(kind: .info,
                            title: "部分功能需要授权才能完整工作",
                            message: (locBad ? "定位服务：\(loc.displayName)（Wi-Fi 名称与 BSSID 读取受限）。" : "") + (fdaBad ? "完全磁盘访问：未授权（受保护目录将被跳过）。" : "") + "数据只在本机使用。") {
@@ -151,8 +118,8 @@ struct OverviewView: View {
 
     private var cpuCard: some View {
         SBMetricCard(overline: "01 · CPU",
-                     value: SBNumericText(value: cpuNormalized, fractionDigits: 1, unit: "%", size: .xl, rollEnabled: rollEnabled),
-                     graphic: SBSparkline(values: cpuHistory, height: 34),
+                     value: SBReadout(value: String(format: "%.1f", cpuNormalized), unit: "%", size: .xl),
+                     graphic: SBSparkline(values: snap.cpuHistory, height: 34),
                      footer: "\(cores) 核 · 单核基准合计 \(SBFormat.percent(cpuSum))",
                      help: "CPU 使用率：整机归一化（单核基准 ÷ 逻辑核心数）",
                      accessibilityLabel: "CPU 使用率",
@@ -162,8 +129,8 @@ struct OverviewView: View {
 
     private var memCard: some View {
         SBMetricCard(overline: "02 · MEM",
-                     value: SBNumericText(value: Double(memUsed) / 1_073_741_824, fractionDigits: 1, unit: "/ \(SBFormat.bytes(Double(memTotal)))", size: .xl, rollEnabled: rollEnabled),
-                     graphic: SBSparkline(values: memHistory, height: 34),
+                     value: SBReadout(value: String(format: "%.1f", Double(memUsed) / 1_073_741_824), unit: "/ \(SBFormat.bytes(Double(memTotal)))", size: .xl),
+                     graphic: SBSparkline(values: snap.memHistory, height: 34),
                      footer: memoryFooter,
                      help: "内存：进程 RSS 合计 / 物理内存总量",
                      accessibilityLabel: "内存使用",
@@ -172,7 +139,7 @@ struct OverviewView: View {
     }
 
     private var memoryFooter: String {
-        if let mp = store.memoryPressure {
+        if let mp = snap.memoryPressure {
             return "交换 \(SBFormat.bytesInt(mp.swapUsedBytes ?? 0)) · 压力 \(mp.levelDescription)"
         }
         return "内存压力 未知（待采样）"
@@ -183,7 +150,7 @@ struct OverviewView: View {
                      value: SBReadout(value: disk.map { SBFormat.bytes(Double($0.usedBytes)) } ?? "—", unit: disk.map { "/ \(SBFormat.bytes(Double($0.totalBytes)))" }, size: .xl),
                      graphic: SBStorageBar(usedFraction: disk?.usedFraction ?? 0,
                                           purgeableFraction: disk.map { $0.totalBytes > 0 ? Double($0.purgeableBytes) / Double($0.totalBytes) : 0 } ?? 0,
-                                          height: 12),
+                                          height: 12, showHatch: false),
                      footer: diskFooter,
                      help: "磁盘：实际已用（总容量 − 立即可用）/ 总容量；可清除空间为系统估算",
                      accessibilityLabel: "磁盘使用",
@@ -203,26 +170,26 @@ struct OverviewView: View {
                      value: VStack(alignment: .leading, spacing: 2) {
                          HStack(alignment: .firstTextBaseline, spacing: 4) {
                              Text("↓").font(SBFont.callout).foregroundStyle(SBColor.trace.primary)
-                             SBNumericText(value: store.latestThroughput.rxBytesPerSecond / 1024, fractionDigits: 1, unit: "KB/s", size: .l, rollEnabled: rollEnabled)
+                             SBReadout(value: String(format: "%.1f", snap.latestThroughput.rxBytesPerSecond / 1024), unit: "KB/s", size: .l)
                          }
                          HStack(alignment: .firstTextBaseline, spacing: 4) {
                              Text("↑").font(SBFont.callout).foregroundStyle(SBColor.trace.secondary)
-                             Text(SBFormat.rate(store.latestThroughput.txBytesPerSecond))
+                             Text(SBFormat.rate(snap.latestThroughput.txBytesPerSecond))
                                  .font(SBFont.readoutM)
                                  .foregroundStyle(SBColor.text.secondary)
                          }
                      },
-                     graphic: SBSparkline(values: netHistory, height: 34),
+                     graphic: SBSparkline(values: snap.netHistory, height: 34),
                      footer: netFooter,
                      help: "系统总吞吐（getifaddrs 计数器差值，2 s 采样）",
                      accessibilityLabel: "网络吞吐",
-                     accessibilityValue: "下载 \(SBFormat.rate(store.latestThroughput.rxBytesPerSecond))，上传 \(SBFormat.rate(store.latestThroughput.txBytesPerSecond))",
+                     accessibilityValue: "下载 \(SBFormat.rate(snap.latestThroughput.rxBytesPerSecond))，上传 \(SBFormat.rate(snap.latestThroughput.txBytesPerSecond))",
                      action: { app.openNetwork(tab: .traffic) })
     }
 
     private var netFooter: String {
-        let iface = store.defaultRoute.map { "\($0.interfaceName) 默认路由" } ?? "系统总吞吐"
-        return "\(iface) · \(store.latestThroughput.interfaceCount) 个接口"
+        let iface = snap.defaultRoute.map { "\($0.interfaceName) 默认路由" } ?? "系统总吞吐"
+        return "\(iface) · \(snap.latestThroughput.interfaceCount) 个接口"
     }
 
     // MARK: - 系统状态
@@ -275,7 +242,7 @@ struct OverviewView: View {
     }
 
     private var wifiStatusRow: some View {
-        let w = store.wifi
+        let w = snap.wifi
         let symbol: String
         let value: String
         let trailing: String?
@@ -298,9 +265,9 @@ struct OverviewView: View {
     }
 
     private var proxyStatusRow: some View {
-        let services = store.proxyServices.filter { $0.isEnabled }
+        let services = snap.proxyServices.filter { $0.isEnabled }
         let active = services.first
-        let config = active.flatMap { store.proxyConfigurations[$0.name] }
+        let config = active.flatMap { snap.proxyConfigurations[$0.name] }
         let isDirect = config?.isDirect ?? true
         let value: String
         if let config, !isDirect {
@@ -313,7 +280,7 @@ struct OverviewView: View {
     }
 
     private var batteryStatusRow: some View {
-        if let b = store.battery, b.hasBattery {
+        if let b = snap.battery, b.hasBattery {
             let state = b.isCharging ? "充电中" : (b.isPluggedIn ? "已接电" : "电池供电")
             let health = b.healthPercent.map { "健康 \(String(format: "%.0f", $0))%" } ?? "健康 —"
             return statusRow(symbol: b.isCharging ? "battery.75" : "battery.50", color: SBColor.text.secondary, name: "电池",
@@ -324,7 +291,7 @@ struct OverviewView: View {
     }
 
     private var permissionStatusRow: some View {
-        let p = store.permissions
+        let p = snap.permissions
         let locText = p.locationAuthorization == .authorized ? "定位 已授权" : "定位 \(p.locationAuthorization.displayName)"
         let fdaText = p.fullDiskAccess == .likelyGranted ? "完全磁盘访问 已授权" : "完全磁盘访问 未授权"
         let bad = p.locationAuthorization != .authorized || p.fullDiskAccess != .likelyGranted
@@ -342,10 +309,10 @@ struct OverviewView: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: SBSpace.s2), GridItem(.flexible(), spacing: SBSpace.s2)], spacing: SBSpace.s2) {
                 SBButton(title: "切换代理方案", systemImage: "arrow.triangle.swap", kind: .secondary, size: .regular, fillWidth: true) { cycleProxy() }
                 SBButton(title: "刷新 DNS 缓存", systemImage: "arrow.triangle.2.circlepath", kind: .secondary, size: .regular, fillWidth: true) { askFlushDNS() }
-                SBButton(title: store.sleepInhibitState.active ? "结束防休眠" : "防休眠 \(store.settings.sleepInhibitMinutes) 分钟", systemImage: "cup.and.saucer", kind: .secondary, size: .regular, fillWidth: true) {
+                SBButton(title: snap.sleepInhibitState.active ? "结束防休眠" : "防休眠 \(store.settings.sleepInhibitMinutes) 分钟", systemImage: "cup.and.saucer", kind: .secondary, size: .regular, fillWidth: true) {
                     sbRun { _ = await store.performQuickAction(.toggleSleepInhibit) }
                 }
-                SBButton(title: store.hiddenFilesShown ? "隐藏隐藏文件" : "显示隐藏文件", systemImage: "eye", kind: .secondary, size: .regular, fillWidth: true) {
+                SBButton(title: snap.hiddenFilesShown ? "隐藏隐藏文件" : "显示隐藏文件", systemImage: "eye", kind: .secondary, size: .regular, fillWidth: true) {
                     sbRun { _ = await store.performQuickAction(.toggleHiddenFiles) }
                 }
                 SBButton(title: "打开 LaunchAgents", systemImage: "folder", kind: .secondary, size: .regular, fillWidth: true) {
@@ -356,10 +323,10 @@ struct OverviewView: View {
                 }
             }
             HStack {
-                if store.sleepInhibitState.active, let expires = store.sleepInhibitState.expiresAt {
+                if snap.sleepInhibitState.active, let expires = snap.sleepInhibitState.expiresAt {
                     Text("防休眠生效中 · 至 \(SBFormat.shortTime(expires))")
                         .font(SBFont.caption).foregroundStyle(SBColor.status.success.text)
-                } else if store.isDemoMode {
+                } else if snap.isDemoMode {
                     Text("演示模式：快捷动作不会修改真实系统").font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
                 }
                 Spacer()
@@ -369,20 +336,20 @@ struct OverviewView: View {
     }
 
     private func cycleProxy() {
-        guard !store.proxyProfiles.isEmpty else {
+        guard !snap.proxyProfiles.isEmpty else {
             toasts.show(kind: .info, title: "还没有代理方案", message: "在代理页新建方案后即可一键切换。", mergeKey: "no-profile")
             app.select(.proxy)
             return
         }
-        let active = store.proxyServices.filter { $0.isEnabled }.first
-        let config = active.flatMap { store.proxyConfigurations[$0.name] }
         let next: ProxyProfile
-        if let config, let idx = store.proxyProfiles.firstIndex(where: { $0.configuration.normalizedEquals(config) }) {
-            next = store.proxyProfiles[(idx + 1) % store.proxyProfiles.count]
+        if let profile = snap.activeProxyProfile,
+           let idx = snap.proxyProfiles.firstIndex(where: { $0.id == profile.id }) {
+            next = snap.proxyProfiles[(idx + 1) % snap.proxyProfiles.count]
         } else {
-            next = store.proxyProfiles[0]
+            next = snap.proxyProfiles[0]
         }
-        sbRun { _ = await store.applyProxyProfile(next, confirmed: true) }
+        let profile = next
+        sbRun { _ = await store.applyProxyProfile(profile, confirmed: true) }
     }
 
     private func askFlushDNS() {
@@ -408,8 +375,8 @@ struct OverviewView: View {
     // MARK: - Top 5
 
     private var topProcessesCard: some View {
-        let top = Array(store.processes.sorted { $0.cpuPercent > $1.cpuPercent }.prefix(5))
-        return SBCard(overline: "资源占用 TOP 5", title: "按 CPU 排序", padding: SBSpace.s5) {
+        let top = snap.top
+        return SBCard(overline: "资源占用 TOP 5", title: "按 CPU 排序 · 共 \(snap.processCount) 个进程", padding: SBSpace.s5) {
             if top.isEmpty {
                 Text("暂无高占用进程")
                     .font(SBFont.callout)
@@ -465,7 +432,7 @@ struct OverviewView: View {
     // MARK: - 最近操作
 
     private var recentAuditCard: some View {
-        let recent = Array(store.auditEntries.suffix(4).reversed())
+        let recent = snap.auditRecent
         return SBCard(overline: "最近操作", title: "本地审计 · 最近 4 条", padding: SBSpace.s5) {
             if recent.isEmpty {
                 Text("还没有操作记录。所有 L1 / L2 写操作都会留痕在本机。")

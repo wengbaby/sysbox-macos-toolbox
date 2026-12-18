@@ -64,7 +64,8 @@ struct NetworkPageView: View {
                     .foregroundStyle(SBColor.text.tertiary)
             }
             Spacer(minLength: SBSpace.s2)
-            SBSegmentedTabs(options: NetworkTab.allCases.map { SBSegmentedOption(id: $0, title: $0.rawValue, systemImage: $0.symbol) }, selection: tabBinding)
+            // 6 个 tab 在 940 pt 内容宽度下会挤掉首项（QA D-06）：去掉图标、只保留短标题。
+            SBSegmentedTabs(options: NetworkTab.allCases.map { SBSegmentedOption(id: $0, title: $0.rawValue) }, selection: tabBinding)
             SBIconButton(systemImage: "arrow.clockwise", label: "刷新网络信息", help: "重新读取接口、路由、连接与 DNS（⌘R）") {
                 sbRun {
                     await store.refreshNetwork()

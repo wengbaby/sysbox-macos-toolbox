@@ -56,7 +56,7 @@ struct NetworkDiagnosticsTab: View {
     var body: some View {
         SBPageScroll(spacing: SBSpace.s4) {
             SBInlineBanner(kind: .info, title: "仅在点击时发起网络请求",
-                           message: "Ping 与 DNS 查询只在点击「开始 / 查询」时执行；目标格式会校验，命令以参数数组交给受控只读工具，不经过 Shell。公网 IP 查询会连接外部接口 api.ipify.org。")
+                           message: "Ping 与 DNS 查询只在点击「开始 / 查询」时执行；目标格式会校验，命令以参数数组交给受控只读工具，不经过 Shell。公网 IP 查询会连接外部接口 api.ipify.org。诊断报告导出（QT-02）为后续版本，本页不提供导出。")
             publicIPCard
             SBCard(padding: SBSpace.s5, spacing: SBSpace.s3) {
                 HStack {

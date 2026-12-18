@@ -1,26 +1,44 @@
 // RootView.swift — 应用壳层：NavigationSplitView + 自定义侧栏 + 工具栏 + 页宿 + Toast/命令面板（DESIGN-SYSTEM §5）
+//
+// 性能约束（QA D-01）：
+// ① 仅在渲染「当前页」，不再把所有访问过的页面以 opacity 0 保留在视图树中——否则每 2 s 的
+//    store.processes（1000+ 条）发布会让每个隐藏页面都重新求值 / 布局，形成布局风暴。
+// ② RootView 不再直接 @EnvironmentObject 观察整个 ToolboxStore；只订阅少量低频发布
+//    （权限 / 演示模式 / 设置 / 启动项 / Toast）到 @State 镜像，避免进程 tick 驱动整窗重算。
+// ③ 工具栏不再放置任何连续循环动画（呼吸点改为静态圆点）。
 
 import SwiftUI
 import AppKit
 import MacToolboxCore
 
 struct RootView: View {
-    @EnvironmentObject private var store: ToolboxStore
     @Environment(AppModel.self) private var app
     @Environment(SBToastCenter.self) private var toasts
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+
+    private var store: ToolboxStore { ToolboxStore.shared }
+
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var didBootstrap = false
-    @FocusState private var rootFocused: Bool
+
+    // 低频镜像（避免观察整个 ToolboxStore）
+    @State private var permissions = PermissionSnapshot()
+    @State private var isDemoMode = false
+    @State private var settings = AppSettings()
+    @State private var launchOrphans = 0
+    @State private var activityMonitor = WindowActivityMonitor()
 
     var body: some View {
         @Bindable var app = app
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            SidebarView()
+            SidebarView(isDemoMode: isDemoMode,
+                        autoRefreshEnabled: settings.autoRefreshEnabled,
+                        refreshInterval: settings.refreshInterval,
+                        launchBadge: launchOrphans,
+                        accessBadge: accessBadge,
+                        onToggleSampling: toggleSampling)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 232, max: 280)
         } detail: {
             detailContent
@@ -33,10 +51,26 @@ struct RootView: View {
         .task {
             guard !didBootstrap else { return }
             didBootstrap = true
+            seedMirrors()
             store.startAutoRefresh()
             await store.refreshAll()
             await store.refreshQuickActionStates()
+            store.setProcessListPublishingEnabled(app.selection == .processes)
+            seedMirrors()
             // 每进程网络吞吐（nettop 两次采样）延迟到首次进入「进程」页再触发，减少启动期开销。
+        }
+        .onReceive(store.$permissions) { permissions = $0 }
+        .onReceive(store.$isDemoMode) { isDemoMode = $0 }
+        .onReceive(store.settingsStore.$settings) { settings = $0 }
+        .onReceive(store.$launchItems) { items in
+            launchOrphans = items.filter { $0.isOrphaned }.count
+        }
+        .background(WindowAccessor { window in
+            activityMonitor.attach(window)
+        })
+        .onChange(of: app.selection) { _, module in
+            // 进程页不可见时不发布 1000+ 行数组（核心层只更新 processSummary），避免布局风暴。
+            store.setProcessListPublishingEnabled(module == .processes)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -60,32 +94,44 @@ struct RootView: View {
         }
     }
 
+    private func seedMirrors() {
+        permissions = store.permissions
+        isDemoMode = store.isDemoMode
+        settings = store.settings
+        launchOrphans = store.launchItems.filter { $0.isOrphaned }.count
+    }
+
+    private var accessBadge: Int {
+        guard !isDemoMode else { return 0 }
+        let loc = permissions.locationAuthorization
+        let needsLocation = loc != .authorized && loc != .unknown
+        let needsFDA = permissions.fullDiskAccess != .likelyGranted
+        return (needsLocation || needsFDA) ? 1 : 0
+    }
+
     private var preferredScheme: ColorScheme? {
-        switch store.settings.theme {
+        switch settings.theme {
         case .system: return nil
         case .light: return .light
         case .dark: return .dark
         }
     }
 
-    // MARK: - 详情区
+    private func toggleSampling() {
+        guard !isDemoMode else { return }
+        store.settingsStore.update { $0.autoRefreshEnabled.toggle() }
+    }
+
+    // MARK: - 详情区（仅渲染当前页）
 
     private var detailContent: some View {
         ZStack {
             SBColor.bg.canvas.ignoresSafeArea()
 
-            ZStack {
-                ForEach(Array(app.visited).sorted(by: { $0.rawValue < $1.rawValue }), id: \.self) { module in
-                    pageView(module)
-                        .opacity(app.selection == module ? 1 : 0)
-                        .offset(y: app.selection == module ? 0 : 6)
-                        .allowsHitTesting(app.selection == module)
-                        .accessibilityHidden(app.selection != module)
-                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 6)))
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(reduceMotion ? SBMotion.reduceFade : SBMotion.page, value: app.selection)
+            pageView(app.selection)
+                .id(app.selection)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 6)))
 
             SBToastHost()
                 .zIndex(20)
@@ -98,6 +144,7 @@ struct RootView: View {
         }
         .background(SBColor.bg.canvas)
         .toolbar { toolbarContent }
+        .animation(reduceMotion ? SBMotion.reduceFade : SBMotion.page, value: app.selection)
         .animation(reduceMotion ? SBMotion.reduceFade : SBMotion.standard, value: app.commandPaletteVisible)
     }
 
@@ -130,30 +177,21 @@ struct RootView: View {
             }
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            Button {
+            // 命令面板：图标按钮（220 pt 搜索框在 macOS 26 工具栏中会被系统压缩隐藏）
+            SBIconButton(systemImage: "magnifyingglass", label: "命令面板",
+                         help: "搜索进程、端口、动作…（⌘K）") {
                 app.openCommandPalette()
-            } label: {
-                HStack(spacing: SBSpace.s1_5) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(SBColor.text.tertiary)
-                    Text("搜索进程、端口、动作…").font(SBFont.callout).foregroundStyle(SBColor.text.tertiary).lineLimit(1)
-                    Spacer(minLength: SBSpace.s1)
-                    Text("⌘K").font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
-                }
-                .padding(.horizontal, SBSpace.s2_5)
-                .frame(width: 220, height: 28)
-                .background(SBColor.bg.sunken, in: RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous).strokeBorder(SBColor.border.control.opacity(0.6), lineWidth: 1))
-                .contentShape(RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous))
             }
-            .buttonStyle(.plain)
-            .help("打开命令面板（⌘K）")
-            .accessibilityLabel("打开命令面板")
 
             SBIconButton(systemImage: "arrow.clockwise", label: "刷新", help: "重新读取当前页数据（⌘R）") {
                 refreshCurrent()
             }
 
-            SBSamplingCapsule(breathes: true, compact: true)
+            SBSamplingCapsule(isDemoMode: isDemoMode,
+                              autoRefreshEnabled: settings.autoRefreshEnabled,
+                              refreshInterval: settings.refreshInterval,
+                              compact: true,
+                              onToggle: toggleSampling)
                 .fixedSize()
 
             Button {
@@ -167,11 +205,11 @@ struct RootView: View {
     }
 
     private var contextChip: (text: String, kind: SBStatusKind, symbol: String?)? {
-        if store.isDemoMode { return ("演示", .info, "sparkles") }
+        if isDemoMode { return ("演示", .info, "sparkles") }
         switch app.selection {
         case .launch: return ("系统级只读", .neutral, "lock.fill")
         case .wifi:
-            if store.permissions.locationAuthorization != .authorized {
+            if permissions.locationAuthorization != .authorized {
                 return ("定位未授权", .warning, "location.slash.fill")
             }
             return nil
@@ -181,15 +219,15 @@ struct RootView: View {
     }
 
     private var needsAttention: Bool {
-        if store.isDemoMode { return false }
-        let locBad = store.permissions.locationAuthorization != .authorized && store.permissions.locationAuthorization != .unknown
-        let fdaBad = store.permissions.fullDiskAccess == .likelyDenied
+        if isDemoMode { return false }
+        let locBad = permissions.locationAuthorization != .authorized && permissions.locationAuthorization != .unknown
+        let fdaBad = permissions.fullDiskAccess == .likelyDenied
         return locBad || fdaBad
     }
 
     private var permissionChip: some View {
         Group {
-            if store.isDemoMode {
+            if isDemoMode {
                 SBStatusBadge(text: "演示数据", kind: .info, systemImage: "sparkles", compact: true)
             } else if needsAttention {
                 SBStatusBadge(text: "需授权", kind: .warning, systemImage: "lock.shield", compact: true)
@@ -200,7 +238,7 @@ struct RootView: View {
     }
 
     private var permissionHelp: String {
-        if store.isDemoMode { return "演示模式：仅展示示例数据" }
+        if isDemoMode { return "演示模式：仅展示示例数据" }
         if needsAttention { return "部分权限未授予，点击查看权限与审计" }
         return "权限状态正常，点击查看权限与审计"
     }

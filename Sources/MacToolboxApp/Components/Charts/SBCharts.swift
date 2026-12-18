@@ -3,7 +3,7 @@
 
 import SwiftUI
 
-// MARK: - Sparkline
+// MARK: - Sparkline（Canvas 绘制：避免 GeometryReader 在栅格卡片中触发布局协商）
 
 struct SBSparkline: View {
     let values: [Double]
@@ -15,6 +15,7 @@ struct SBSparkline: View {
     @State private var progress: CGFloat = 0
     @State private var hasDrawn = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
 
     private var normalized: [Double] {
         guard let minV = values.min(), let maxV = values.max() else { return [] }
@@ -23,32 +24,40 @@ struct SBSparkline: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
+        Canvas { context, size in
+            guard size.width > 1, size.height > 1 else { return }
             let norm = normalized
             if norm.count < 2 {
-                Path { p in
-                    p.move(to: CGPoint(x: 0, y: geo.size.height - 1))
-                    p.addLine(to: CGPoint(x: geo.size.width, y: geo.size.height - 1))
-                }
-                .stroke(SBColor.border.hairline, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-            } else {
-                ZStack(alignment: .bottomTrailing) {
-                    SparklineAreaShape(values: norm)
-                        .fill(LinearGradient(colors: [SBColor.trace.primary.opacity(0.22), Color.clear],
-                                             startPoint: .top, endPoint: .bottom))
-                        .opacity(progress > 0.02 ? 1 : 0)
-                    SparklineLineShape(values: norm)
-                        .trim(from: 0, to: progress)
-                        .stroke(SBColor.trace.primary,
-                                style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-                    if accentPoint, progress > 0.99, let last = norm.last {
-                        Circle()
-                            .fill(SBColor.accent.fill)
-                            .frame(width: 6, height: 6)
-                            .overlay(Circle().stroke(SBColor.bg.surface, lineWidth: 1.5))
-                            .position(x: geo.size.width - 3, y: max(3, min(geo.size.height - 3, geo.size.height * (1 - CGFloat(last)))))
-                    }
-                }
+                var baseline = Path()
+                baseline.move(to: CGPoint(x: 0, y: size.height - 1))
+                baseline.addLine(to: CGPoint(x: size.width, y: size.height - 1))
+                context.stroke(baseline, with: .color(SBColor.border.hairline), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                return
+            }
+            let pts = points(norm, size: size)
+            let visible = clipped(pts, fraction: max(0.001, min(1, progress)))
+            guard let first = visible.first, let last = visible.last else { return }
+            if visible.count > 1 {
+                var area = Path()
+                area.move(to: CGPoint(x: first.x, y: size.height))
+                area.addLine(to: first)
+                for p in visible.dropFirst() { area.addLine(to: p) }
+                area.addLine(to: CGPoint(x: last.x, y: size.height))
+                area.closeSubpath()
+                context.fill(area, with: .linearGradient(
+                    Gradient(colors: [SBColor.trace.primary.opacity(0.22), .clear]),
+                    startPoint: .zero,
+                    endPoint: CGPoint(x: 0, y: size.height)))
+                var line = Path()
+                line.move(to: first)
+                for p in visible.dropFirst() { line.addLine(to: p) }
+                context.stroke(line, with: .color(SBColor.trace.primary),
+                               style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
+            }
+            if accentPoint, progress > 0.99 {
+                let dot = CGRect(x: last.x - 3, y: last.y - 3, width: 6, height: 6)
+                context.fill(Path(ellipseIn: dot), with: .color(SBColor.accent.fill))
+                context.stroke(Path(ellipseIn: dot.insetBy(dx: -1.5, dy: -1.5)), with: .color(SBColor.bg.surface), lineWidth: 1.5)
             }
         }
         .frame(height: height)
@@ -59,42 +68,30 @@ struct SBSparkline: View {
             if reduceMotion || !isActive { progress = 1 }
             else { withAnimation(SBMotion.chartDraw) { progress = 1 } }
         }
-        .onChange(of: reduceMotion) { _, rm in
-            if rm { progress = 1 }
+        .onChange(of: reduceMotion) { _, rm in if rm { progress = 1 } }
+    }
+
+    private func points(_ norm: [Double], size: CGSize) -> [CGPoint] {
+        guard norm.count > 1 else { return [] }
+        let stepX = size.width / CGFloat(norm.count - 1)
+        return norm.enumerated().map { i, v in
+            CGPoint(x: CGFloat(i) * stepX, y: size.height * (1 - CGFloat(max(0, min(1, v)))))
         }
     }
-}
 
-struct SparklineLineShape: Shape {
-    let values: [Double]
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        guard values.count > 1, rect.width > 0, rect.height > 0 else { return p }
-        let stepX = rect.width / CGFloat(values.count - 1)
-        for (i, v) in values.enumerated() {
-            let pt = CGPoint(x: rect.minX + CGFloat(i) * stepX,
-                             y: rect.maxY - CGFloat(max(0, min(1, v))) * rect.height)
-            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+    /// 按进度裁剪折线：取整段 + 最后一段线性插值，实现描线入场且无需 mask/GeometryReader。
+    private func clipped(_ pts: [CGPoint], fraction: CGFloat) -> [CGPoint] {
+        guard pts.count > 1 else { return pts }
+        if fraction >= 0.999 { return pts }
+        let maxIndex = CGFloat(pts.count - 1) * fraction
+        let full = Int(floor(maxIndex))
+        var result = Array(pts.prefix(full + 1))
+        let t = maxIndex - CGFloat(full)
+        if full + 1 < pts.count, t > 0.001 {
+            let a = pts[full], b = pts[full + 1]
+            result.append(CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
         }
-        return p
-    }
-}
-
-struct SparklineAreaShape: Shape {
-    let values: [Double]
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        guard let first = values.first, values.count > 1, rect.width > 0, rect.height > 0 else { return p }
-        let stepX = rect.width / CGFloat(values.count - 1)
-        p.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - CGFloat(max(0, min(1, first))) * rect.height))
-        for (i, v) in values.enumerated().dropFirst() {
-            p.addLine(to: CGPoint(x: rect.minX + CGFloat(i) * stepX,
-                                  y: rect.maxY - CGFloat(max(0, min(1, v))) * rect.height))
-        }
-        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-        p.closeSubpath()
-        return p
+        return result
     }
 }
 
@@ -373,66 +370,55 @@ struct SBGaugeRing: View {
     }
 }
 
-// MARK: - 堆叠存储条
+// MARK: - 堆叠存储条（Canvas：无 GeometryReader，避免卡片内布局协商）
 
 struct SBStorageBar: View {
     let usedFraction: Double        // 实际已用
     let purgeableFraction: Double   // 可清除（相对总量）
     var height: CGFloat = 12
     var showHatch: Bool = true
-
-    @State private var grown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var segments: [(CGFloat, Bool)] {
-        let used = max(0, min(1, usedFraction))
-        let purge = max(0, min(1 - used, purgeableFraction))
-        return [(CGFloat(used), false), (CGFloat(purge), true)]
-    }
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        GeometryReader { geo in
+        Canvas { context, size in
+            guard size.width > 1, size.height > 1 else { return }
+            let h = min(height, size.height)
+            let y = (size.height - h) / 2
+            let radius = h / 2
+            let track = Path(roundedRect: CGRect(x: 0, y: y, width: size.width, height: h), cornerRadius: radius, style: .continuous)
+            context.fill(track, with: .color(SBColor.bg.sunken))
+
             let spacing: CGFloat = 2
-            let usable = max(0, geo.size.width - spacing)
-            HStack(spacing: spacing) {
-                let total = segments.reduce(0) { $0 + $1.0 }
-                let usedW = total > 0 ? usable * segments[0].0 : 0
-                let purgeW = total > 0 ? usable * segments[1].0 : 0
-                // 已用
-                RoundedRectangle(cornerRadius: height / 2, style: .continuous)
-                    .fill(SBColor.trace.primary)
-                    .frame(width: max(0, usedW), height: height)
-                    .scaleEffect(x: grown ? 1 : 0.001, anchor: .leading)
-                // 可清除：40% 青 + 斜线纹
-                ZStack {
-                    RoundedRectangle(cornerRadius: height / 2, style: .continuous)
-                        .fill(SBColor.trace.primary.opacity(0.40))
+            let usable = max(0, size.width - spacing)
+            let used = CGFloat(max(0, min(1, usedFraction)))
+            let purge = CGFloat(max(0, min(1 - Double(used), purgeableFraction)))
+            let usedW = usable * used
+            let purgeW = usable * purge
+
+            if usedW > 0.5 {
+                let rect = CGRect(x: 0, y: y, width: usedW, height: h)
+                context.fill(Path(roundedRect: rect, cornerRadius: radius, style: .continuous), with: .color(SBColor.trace.primary))
+            }
+            if purgeW > 0.5 {
+                let rect = CGRect(x: usedW + spacing, y: y, width: purgeW, height: h)
+                let clip = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
+                context.drawLayer { layer in
+                    layer.clip(to: clip)
+                    layer.fill(clip, with: .color(SBColor.trace.primary.opacity(0.40)))
                     if showHatch {
-                        Canvas { ctx, size in
-                            var x: CGFloat = -height
-                            while x < size.width + height {
-                                var p = Path()
-                                p.move(to: CGPoint(x: x, y: size.height))
-                                p.addLine(to: CGPoint(x: x + height, y: 0))
-                                ctx.stroke(p, with: .color(SBColor.bg.surface.opacity(0.65)), lineWidth: 1.2)
-                                x += 4
-                            }
+                        var x = rect.minX - h
+                        while x < rect.maxX + h {
+                            var hatch = Path()
+                            hatch.move(to: CGPoint(x: x, y: rect.maxY))
+                            hatch.addLine(to: CGPoint(x: x + h, y: rect.minY))
+                            layer.stroke(hatch, with: .color(SBColor.bg.surface.opacity(0.65)), lineWidth: 1.2)
+                            x += 4
                         }
-                        .clipShape(RoundedRectangle(cornerRadius: height / 2, style: .continuous))
                     }
                 }
-                .frame(width: max(0, purgeW), height: height)
-                .scaleEffect(x: grown ? 1 : 0.001, anchor: .leading)
-                Spacer(minLength: 0)
             }
-            .padding(.vertical, 1)
-            .background(SBColor.bg.sunken, in: Capsule(style: .continuous))
         }
         .frame(height: height + 2)
-        .onAppear {
-            if reduceMotion { grown = true }
-            else { withAnimation(.easeOut(duration: 0.48)) { grown = true } }
-        }
         .accessibilityHidden(true)
     }
 }
@@ -475,7 +461,8 @@ struct SBChannelChart: View {
 
     var body: some View {
         GeometryReader { geo in
-            let left: CGFloat = 46, bottom: CGFloat = 30, top: CGFloat = 10, right: CGFloat = 10
+            // top 留出 22 pt：避免 "dBm" 单位与 −30 刻度标签重叠（QA D-05）
+            let left: CGFloat = 46, bottom: CGFloat = 30, top: CGFloat = 22, right: CGFloat = 10
             let plot = CGRect(x: left, y: top, width: max(10, geo.size.width - left - right), height: max(10, geo.size.height - top - bottom))
             ZStack(alignment: .topLeading) {
                 // 网格
@@ -488,7 +475,7 @@ struct SBChannelChart: View {
                         .stroke(SBColor.trace.grid(for: scheme), style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
                 }
                 Text("dBm").font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
-                    .position(x: 16, y: 8)
+                    .position(x: 18, y: 8)
                 // 信道刻度
                 ForEach(channelTicks, id: \.self) { ch in
                     let x = xPos(Double(ch), plot: plot, widthMHz: 20)
@@ -497,8 +484,14 @@ struct SBChannelChart: View {
                 }
                 // AP 柱
                 ForEach(Array(aps.enumerated()), id: \.element.id) { index, ap in
-                    let centerX = xPos(Double(ap.channel), plot: plot, widthMHz: Double(ap.widthMHz))
-                    let barWidth = max(5, CGFloat(ap.widthMHz) / channelSpan * plot.width)
+                    let rawCenterX = xPos(Double(ap.channel), plot: plot, widthMHz: Double(ap.widthMHz))
+                    let rawWidth = max(5, CGFloat(ap.widthMHz) / channelSpan * plot.width)
+                    // 频宽包络按 plot 左右边界裁剪，避免 80/160 MHz 柱越界到卡片内边距（QA D-05）
+                    let rawLeft = rawCenterX - rawWidth / 2
+                    let leftEdge = max(plot.minX, rawLeft)
+                    let rightEdge = min(plot.maxX, rawLeft + rawWidth)
+                    let barWidth = max(0, rightEdge - leftEdge)
+                    let centerX = leftEdge + barWidth / 2
                     let topY = yPos(Double(ap.rssi), plot: plot)
                     let barHeight = max(2, plot.maxY - topY)
                     let isHovered = hoveredID == ap.id
@@ -521,6 +514,7 @@ struct SBChannelChart: View {
                     .frame(width: barWidth, height: barHeight)
                     .scaleEffect(y: grown ? 1 : 0.001, anchor: .bottom)
                     .position(x: centerX, y: plot.maxY - barHeight / 2)
+                    .opacity(barWidth < 0.5 ? 0 : 1)
                     .onHover { inside in hoveredID = inside ? ap.id : (hoveredID == ap.id ? nil : hoveredID) }
                     .zIndex(isHovered ? 5 : 1)
                 }
