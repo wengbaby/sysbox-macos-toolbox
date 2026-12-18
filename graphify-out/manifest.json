@@ -1,0 +1,626 @@
+{
+  ".trellis/.template-hashes.json": {
+    "mtime": 1797616394.577938,
+    "seen": 1797616405.210725,
+    "ast_hash": "7899c412dba7cbf6991e83f51afa5f39",
+    "semantic_hash": ""
+  },
+  ".trellis/config.yaml": {
+    "mtime": 1797616394.543586,
+    "seen": 1797616405.210728,
+    "ast_hash": "94c6c27a00209d1092809c8912fa1870",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/__init__.py": {
+    "mtime": 1797616394.5370584,
+    "seen": 1797616405.210729,
+    "ast_hash": "3c7b9658906f7c4732b6f4c5e7aa7d57",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/add_session.py": {
+    "mtime": 1797616394.5374863,
+    "seen": 1797616405.21073,
+    "ast_hash": "cee1b1d6476dda6f2018b740c3be4ae0",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/__init__.py": {
+    "mtime": 1797616394.5378351,
+    "seen": 1797616405.210731,
+    "ast_hash": "13a61f7e101e6f8a4416ac64c012d868",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/active_task.py": {
+    "mtime": 1797616394.5380592,
+    "seen": 1797616405.210732,
+    "ast_hash": "35c3e06b63d66538ac44eb7d2035523f",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/cli_adapter.py": {
+    "mtime": 1797616394.5383167,
+    "seen": 1797616405.210733,
+    "ast_hash": "35b5d5c67af4b1f1b8edffe02496febc",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/config.py": {
+    "mtime": 1797616394.538573,
+    "seen": 1797616405.210735,
+    "ast_hash": "e6cab40f5b818041517d4e3ee41fdcf1",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/developer.py": {
+    "mtime": 1797616394.538754,
+    "seen": 1797616405.210736,
+    "ast_hash": "a77b48227d06f191368643e8ad30d5a3",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/git.py": {
+    "mtime": 1797616394.538954,
+    "seen": 1797616405.210737,
+    "ast_hash": "393b14080e3ab956dd4b1f3de79de38e",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/git_context.py": {
+    "mtime": 1797616394.5391192,
+    "seen": 1797616405.210738,
+    "ast_hash": "e1447233cba341bbb7b0aa9703a182ae",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/io.py": {
+    "mtime": 1797616394.5393043,
+    "seen": 1797616405.210739,
+    "ast_hash": "53a60fed4c2bf8d03a216d6c69babf1b",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/log.py": {
+    "mtime": 1797616394.539453,
+    "seen": 1797616405.2107399,
+    "ast_hash": "7cc1c0ba5e43333fd2461a3624b35718",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/packages_context.py": {
+    "mtime": 1797616394.5396092,
+    "seen": 1797616405.210741,
+    "ast_hash": "ed48aecb6c3d6dc9e39a39b37fbc0da4",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/paths.py": {
+    "mtime": 1797616394.539851,
+    "seen": 1797616405.210742,
+    "ast_hash": "8b540b5e9eb30e221978da15992da92d",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/safe_commit.py": {
+    "mtime": 1797616394.5400481,
+    "seen": 1797616405.210742,
+    "ast_hash": "106ce182c1b1fe19571f0223f779c238",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/session_context.py": {
+    "mtime": 1797616394.540223,
+    "seen": 1797616405.210743,
+    "ast_hash": "dbcc044682ac8b162b60247753a9c892",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/task_context.py": {
+    "mtime": 1797616394.5403864,
+    "seen": 1797616405.2107441,
+    "ast_hash": "4fff350a205d41bf61f5689d9e7c46a5",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/task_queue.py": {
+    "mtime": 1797616394.5405452,
+    "seen": 1797616405.210745,
+    "ast_hash": "f48055a8bb28b57c783d8a2312d05d3b",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/task_store.py": {
+    "mtime": 1797616394.5408251,
+    "seen": 1797616405.210746,
+    "ast_hash": "d2e2332a15c074cf48a0a7820b3ab93f",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/task_utils.py": {
+    "mtime": 1797616394.5410042,
+    "seen": 1797616405.2107468,
+    "ast_hash": "1fb21bc399acb2665c8bd42a02c53e58",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/tasks.py": {
+    "mtime": 1797616394.541157,
+    "seen": 1797616405.2107468,
+    "ast_hash": "3724d763ad3d8cd39736ddbd3a5d3336",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/trellis_config.py": {
+    "mtime": 1797616394.5413425,
+    "seen": 1797616405.210749,
+    "ast_hash": "29adcfeede95f4cdd83b9d05be02c111",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/types.py": {
+    "mtime": 1797616394.54149,
+    "seen": 1797616405.210749,
+    "ast_hash": "8301bb043e0ba15742a14e1bc23aa10c",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/common/workflow_phase.py": {
+    "mtime": 1797616394.5416665,
+    "seen": 1797616405.2107499,
+    "ast_hash": "e7112853961d524bcd09b6640199b8c4",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/get_context.py": {
+    "mtime": 1797616394.54182,
+    "seen": 1797616405.210751,
+    "ast_hash": "34e103a2190136aca9db821ffa640f83",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/get_developer.py": {
+    "mtime": 1797616394.5419645,
+    "seen": 1797616405.210752,
+    "ast_hash": "9ecfd9ccdc68e0dc67bfb9a013473b37",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/hooks/linear_sync.py": {
+    "mtime": 1797616394.5424805,
+    "seen": 1797616405.210753,
+    "ast_hash": "db6cfce79fe54f78b8ebbe566dea42f2",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/init_developer.py": {
+    "mtime": 1797616394.5427973,
+    "seen": 1797616405.2107542,
+    "ast_hash": "62f439ecc9c3dcff9b3f395381f48dd5",
+    "semantic_hash": ""
+  },
+  ".trellis/scripts/task.py": {
+    "mtime": 1797616394.5431085,
+    "seen": 1797616405.2107542,
+    "ast_hash": "652699ad5d32386c748905d44d022f00",
+    "semantic_hash": ""
+  },
+  ".trellis/tasks/00-bootstrap-guidelines/task.json": {
+    "mtime": 1797616394.664079,
+    "seen": 1797616405.210755,
+    "ast_hash": "439af96780622a3b0bbeab071308366f",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-before-dev/SKILL.md": {
+    "mtime": 1797616394.5656092,
+    "seen": 1797616405.210756,
+    "ast_hash": "55b25e96d3164ac33f19a73e6f68b271",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-brainstorm/SKILL.md": {
+    "mtime": 1797616394.5658448,
+    "seen": 1797616405.210757,
+    "ast_hash": "b74308eb04a23f1972100667101b7010",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-break-loop/SKILL.md": {
+    "mtime": 1797616394.5660872,
+    "seen": 1797616405.210758,
+    "ast_hash": "6f3255cca33640670270e369dbcf430a",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-channel/SKILL.md": {
+    "mtime": 1797616394.5673847,
+    "seen": 1797616405.210759,
+    "ast_hash": "a9e507449fcbf45238c8494d790e2d74",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-channel/references/command-reference.md": {
+    "mtime": 1797616394.5667033,
+    "seen": 1797616405.2107599,
+    "ast_hash": "b9090d13effcf91842001991d767a1fd",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-channel/references/forum.md": {
+    "mtime": 1797616394.5668426,
+    "seen": 1797616405.2107599,
+    "ast_hash": "12530efa4cfbfccf54ae901ad81d1a5f",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-channel/references/progress-debugging.md": {
+    "mtime": 1797616394.5669796,
+    "seen": 1797616405.210761,
+    "ast_hash": "60269c844e8f639411a12f0d18b0e805",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-channel/references/workers.md": {
+    "mtime": 1797616394.5671124,
+    "seen": 1797616405.210762,
+    "ast_hash": "0bec410eeb20a868d1a0a0e831a9ec2a",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-channel/references/workflows.md": {
+    "mtime": 1797616394.5672464,
+    "seen": 1797616405.210763,
+    "ast_hash": "3ff4d4c5cf8f6e8c28a386198f330d4a",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-check/SKILL.md": {
+    "mtime": 1797616394.5662758,
+    "seen": 1797616405.210764,
+    "ast_hash": "fa63dde8b114cce39a4e5715e30aa835",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/SKILL.md": {
+    "mtime": 1797616394.571337,
+    "seen": 1797616405.2107651,
+    "ast_hash": "4d460b5bee2d35bd1b8d538e3d5540a9",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/customize-local/add-project-local-conventions.md": {
+    "mtime": 1797616394.5677004,
+    "seen": 1797616405.2107651,
+    "ast_hash": "aa06f60c78bbfb388ac7d3f713d222b8",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/customize-local/change-agents.md": {
+    "mtime": 1797616394.567952,
+    "seen": 1797616405.210767,
+    "ast_hash": "e7c2760f9daed75e4798a35d56785acd",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/customize-local/change-context-loading.md": {
+    "mtime": 1797616394.5680966,
+    "seen": 1797616405.210767,
+    "ast_hash": "a80b3d7082222626508a84abaf813a2b",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/customize-local/change-hooks.md": {
+    "mtime": 1797616394.5682328,
+    "seen": 1797616405.210768,
+    "ast_hash": "8691bd5521e9d2ca767ae1770f3437c8",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/customize-local/change-skills-or-commands.md": {
+    "mtime": 1797616394.568374,
+    "seen": 1797616405.210769,
+    "ast_hash": "7a12e6f2eecee6dad8531f4c72d20db6",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/customize-local/change-spec-structure.md": {
+    "mtime": 1797616394.5685005,
+    "seen": 1797616405.21077,
+    "ast_hash": "35b830533faa094f921495374126c312",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/customize-local/change-task-lifecycle.md": {
+    "mtime": 1797616394.5686412,
+    "seen": 1797616405.2107708,
+    "ast_hash": "3e93ae62d4871dd257090c0bf1266dd0",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/customize-local/change-workflow.md": {
+    "mtime": 1797616394.5687785,
+    "seen": 1797616405.210772,
+    "ast_hash": "59ee3a4a637772e9f95fa8b5c70373c7",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/customize-local/overview.md": {
+    "mtime": 1797616394.5689409,
+    "seen": 1797616405.210772,
+    "ast_hash": "96ba7341c1b5607ce571d522a513473b",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/local-architecture/bundled-skills.md": {
+    "mtime": 1797616394.5692687,
+    "seen": 1797616405.210773,
+    "ast_hash": "cf2ed5501ebea30c69d351e5bff767ef",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/local-architecture/context-injection.md": {
+    "mtime": 1797616394.5694454,
+    "seen": 1797616405.210774,
+    "ast_hash": "6b18433e887b506440c26253dc41d95d",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/local-architecture/generated-files.md": {
+    "mtime": 1797616394.569588,
+    "seen": 1797616405.2107751,
+    "ast_hash": "3becae1684672ae00e05033c655bab1a",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/local-architecture/multi-agent-channel.md": {
+    "mtime": 1797616394.569748,
+    "seen": 1797616405.210776,
+    "ast_hash": "c8739151fd297ed73f1269fa2c5cb3ed",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/local-architecture/overview.md": {
+    "mtime": 1797616394.5698833,
+    "seen": 1797616405.210777,
+    "ast_hash": "2d91982a3fcc3f03a5e1bdfa8d0e05b6",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/local-architecture/spec-system.md": {
+    "mtime": 1797616394.5700161,
+    "seen": 1797616405.210777,
+    "ast_hash": "3c11a2bb4c75f78fc1ccb5f0e283ec70",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/local-architecture/task-system.md": {
+    "mtime": 1797616394.57016,
+    "seen": 1797616405.210778,
+    "ast_hash": "3f9f67a10e2381f87d6b4d7668266521",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/local-architecture/workflow.md": {
+    "mtime": 1797616394.5703702,
+    "seen": 1797616405.210779,
+    "ast_hash": "eca3848100cca9e5fa9fc6eb2ca606a7",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/local-architecture/workspace-memory.md": {
+    "mtime": 1797616394.5705016,
+    "seen": 1797616405.21078,
+    "ast_hash": "0c64a171b8fb3849ebd4d7457ca52841",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/platform-files/agents.md": {
+    "mtime": 1797616394.570662,
+    "seen": 1797616405.2107809,
+    "ast_hash": "e984f7ffa8646c848fc48f0de13e9c4b",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/platform-files/hooks-and-settings.md": {
+    "mtime": 1797616394.5707905,
+    "seen": 1797616405.210782,
+    "ast_hash": "9a2b1e6a415a7e8ec0747815c17842ad",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/platform-files/overview.md": {
+    "mtime": 1797616394.5709105,
+    "seen": 1797616405.210783,
+    "ast_hash": "b16360f9e77d6e1592b79c70a49e2880",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/platform-files/platform-map.md": {
+    "mtime": 1797616394.5710483,
+    "seen": 1797616405.210783,
+    "ast_hash": "bc91835b773bf4eb8aa9c40da2cdf91b",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-meta/references/platform-files/skills-and-commands.md": {
+    "mtime": 1797616394.5711803,
+    "seen": 1797616405.210784,
+    "ast_hash": "d113f3196ad8615d424e5da7f87bc899",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-session-insight/SKILL.md": {
+    "mtime": 1797616394.5717733,
+    "seen": 1797616405.210785,
+    "ast_hash": "f2de8ee4b9cc51c1e064ae0ec30d12b9",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-session-insight/references/cli-quick-reference.md": {
+    "mtime": 1797616394.5715342,
+    "seen": 1797616405.210786,
+    "ast_hash": "00f3eb9a6d9b71e830825577e3f169da",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-session-insight/references/triggering-patterns.md": {
+    "mtime": 1797616394.5716503,
+    "seen": 1797616405.210787,
+    "ast_hash": "8e3f741eaae508bdd5513121d2219c28",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-spec-bootstrap/SKILL.md": {
+    "mtime": 1797616394.5724058,
+    "seen": 1797616405.210788,
+    "ast_hash": "b605fecfa849827afe036933d34deffa",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-spec-bootstrap/references/mcp-setup.md": {
+    "mtime": 1797616394.5719442,
+    "seen": 1797616405.2107892,
+    "ast_hash": "608dc9ac8c932ec72529f7a67c6c854b",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-spec-bootstrap/references/repository-analysis.md": {
+    "mtime": 1797616394.5720572,
+    "seen": 1797616405.21079,
+    "ast_hash": "72ce122448f43302e2ad06a4da1e7d4c",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-spec-bootstrap/references/spec-task-planning.md": {
+    "mtime": 1797616394.572169,
+    "seen": 1797616405.21079,
+    "ast_hash": "f1b53a0926b1bc88ceca56592f9a79fa",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-spec-bootstrap/references/spec-writing.md": {
+    "mtime": 1797616394.5722866,
+    "seen": 1797616405.2107909,
+    "ast_hash": "625be43d83093e39fecd34d20cbecca9",
+    "semantic_hash": ""
+  },
+  ".agents/skills/trellis-update-spec/SKILL.md": {
+    "mtime": 1797616394.5664685,
+    "seen": 1797616405.2107918,
+    "ast_hash": "fda21d67d57158d8ff47cb80a85e2905",
+    "semantic_hash": ""
+  },
+  ".dsh/DSH.md": {
+    "mtime": 1797616394.573015,
+    "seen": 1797616405.210793,
+    "ast_hash": "f244802a45ceef3827b46676428ed488",
+    "semantic_hash": ""
+  },
+  ".dsh/skills/trellis-continue/SKILL.md": {
+    "mtime": 1797616394.5726104,
+    "seen": 1797616405.210794,
+    "ast_hash": "f08833335d0c840e15bb3ee888fd68a5",
+    "semantic_hash": ""
+  },
+  ".dsh/skills/trellis-finish-work/SKILL.md": {
+    "mtime": 1797616394.5727475,
+    "seen": 1797616405.210794,
+    "ast_hash": "78248566a3347c31225fb448ddb5bc4a",
+    "semantic_hash": ""
+  },
+  ".dsh/skills/trellis-start/SKILL.md": {
+    "mtime": 1797616394.572888,
+    "seen": 1797616405.210795,
+    "ast_hash": "ed53c0fbb13a777a70934a148ba4715f",
+    "semantic_hash": ""
+  },
+  ".trellis/agents/check.md": {
+    "mtime": 1797616394.5439777,
+    "seen": 1797616405.210796,
+    "ast_hash": "26817185c49a95920bd3f885629470d7",
+    "semantic_hash": ""
+  },
+  ".trellis/agents/implement.md": {
+    "mtime": 1797616394.5438602,
+    "seen": 1797616405.210797,
+    "ast_hash": "e6315a065570a5ce822961dded1e41d0",
+    "semantic_hash": ""
+  },
+  ".trellis/spec/backend/database-guidelines.md": {
+    "mtime": 1797616394.5451968,
+    "seen": 1797616405.210798,
+    "ast_hash": "575b828b7a221d3d2f3f12f2eb311b34",
+    "semantic_hash": ""
+  },
+  ".trellis/spec/backend/directory-structure.md": {
+    "mtime": 1797616394.5450797,
+    "seen": 1797616405.210798,
+    "ast_hash": "cae14c01b095bfead2b6b4ab0dc61f95",
+    "semantic_hash": ""
+  },
+  ".trellis/spec/backend/error-handling.md": {
+    "mtime": 1797616394.5455322,
+    "seen": 1797616405.2107992,
+    "ast_hash": "450359c16c162925c932dc2b27bb95da",
+    "semantic_hash": ""
+  },
+  ".trellis/spec/backend/index.md": {
+    "mtime": 1797616394.5449574,
+    "seen": 1797616405.2108002,
+    "ast_hash": "45fb6ff3bdad4c52d59a673f871034c9",
+    "semantic_hash": ""
+  },
+  ".trellis/spec/backend/logging-guidelines.md": {
+    "mtime": 1797616394.5453115,
+    "seen": 1797616405.210801,
+    "ast_hash": "5853620aa904409191a47c604dac5196",
+    "semantic_hash": ""
+  },
+  ".trellis/spec/backend/quality-guidelines.md": {
+    "mtime": 1797616394.5454223,
+    "seen": 1797616405.2108018,
+    "ast_hash": "2cbd0dd8db8b6f7f9671360b30fbd9ec",
+    "semantic_hash": ""
+  },
+  ".trellis/spec/frontend/component-guidelines.md": {
+    "mtime": 1797616394.5461166,
+    "seen": 1797616405.210803,
+    "ast_hash": "e6567027286ec99085af6b09158a423a",
+    "semantic_hash": ""
+  },
+  ".trellis/spec/frontend/directory-structure.md": {
+    "mtime": 1797616394.5458033,
+    "seen": 1797616405.210804,
+    "ast_hash": "7de3e22d902848338219c3066dc87e76",
+    "semantic_hash": ""
+  },
+  ".trellis/spec/frontend/hook-guidelines.md": {
+    "mtime": 1797616394.5460098,
+    "seen": 1797616405.210808,
+    "ast_hash": "b7ca0445ce4042f3edb4ade7e3d6315c",
+    "semantic_hash": ""
+  },
+  ".trellis/spec/frontend/index.md": {
+    "mtime": 1797616394.5456967,
+    "seen": 1797616405.210808,
+    "ast_hash": "159f406ef0c06644fec253ad06f79951",
+    "semantic_hash": ""
+  },
+  ".trellis/spec/frontend/quality-guidelines.md": {
+    "mtime": 1797616394.5462282,
+    "seen": 1797616405.210809,
+    "ast_hash": "75b3adb3052ace80ccedebf16bda92e5",
+    "semantic_hash": ""
+  },
+  ".trellis/spec/frontend/state-management.md": {
+    "mtime": 1797616394.5463412,
+    "seen": 1797616405.2108102,
+    "ast_hash": "0cf6a7ba73780cb8d351d24e481f37d3",
+    "semantic_hash": ""
+  },
+  ".trellis/spec/frontend/type-safety.md": {
+    "mtime": 1797616394.545907,
+    "seen": 1797616405.210811,
+    "ast_hash": "431711a20fd049e41b4010d6a8b73b53",
+    "semantic_hash": ""
+  },
+  ".trellis/spec/guides/code-reuse-thinking-guide.md": {
+    "mtime": 1797616394.5447721,
+    "seen": 1797616405.2108119,
+    "ast_hash": "f879e35d2999f8707db348d3980469de",
+    "semantic_hash": ""
+  },
+  ".trellis/spec/guides/cross-layer-thinking-guide.md": {
+    "mtime": 1797616394.5446377,
+    "seen": 1797616405.210813,
+    "ast_hash": "f597758dbde4ed1870803605a2e961d4",
+    "semantic_hash": ""
+  },
+  ".trellis/spec/guides/index.md": {
+    "mtime": 1797616394.5444896,
+    "seen": 1797616405.210814,
+    "ast_hash": "3313fd895d945d0e227fcbd280b789a2",
+    "semantic_hash": ""
+  },
+  ".trellis/tasks/00-bootstrap-guidelines/prd.md": {
+    "mtime": 1797616394.6641972,
+    "seen": 1797616405.210814,
+    "ast_hash": "560f03d6faaa9b3700d57f645885d83a",
+    "semantic_hash": ""
+  },
+  ".trellis/workflow.md": {
+    "mtime": 1797616394.5433068,
+    "seen": 1797616405.210815,
+    "ast_hash": "2dfae0db212f8228cf77a2904bfe4675",
+    "semantic_hash": ""
+  },
+  ".trellis/workspace/index.md": {
+    "mtime": 1797616394.544143,
+    "seen": 1797616405.210816,
+    "ast_hash": "9d7582ca762daf0e83ae9cc34e9c6d11",
+    "semantic_hash": ""
+  },
+  ".trellis/workspace/wengbaby/index.md": {
+    "mtime": 1797616394.6563861,
+    "seen": 1797616405.210817,
+    "ast_hash": "15c2c2022b1609327719c0c409346638",
+    "semantic_hash": ""
+  },
+  ".trellis/workspace/wengbaby/journal-1.md": {
+    "mtime": 1797616394.65627,
+    "seen": 1797616405.210818,
+    "ast_hash": "2d2ce7efae0cf4461beaedc6bedaa092",
+    "semantic_hash": ""
+  },
+  "AGENTS.md": {
+    "mtime": 1797616378.6177292,
+    "seen": 1797616405.210818,
+    "ast_hash": "c9c5331ea8ca3312e5f1e1ce10ff3959",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1797616378.617482,
+    "seen": 1797616405.210819,
+    "ast_hash": "0822bfac8e65055d1e498fb16bcc8b67",
+    "semantic_hash": ""
+  },
+  "docs/README.md": {
+    "mtime": 1797616378.617806,
+    "seen": 1797616405.2108202,
+    "ast_hash": "2b876d6178d259e467c70bd53234d0ad",
+    "semantic_hash": ""
+  }
+}
