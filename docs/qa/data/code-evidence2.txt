@@ -1,0 +1,34 @@
+=== 进程详情抽屉 (PR-04) ===
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:14:    @State private var inspectorShown = false
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:49:        .inspector(isPresented: $inspectorShown) {
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:50:            inspector
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:51:                .inspectorColumnWidth(min: 320, ideal: 360, max: 380)
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:129:                                select(sample, showInspector: true)
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:166:    private var compactColumns: Bool { inspectorShown }
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:271:    @ViewBuilder private var inspector: some View {
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:274:                inspectorHeader(sample)
+
+=== ST-05 签名核验 / plist 预览 ===
+Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:42:                || ($0.programPath ?? "").lowercased().contains(q) || ($0.signingStatus ?? "").lowercased().contains(q)
+Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:424:        return item.signingStatus ?? "待核验（点击下方「核验签名」）"
+Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:488:                SBLinkButton(title: "查看日志末尾 200 行") {
+Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:490:                        preview = SBPreviewPayload(title: "日志末尾 · \(item.label)", subtitle: logPath, systemImage: "doc.text", text: text)
+Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:492:                        toasts.show(kind: .info, title: "日志不可读或为空", message: logPath, mergeKey: "log-tail")
+Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:620:                            if let signing = item.signingStatus, !signing.isEmpty {
+Sources/MacToolboxCore/Services/LaunchItemService.swift:262:            let result = try await executor.run(.codesign, ["--verify", "--verbose=2", path], timeout: 8)
+
+=== ST-06 新建模板 (P2) ===
+Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:114:                SBChip(title: "仅最近新增", count: count(recent: true), isSelected: recentOnly) { recentOnly.toggle() }
+
+=== QT-02 导出诊断报告 ===
+
+=== 传感器 tab ===
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:1:// ToolsView.swift — 系统工具（⌘7）：快捷工具 / 磁盘 / 电池 / 传感器（DESIGN-SYSTEM §8.7）
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:26:                case .sensors: SensorsToolsTab()
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:684:// MARK: - 传感器（不可用时的诚实降级）
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:686:struct SensorsToolsTab: View {
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:691:            SBEmptyState(kind: .hardware, title: "传感器读数当前不可用",
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:692:                         message: "当前核心层尚未接入 SMC / IOHID 传感器采样，因此不显示 SoC、GPU、SSD、电池温度、风扇转速或整机功耗——不填 0，也不显示虚构读数。",
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:698:                SBCard(overline: "本机信息 · 供后续传感器适配", title: "\(info.chipName) · \(info.modelIdentifier)", padding: SBSpace.s5, spacing: SBSpace.s2_5) {
+
+=== 菜单栏常驻指标 ===

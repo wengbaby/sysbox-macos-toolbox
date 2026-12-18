@@ -18,6 +18,7 @@
 | [docs/visual-assets.md](docs/visual-assets.md) | SysBox 品牌视觉资产：Pulse Mark 应用图标设计、生成与后处理记录、AppIcon.appiconset 规格与验证 |
 | [docs/architecture-technical.md](docs/architecture-technical.md) | 技术架构与核心层实现：分层架构、Swift 并发、权限/命令安全、代理回读回滚状态机、公开 API、测试策略、已知限制 |
 | [docs/gemini-tech-review.md](docs/gemini-tech-review.md) | Gemini 技术评审 5 点逐项落地：SMAppService 边界、结构化代理与回读回滚、CoreWLAN 降级、getifaddrs/nettop、进程保护与 PID 复用 |
+| [docs/qa-report.md](docs/qa-report.md) | 功能验证报告（Workbuddy QA Edward）：构建/56 测试/真实窗口与 39 张截图证据、PRD 验收对照、13 项缺陷（D-01 性能阻塞、D-02 架构列、D-03 代理文案）与修复建议 |
 
 ## Gemini 对话索引
 | 日期(UTC+8) | 模式 | 档位 | 主题 | 会话链接 | 产出 |

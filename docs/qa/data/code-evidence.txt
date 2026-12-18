@@ -1,0 +1,70 @@
+=== airport 依赖（应为 0）===
+（以上为空即未调用已弃用 airport CLI）
+
+=== accessibilityLabel 计数 ===
+      53
+      31
+
+=== MenuBarExtra ===
+33:        MenuBarExtra("SysBox", systemImage: "gauge.with.dots.needle.33percent", isInserted: Binding(get: { app.menuBarEnabled }, set: { app.menuBarEnabled = $0 })) {
+34-            MenuBarPanel()
+35-                .environmentObject(store)
+36-                .environment(app)
+
+=== 窗口最小尺寸 ===
+Sources/MacToolboxApp/Shell/RootView.swift:29:        .frame(minWidth: 960, minHeight: 640)
+Sources/MacToolboxApp/Shell/SysBoxApp.swift:20:        .defaultSize(width: 1180, height: 760)
+
+=== 历史持久化（SQLite/JSON）===
+Sources/MacToolboxApp/Features/Settings/SettingsView.swift:295:                settingsRow(title: "历史保留天数", subtitle: "当前版本历史吞吐仅驻留内存（最近 120 点）；SQLite 历史归档在后续版本接入") {
+Sources/MacToolboxApp/Features/Settings/SettingsView.swift:296:                    Stepper(value: Binding(get: { store.settings.historyRetentionDays }, set: { v in store.settingsStore.update { $0.historyRetentionDays = v } }), in: 1...30) {
+Sources/MacToolboxApp/Features/Settings/SettingsView.swift:297:                        Text("\(store.settings.historyRetentionDays) 天").font(SBFont.monoM).foregroundStyle(SBColor.text.primary)
+Sources/MacToolboxApp/README.md:48:- 历史趋势 SQLite / 2 小时电池曲线未在核心层提供 → 仅展示实时读数与内存吞吐历史（120 点）。
+Sources/MacToolboxCore/Settings/AppSettings.swift:36:    public var historyRetentionDays: Int
+Sources/MacToolboxCore/Settings/AppSettings.swift:49:        historyRetentionDays: Int = 7,
+Sources/MacToolboxCore/Settings/AppSettings.swift:61:        self.historyRetentionDays = historyRetentionDays
+Sources/MacToolboxCore/Settings/AppSettings.swift:68:        case temperatureUnit, demoMode, auditLoggingEnabled, historyRetentionDays, showInternalInterfaces, sleepInhibitMinutes
+Sources/MacToolboxCore/Settings/AppSettings.swift:82:        historyRetentionDays = try c.decodeIfPresent(Int.self, forKey: .historyRetentionDays) ?? defaults.historyRetentionDays
+Sources/MacToolboxCore/Settings/AppSettings.swift:91:        copy.historyRetentionDays = min(max(historyRetentionDays, 1), 30)
+
+=== 动画令牌 ===
+// SBMotion.swift — SysBox 动效令牌（MOTION-SPEC §2）
+// 所有 withAnimation / .animation 调用都经由 SBMotion.resolve 或显式 reduceMotion 三元判断。
+
+import SwiftUI
+
+enum SBMotion {
+    // MARK: 时长（秒）
+    enum Duration {
+        static let instant: TimeInterval = 0
+        static let micro: TimeInterval = 0.08
+        static let fast: TimeInterval = 0.14
+        static let standard: TimeInterval = 0.20
+        static let moderate: TimeInterval = 0.28
+        static let slow: TimeInterval = 0.36
+        static let deliberate: TimeInterval = 0.48
+        static let chart: TimeInterval = 0.60
+    }
+
+    // MARK: 曲线
+    static let standard   = Animation.timingCurve(0.20, 0.00, 0.00, 1.00, duration: Duration.standard)
+    static let enter      = Animation.timingCurve(0.05, 0.70, 0.10, 1.00, duration: Duration.standard)
+    static let exit       = Animation.timingCurve(0.30, 0.00, 0.70, 0.20, duration: Duration.fast)
+    static let linear     = Animation.linear(duration: Duration.standard)
+    static let chartDraw  = Animation.timingCurve(0.16, 1.00, 0.30, 1.00, duration: Duration.chart)
+    static let chartLive  = Animation.easeOut(duration: 0.30)
+    static let numeric    = Animation.timingCurve(0.20, 0.00, 0.00, 1.00, duration: Duration.moderate)
+    static let page       = Animation.timingCurve(0.20, 0.00, 0.00, 1.00, duration: Duration.standard)
+    static let hover      = Animation.timingCurve(0.20, 0.00, 0.00, 1.00, duration: 0.18)
+    static let hoverOut   = Animation.timingCurve(0.20, 0.00, 0.00, 1.00, duration: Duration.fast)
+    static let toastOut   = Animation.timingCurve(0.30, 0.00, 0.70, 0.20, duration: 0.16)
+    static let pulse      = Animation.easeOut(duration: 0.32)
+    static let shimmer    = Animation.linear(duration: 1.4).repeatForever(autoreverses: false)
+    static let breathe    = Animation.easeInOut(duration: 1.6).repeatForever(autoreverses: true)
+    static let spin       = Animation.linear(duration: 1.0).repeatForever(autoreverses: false)
+
+    // MARK: 弹簧
+    static let press      = Animation.spring(response: 0.24, dampingFraction: 0.72)
+    static let snappy     = Animation.spring(response: 0.28, dampingFraction: 0.74)
+    static let bouncy     = Animation.spring(response: 0.36, dampingFraction: 0.64)
+    static let gentle     = Animation.spring(response: 0.42, dampingFraction: 0.86)

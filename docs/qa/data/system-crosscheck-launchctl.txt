@@ -1,0 +1,24 @@
+=== launchctl list 中带 PID 的作业数 ===
+322
+=== 总行数(含表头) ===
+     590
+
+=== 抽样：ai.hermes.dashboard ===
+	state = running
+	pid = 898
+		state = active
+		state = active
+=== 抽样：com.citrolabs.EgoUpdater.wake ===
+	state = not running
+		state = active
+		state = active
+=== 抽样：disabled 列表 ===
+	disabled services = {
+		"com.google.keystone.user.xpcservice" => enabled
+		"com.DigiDNA.iMazing2Mac.Mini" => disabled
+		"com.wpc.linux-do-random-cycle" => disabled
+		"com.apple.ManagedClientAgent.enrollagent" => disabled
+		"com.bjango.istatmenus.status" => disabled
+
+=== system 域 job 数 ===
+3

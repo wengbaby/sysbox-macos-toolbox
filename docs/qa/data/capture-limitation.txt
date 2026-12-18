@@ -1,0 +1,24 @@
+=== 锁屏状态 ===
+CGSSessionScreenIsLocked = nil
+kCGSSessionOnConsoleKey = 1
+kCGSSessionUserNameKey = wpc
+kCGSessionLoginDoneKey = 1
+--- windows ---
+owner=SysBox pid=98734 layer=0 bounds={
+    Height = 30;
+    Width = 2992;
+
+=== screencapture 全屏（锁屏）===
+exit=0；图像内容：全黑（1 色阶）
+[fullscreen] region (0,0)-(2991,1869)
+  主导色: #FFFEFF×1638423, #FBFAF8×291782, #FBFBFB×273997, #F8F8F8×210430
+  最暗: #000000  最亮: #FFFEFF
+  最暗/最亮对比度: 21.00:1
+  主导色 vs 最暗对比度: 20.87:1
+
+=== screencapture -l <窗口ID> ===
+could not create image from window
+exit=1
+
+=== CGWindowListCreateImage ===
+macOS 26 SDK: 'CGWindowListCreateImage' is unavailable (obsoleted in macOS 15)

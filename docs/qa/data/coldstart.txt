@@ -1,0 +1,9 @@
+--- run 1 ---
+open 返回 0.070 s；首帧窗口出现 0.428 s（自 open 调用起，含 LaunchServices）
+pid=98355
+--- run 2 ---
+open 返回 0.072 s；首帧窗口出现 0.361 s（自 open 调用起，含 LaunchServices）
+pid=98440
+--- run 3 ---
+open 返回 0.072 s；首帧窗口出现 0.360 s（自 open 调用起，含 LaunchServices）
+pid=98546

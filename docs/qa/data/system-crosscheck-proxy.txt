@@ -1,0 +1,40 @@
+=== launchctl list 计数 ===
+     592
+=== 目录计数 ===
+/Users/wpc/Library/LaunchAgents: 40
+/Library/LaunchAgents: 7
+/Library/LaunchDaemons: 13
+/System/Library/LaunchAgents: 465
+/System/Library/LaunchDaemons: 422
+=== 系统锁定 + 计数合计 ===
+947 = 40+7+13+465+422
+
+=== scutil --proxy ===
+<dictionary> {
+  ExceptionsList : <array> {
+    0 : localhost
+    1 : 127.0.0.0/8
+    2 : ::1
+    3 : 10.10.10.0/24
+  }
+  HTTPEnable : 1
+  HTTPPort : 10808
+  HTTPProxy : 127.0.0.1
+  HTTPSEnable : 1
+  HTTPSPort : 10808
+  HTTPSProxy : 127.0.0.1
+  SOCKSEnable : 1
+  SOCKSPort : 10808
+  SOCKSProxy : 127.0.0.1
+}
+
+=== networksetup -getwebproxy Wi-Fi ===
+Enabled: Yes
+Server: 127.0.0.1
+Port: 10808
+Authenticated Proxy Enabled: 0
+=== networksetup -getsocksfirewallproxy Wi-Fi ===
+Enabled: Yes
+Server: 127.0.0.1
+Port: 10808
+Authenticated Proxy Enabled: 0

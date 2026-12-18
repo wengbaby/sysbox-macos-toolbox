@@ -1,0 +1,19 @@
+=== DK-02 大文件扫描 ===
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:362:                           message: "SysBox 不会在后台静默删除文件，也不提供通用 shell 清理；受保护目录的读取受「完全磁盘访问」授权约束，未授权时扫描会跳过并说明。")
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:411:    // MARK: 大文件扫描（只读）
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:418:        SBCard(overline: "大文件扫描（只读）", title: "扫描 ~/Downloads 中 ≥ 50 MB 的文件", padding: SBSpace.s5, spacing: SBSpace.s3) {
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:425:                    SBButton(title: "开始扫描", systemImage: "magnifyingglass", kind: .secondary, size: .small) { startScan() }
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:428:                    Text("扫描中… 已检查 \(scanned) 个文件")
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:434:                        Text("扫描完成：\(files.count) 个 ≥ 50 MB · 共检查 \(scanned) 个文件" + (skipped > 0 ? " · 跳过 \(skipped) 个无权限目录" : ""))
+
+=== DK-03 清理建议 ===
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:361:            SBInlineBanner(kind: .info, title: "清理边界（不静默删除）",
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:362:                           message: "SysBox 不会在后台静默删除文件，也不提供通用 shell 清理；受保护目录的读取受「完全磁盘访问」授权约束，未授权时扫描会跳过并说明。")
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:504:        SBCard(overline: "常见可清理位置（只读提示）", title: "由你在 Finder 中决定是否清理", padding: SBSpace.s5, spacing: SBSpace.s2_5) {
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:506:                cacheRow("用户缓存目录", "~/Library/Caches", "应用可重建的缓存；部分应用运行中可能占用文件")
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:507:                cacheRow("Xcode DerivedData", "~/Library/Developer/Xcode/DerivedData", "开发构建中间产物；删除后需重新编译")
+
+=== BT-02 优化充电/趋势 ===
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:666:                    Text("电池数据来自 IOKit / pmset 只读接口；本应用不提供充电阈值、SMC 或风扇写入（L3 禁止）。2 小时趋势图需核心层历史采样支持，当前仅展示实时读数。")
+
+=== PR-05 应用组聚合 ===

@@ -1,0 +1,6 @@
+=== ps 全进程 CPU 合计 / 核数 ===
+单核基准合计 = 411.0% ；÷12 核 = 34.2%
+
+=== top 整机 CPU ===
+CPU usage: 23.54% user, 18.37% sys, 58.7% idle 
+PhysMem: 72G used (3568M wired, 0B compressor), 23G unused.

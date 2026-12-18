@@ -1,0 +1,43 @@
+=== 恢复采样后 24s CPU（窗口前台，2s 采样）===
+98734  0.0  177M 6  
+98734  29.0 194M+ 6  
+98734  40.7 208M+ 6  
+98734  41.4 215M+ 6/1
+98734  35.1 225M+ 6/1
+98734  40.3 253M+ 6  
+98734  43.7 265M+ 6  
+98734  42.7 278M+ 6  
+98734  43.7 292M+ 7  
+98734  19.5 304M+ 6  
+98734  42.5 316M+ 6  
+98734  43.5 329M+ 6/1
+98734  43.9 342M+ 6/1
+=== 继续 20s ===
+98734  0.0  355M
+98734  29.8 357M+
+98734  43.5 357M+
+98734  43.7 358M+
+98734  35.8 327M-
+98734  39.9 327M+
+98734  41.8 327M+
+98734  41.8 327M-
+98734  35.2 327M-
+98734  28.9 327M+
+98734  41.7 328M+
+=== footprint（持续采样后）===
+======================================================================
+MacToolboxApp [98734]: 64-bit    Footprint: 328 MB (16384 bytes per page)
+======================================================================
+=== sample 2s 热点 ===
+    +                         ! : | +             !   :   |                         +             !         :                       +                 !                               1 LayoutEngineBox.sizeThatFits(_:)  (in SwiftUICore) + 144  [0x234e2b3e8]
+    +                         ! : | +             !   :   |                         +             !         :                       +                 !                                   1 UnaryLayoutEngine.sizeThatFits(_:)  (in SwiftUICore) + 1120  [0x23498b074]
+    +                         ! : | +             !   :   |                         +             !         :                       +                 !                                           1 LayoutEngineBox.sizeThatFits(_:)  (in SwiftUICore) + 144  [0x234e2b3e8]
+    +                         ! : | +             !   :   |                         +             !         :                       +                 !                                               1 UnaryLayoutEngine.sizeThatFits(_:)  (in SwiftUICore) + 1120  [0x23498b074]
+    +                         ! : | +             !   :   |                         +             !         :                       +                 !                                                       1 LayoutEngineBox.sizeThatFits(_:)  (in SwiftUICore) + 144  [0x234e2b3e8]
+    +                         ! : | +             !   :   |                         +             !         :                       +                 !                                                           1 UnaryLayoutEngine.sizeThatFits(_:)  (in SwiftUICore) + 1120  [0x23498b074]
+    +                         ! : | +             !   :   |                         +             !         :                       +                 !                                                                   1 LayoutEngineBox.sizeThatFits(_:)  (in SwiftUICore) + 144  [0x234e2b3e8]
+    +                         ! : | +             !   :   |                         +             !         :                       +                 !                                                                     1 ViewLayoutEngine.sizeThatFits(_:)  (in SwiftUICore) + 872  [0x2349c9264]
+    +                         ! : | +             !   :   |                         +             !         :                       +                 !                                                                       1 closure #1 in ViewLayoutEngine.sizeThatFits(_:)  (in SwiftUICore) + 272  [0x2349c9564]
+    +                         ! : | +             !   :   |                         +             !         :                       +                 !                                                                           1 StackLayout.UnmanagedImplementation.placeChildren(in:)  (in SwiftUICore) + 208  [0x234f11ac4]
+    +                         ! : | +             !   :   |                         +             !         :                       +                 !                                                                             1 specialized StackLayout.UnmanagedImplementation.placeChildren1(in:minorProposalForChild:)  (in SwiftUICore) + 108  [0x234f137f8]
+    +                         ! : | +             !   :   |                         +             !         :                       +                 !                                                                                     1 LayoutEngineBox.sizeThatFits(_:)  (in SwiftUICore) + 144  [0x234e2b3e8]

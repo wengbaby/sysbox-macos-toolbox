@@ -1,0 +1,78 @@
+=== en0 ===
+en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+	options=6460<TSO4,TSO6,CHANNEL_IO,PARTIAL_CSUM,ZEROINVERT_CSUM>
+	ether 1a:73:ae:ba:f8:1b
+	inet6 fe80::80b:269d:24f:e1ea%en0 prefixlen 64 secured scopeid 0xe 
+	inet6 2409:8a1a:3bb5:3c21:148f:4d57:9420:991 prefixlen 64 autoconf secured 
+	inet6 2409:8a1a:3bb5:3c21:dd26:5bed:15b8:dd08 prefixlen 64 autoconf temporary 
+	inet 192.168.50.66 netmask 0xffffff00 broadcast 192.168.50.255
+	nd6 options=201<PERFORMNUD,DAD>
+=== 默认路由 ===
+default            192.168.50.1       UGScg                 en0       
+default            link#26            UCSIg               utun6       
+default            link#28            UCSIg           bridge100      !
+=== DNS ===
+DNS configuration
+
+resolver #1
+  nameserver[0] : 223.5.5.5
+  flags    : Supplemental, Request A records, Request AAAA records
+  reach    : 0x00000002 (Reachable)
+  order    : 102200
+
+resolver #2
+  nameserver[0] : 223.5.5.5
+  flags    : Request A records, Request AAAA records
+  reach    : 0x00000002 (Reachable)
+=== df -H ===
+Filesystem        Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk3s1s1   1995G     13G    139G     9%    459k  1.4G    0%   /
+=== 电池 ===
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=22478947)	80%; AC attached; not charging present: true
+          Fully Charged: No
+          State of Charge (%): 80
+          Cycle Count: 97
+          Condition: Normal
+          Maximum Capacity: 81%
+=== Wi-Fi ===
+Wi-Fi:
+
+      Software Versions:
+          CoreWLAN: 16.0 (1657)
+          CoreWLANKit: 16.0 (1657)
+          Menu Extra: 1.0 (19150.2)
+          System Information: 15.0 (1502)
+          IO80211 Family: 12.0 (1200.13.1)
+          Diagnostics: 11.0 (1163)
+          AirPort Utility: 6.3.9 (639.29)
+      Interfaces:
+        en0:
+          Card Type: Wi-Fi  (0x14E4, 0x4388)
+          Firmware Version: wl0: Feb  2 2026 19:18:00 version 23.50.20.0.41.51.208 FWID 01-3e23bec0
+IO80211_driverkit-1561.3 "IO80211_driverkit-1561.3" Apr 18 2026 17:42:26
+          MAC Address: 1a:73:ae:ba:f8:1b
+          Locale: Unknown
+          Country Code: CN
+          Supported PHY Modes: 802.11 a/b/g/n/ac/ax
+          Supported Channels: 1 (2GHz), 2 (2GHz), 3 (2GHz), 4 (2GHz), 5 (2GHz), 6 (2GHz), 7 (2GHz), 8 (2GHz), 9 (2GHz), 10 (2GHz), 11 (2GHz), 12 (2GHz), 13 (2GHz), 36 (5GHz), 40 (5GHz), 44 (5GHz), 48 (5GHz), 52 (5GHz), 56 (5GHz), 60 (5GHz), 64 (5GHz), 149 (5GHz), 153 (5GHz), 157 (5GHz), 161 (5GHz), 165 (5GHz)
+          Wake On Wireless: Supported
+          AirDrop: Supported
+          Auto Unlock: Supported
+          Status: Connected
+          Current Network Information:
+            <redacted>:
+              PHY Mode: 802.11ac
+              Channel: 157 (5GHz, 80MHz)
+              Country Code: CN
+              Network Type: Infrastructure
+              Security: WPA2 Personal
+              Signal / Noise: -72 dBm / -96 dBm
+              Transmit Rate: 585
+              MCS Index: 6
+          Other Local Wi-Fi Networks:
+            <redacted>:
+              PHY Mode: 802.11b/g/n/ac/ax
+              Channel: 6 (2GHz, 40MHz)
+              Network Type: Infrastructure
+              Security: WPA2 Personal

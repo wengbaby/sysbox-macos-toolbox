@@ -1,0 +1,36 @@
+=== CPU/MEM 60s (2s 采样) ===
+t=  2s cpu=  2.0% rss=144MB
+t=  4s cpu=  0.0% rss=144MB
+t=  6s cpu=  0.0% rss=144MB
+t=  8s cpu= 17.2% rss=145MB
+t= 10s cpu=  0.0% rss=145MB
+t= 12s cpu=  0.0% rss=145MB
+t= 14s cpu=  0.0% rss=144MB
+t= 16s cpu=  0.0% rss=144MB
+t= 18s cpu=  0.0% rss=144MB
+t= 20s cpu=  0.0% rss=144MB
+t= 22s cpu=  0.0% rss=144MB
+t= 24s cpu=  0.0% rss=144MB
+t= 26s cpu=  0.0% rss=144MB
+t= 28s cpu=  0.0% rss=144MB
+t= 30s cpu=  0.0% rss=144MB
+t= 32s cpu=  0.0% rss=144MB
+t= 34s cpu=  0.0% rss=144MB
+t= 36s cpu=  0.0% rss=144MB
+t= 38s cpu=  0.0% rss=144MB
+t= 40s cpu=  0.0% rss=144MB
+t= 42s cpu=  0.0% rss=144MB
+t= 44s cpu=  0.0% rss=144MB
+t= 46s cpu=  0.0% rss=144MB
+t= 48s cpu=  0.0% rss=144MB
+t= 50s cpu=  0.0% rss=144MB
+t= 52s cpu=  0.0% rss=144MB
+t= 54s cpu=  0.0% rss=144MB
+t= 56s cpu=  0.0% rss=144MB
+t= 58s cpu=  0.0% rss=144MB
+t= 60s cpu=  0.0% rss=144MB
+=== footprint ===
+======================================================================
+MacToolboxApp [98734]: 64-bit    Footprint: 55 MB (16384 bytes per page)
+======================================================================
+
