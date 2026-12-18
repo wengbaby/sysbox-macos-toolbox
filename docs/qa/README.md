@@ -1,5 +1,9 @@
 # QA 证据索引（docs/qa/）
 
+> **历史说明**：本目录是首轮验收（2026-12-19 02:50–03:30）的证据库，首轮结论为不通过。
+> 阻塞项 D-01/D-02/D-03 及 D-04/D-05/D-06/D-07 已在 t8/t9 修复，并由 `docs/qa-rerun-report.md` 复验通过（Release Gate 解除）。
+> 当前构建的最终截图见 `docs/qa/rerun/shots/r2-*.png` 与 `docs/screenshots/`。
+
 本目录是 `docs/qa-report.md` 的证据库。所有文件由 QA 会话真实生成，可复跑（见报告 §11）。
 
 ## 1. 门禁日志
