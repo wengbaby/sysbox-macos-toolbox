@@ -11,6 +11,7 @@
 |---|---|
 | [README.md](README.md) | 项目入口 |
 | [docs/2026-12-19-macos-toolbox-prd.md](docs/2026-12-19-macos-toolbox-prd.md) | macOS 原生系统工具箱 PRD（工作代号 SysBox，Gemini 产出）：一句话摘要、背景与问题、目标与非目标、目标用户与场景、P0/P1/P2 功能需求（自启动/进程/代理/Wi-Fi/网络/磁盘/电池/传感器/快捷工具）、非功能需求、可验证验收标准、风险与未决问题、MVP 与迭代路线 |
+| [docs/architecture-business.md](docs/architecture-business.md) | 业务架构（Workbuddy 许边界）：范围与 D1–D5 决策、业务域地图、47 项功能清单、关键业务流程、权限分级 L0–L3、隐私与降级矩阵、版本路线 |
 
 ## Gemini 对话索引
 | 日期(UTC+8) | 模式 | 档位 | 主题 | 会话链接 | 产出 |
