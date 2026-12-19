@@ -385,11 +385,9 @@ struct ProcessesView: View {
     private var headerRow: some View {
         HStack(spacing: 0) {
             // 应用列放首列：抽屉是右侧覆盖层，首列在 1180/960 都不会被遮住（规范 §5 允许）。
-            Text("应用")
-                .font(SBFont.captionMedium)
-                .foregroundStyle(SBColor.text.secondary)
+            sortHeader("应用", key: .app, alignment: .leading)
                 .frame(width: 156, alignment: .leading)
-                .help("进程所属应用：App 名优先，取不到时回退可执行名")
+                .help("进程所属应用：App 名优先，取不到时回退可执行名；点击按应用名排序")
             sortHeader("名称", key: .name, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             sortHeader("PID", key: .pid, alignment: .trailing).frame(width: 56)
@@ -416,7 +414,7 @@ struct ProcessesView: View {
                 store.processSortAscending.toggle()
             } else {
                 store.processSort = key
-                store.processSortAscending = (key == .name || key == .pid || key == .user || key == .architecture)
+                store.processSortAscending = (key == .app || key == .name || key == .pid || key == .user || key == .architecture)
             }
         } label: {
             HStack(spacing: 4) {

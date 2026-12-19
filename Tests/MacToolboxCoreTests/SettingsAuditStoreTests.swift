@@ -126,7 +126,7 @@ final class ToolboxStoreTests: XCTestCase {
         XCTAssertTrue(store.isDemoMode)
         XCTAssertFalse(store.processes.isEmpty)
         XCTAssertFalse(store.visibleProcesses.isEmpty)
-        XCTAssertEqual(store.visibleProcesses.first?.name, "Xcode", "默认按 CPU 降序")
+        XCTAssertEqual(store.visibleProcesses.first?.name, "Docker Desktop", "默认按应用名 A→Z")
         XCTAssertFalse(store.launchItems.isEmpty)
         XCTAssertFalse(store.proxyServices.isEmpty)
         XCTAssertTrue(store.wifi.isAvailable)

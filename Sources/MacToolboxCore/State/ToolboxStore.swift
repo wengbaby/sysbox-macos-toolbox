@@ -62,8 +62,9 @@ public final class ToolboxStore: ObservableObject {
 
     @Published public internal(set) var processes: [ProcessSample] = []
     @Published public var processSearchText: String = ""
-    @Published public var processSort: ProcessSortKey = .cpu
-    @Published public var processSortAscending: Bool = false
+    /// 进程页默认按应用名排序（用户要求）：同应用子进程相邻，A→Z。
+    @Published public var processSort: ProcessSortKey = .app
+    @Published public var processSortAscending: Bool = true
     @Published public var processUserFilter: String? = nil
     @Published public var processOnlyOwned: Bool = false
     @Published public var processArchitectureFilter: ProcessArchitecture? = nil
