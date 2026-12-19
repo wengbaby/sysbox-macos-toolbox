@@ -138,3 +138,17 @@ swiftc -O -o /tmp/sbax docs/qa/polish/harness/ax/main.swift
 ```
 
 > 所有 harness 位于 `docs/qa/polish/harness/`，以 `swiftc` 直接编译产品源码或调用公开 API，**未修改产品代码、未新增 SwiftPM target、未执行 git commit**。
+
+---
+
+## 7. 收尾补记（t6，2026-12-19 19:23）
+
+t5 列出的 P2/P3 已由前端 t6 收口，最终代码 HEAD `39ab29c`（含 DMG 重建）：
+- R-01：设置「通知」页 `（PR-06）` 已删除，改为用户语言。
+- R-02：Toast 时长统一由 `SBToastTiming` 提供：成功 4s / 警告 8s / 错误常驻；通知页文案同步。
+- R-03：网络接口掩码显示改为 CIDR（`/24`、`/16`），原始掩码保留在 help 与复制 JSON。
+- R-04：总览 NET 页脚缩短为「22/30 接口 · en0 默认路由」，1180 宽完整。
+- R-05：进程/端口/TOP5 的 accessibilityLabel 使用 String 拼接，PID 不再千分位。
+- R-06：设置「关于」的演示模式分组上移，760×540 首屏可见分组标题+开关。
+
+验证：`swift build` 0 warning；`swift test` 98/98；`scripts/build_app.sh` 成功；DMG 重建并通过 `hdiutil verify`；DMG 内 App 启动 smoke 通过。深色、提权/危险操作 Sheet、菜单栏面板仍属未复验项（t5 §6 已列），不阻塞 v0.5.0。
