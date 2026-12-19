@@ -30,6 +30,7 @@
 | [docs/2026-12-19-sysbox-ponytail-audit.md](docs/2026-12-19-sysbox-ponytail-audit.md) | Gemini 使用 Ponytail 口径的全仓审计：UI 层 P1/P2、核心层安全/并发/PID 复用/代理回滚/文件权限；P0 已接通路径 0，列最该先修 10 项与 Not checked |
 | [docs/2026-12-19-sysbox-ui-redesign-spec.md](docs/2026-12-19-sysbox-ui-redesign-spec.md) | Gemini 顶栏/分页/启动项表格/浮层抽屉/进程应用列/数据展示重构规范：去 Liquid Glass、50 条分页、批量删除、overlay inspector |
 | [docs/design-review-v06.md](docs/design-review-v06.md) | v0.6 设计复核：顶栏无横线/玻璃胶囊、分页、启动项表格/批量/抽屉、应用列、传感器、系统 CPU/内存；有条件通过，P1=1（进程抽屉挤压主表） |
+| [docs/design-review-v06-addendum.md](docs/design-review-v06-addendum.md) | v0.6 设计增量复核：进程抽屉 overlay/应用列保留/Esc/跨筛选清空/去省略号，P1 全部关闭，设计验收通过 |
 | [docs/2026-12-19-sysbox-gemini-v06-final-visual.md](docs/2026-12-19-sysbox-gemini-v06-final-visual.md) | Gemini 对 v0.6 五张新截图的最终视觉验收：顶栏问题消除、分页/表格/抽屉/传感器合格；有条件通过，3 项 P1 中 2 项为旧截图/版本徽章 |
 | [docs/qa-v06-report.md](docs/qa-v06-report.md) | v0.6 最终回归（Workbuddy QA Edward）：142/142 测试、CPU 对 top mean 2.63pp、内存对 vm_stat 0.08%、传感器真实值、启动项批量删除/抽屉/分页/顶栏全通过；有条件通过（总览 3.08%） |
 | [docs/design-review-v06-checklist.md](docs/design-review-v06-checklist.md) | v0.6 设计复核 60+ 条判据与 15 张截图需求清单 |
