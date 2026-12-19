@@ -102,7 +102,7 @@ struct ProcessesView: View {
                 tableContainer(rows: pageRows)
                 if inspectorShown {
                     // 轻遮罩：只拦截点击关闭，不做视觉压暗（与启动项页一致）。
-                    Color.black.opacity(0.05)
+                    Color.black.opacity(0.08)
                         .onTapGesture { inspectorShown = false }
                         .transition(.opacity)
                     inspectorColumn

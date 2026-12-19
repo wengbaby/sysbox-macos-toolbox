@@ -118,7 +118,7 @@ struct LaunchItemsView: View {
 
             if drawerShown, let item = drawerItem {
                 // 轻遮罩：只拦截点击，不做视觉压暗（任务允许无遮罩或轻遮罩）。
-                Color.black.opacity(0.05)
+                Color.black.opacity(0.08)
                     .onTapGesture { closeDrawer() }
                     .transition(.opacity)
                 drawerBody(item)

@@ -773,10 +773,10 @@ struct SensorsToolsTab: View {
     // MARK: 温度
 
     private var temperatureCard: some View {
-        SBCard(overline: "01 · 温度", title: "SoC / GPU / 电池（多来源取平均）", padding: SBSpace.s5, spacing: SBSpace.s3) {
-            sensorRow("CPU 温度", symbol: "cpu", reading: snapshot.cpuTemperature)
+        SBCard(overline: "01 · 温度", title: "SoC / GPU / 电池（按通道聚合）", padding: SBSpace.s5, spacing: SBSpace.s3) {
+            sensorRow("CPU 温度", symbol: "cpu", reading: snapshot.cpuTemperature, aggregation: "最高")
             Rectangle().fill(SBColor.border.hairline).frame(height: 1)
-            sensorRow("GPU 温度", symbol: "rectangle.on.rectangle", reading: snapshot.gpuTemperature)
+            sensorRow("GPU 温度", symbol: "rectangle.on.rectangle", reading: snapshot.gpuTemperature, aggregation: "最高")
             Rectangle().fill(SBColor.border.hairline).frame(height: 1)
             sensorRow("电池温度", symbol: "battery.75", reading: snapshot.batteryTemperature)
             if !snapshot.cpuTemperature.isAvailable || !snapshot.gpuTemperature.isAvailable {
@@ -816,7 +816,7 @@ struct SensorsToolsTab: View {
 
     // MARK: 单行读数
 
-    private func sensorRow(_ title: String, symbol: String, reading: SensorReading) -> some View {
+    private func sensorRow(_ title: String, symbol: String, reading: SensorReading, aggregation: String = "平均") -> some View {
         HStack(alignment: .firstTextBaseline, spacing: SBSpace.s2) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .medium))
@@ -832,7 +832,7 @@ struct SensorsToolsTab: View {
                     .foregroundStyle(SBColor.text.primary)
                     .monospacedDigit()
                 if reading.sourceCount > 1 {
-                    Text("平均 \(reading.sourceCount) 路")
+                    Text("\(aggregation) \(reading.sourceCount) 路")
                         .font(SBFont.caption)
                         .foregroundStyle(SBColor.text.tertiary)
                 }
