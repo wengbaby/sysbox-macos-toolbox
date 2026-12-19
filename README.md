@@ -12,14 +12,14 @@
 | 模块 | 能做什么 |
 |---|---|
 | **总览** | CPU / 内存 / 磁盘 / 网络四联读数、系统状态、快捷动作、Top 5 进程、最近审计 |
-| **进程** | 1,000+ 进程实时列表 + 50 条/页分页；按 CPU / 内存 / PID / 用户 / 架构 / 应用排序；搜索与筛选；单核 / 整机 CPU 口径；arm64 / x86_64(Rosetta 2) 架构列；**应用列**（App 名优先）；右侧 overlay 详情；SIGTERM / SIGKILL / 挂起恢复；系统关键进程硬保护 |
+| **进程** | 1,000+ 进程实时列表 + 50 条/页分页；**默认按应用 A→Z**，应用列可点击切换升降序；按 CPU / 内存 / PID / 用户 / 架构排序；搜索与筛选；单核 / 整机 CPU 口径；arm64 / x86_64(Rosetta 2) 架构列；**应用列**（App 名优先）；右侧 overlay 详情；SIGTERM / SIGKILL / 挂起恢复；系统关键进程硬保护 |
 | **启动项** | 六类来源：用户/全局 LaunchAgents、全局/系统 LaunchDaemons、系统 Agents；**友好名 + Label 副标题**；运行状态、孤儿项、系统锁定项；**批量勾选删除、一键删除全部失效**（系统项一次管理员授权）；紧凑表格 + overlay 详情；plist 预览、签名核验、日志末尾；SysBox 自身登录项管理 |
 | **系统代理** | 读取 HTTP / HTTPS / SOCKS / PAC / Bypass 与多网络服务；命名方案一键切换；修改前快照与回滚；外部代理变更感知；端口预检 |
 | **Wi-Fi** | 当前 SSID/BSSID（需定位授权，未授权时如实脱敏）、RSSI/Noise/SNR、信道/频宽/速率、信号趋势、2.4/5/6 GHz 信道拥塞图、手动扫描与加入 |
 | **网络** | 接口 / IP / MAC / MTU / IPv6、实时上下行与历史曲线、DNS 分域解析与修改、路由表、监听端口关联进程、Ping / DNS 查询 / 公网 IP / 连通性诊断 |
 | **系统工具** | 12 项白名单快捷动作（刷新 DNS、重启 Finder/Dock、显示隐藏文件、防休眠等）、磁盘容量与可清除空间、只读大文件扫描、电池健康/循环/功率、**真实 CPU/GPU/电池温度与风扇 RPM**（不可用显示原因，不填 0） |
 | **权限与审计** | 定位 / 完全磁盘访问 / 管理员助手状态、当前权限模型；本地审计日志过滤、搜索、导出、清除 |
-| **设置 / 菜单栏** | 深浅色、采样间隔、登录启动、菜单栏常驻、通知、数据与隐私；菜单栏 320pt 快捷面板；⌘1–8 / ⌘K / ⌘F / ⌘R；**自定义平顶栏，无 Liquid Glass 胶囊/随机横线** |
+| **设置 / 菜单栏** | 深浅色、采样间隔、登录启动、菜单栏常驻、通知、数据与隐私；菜单栏 320pt 快捷面板；⌘1–8 / ⌘K / ⌘F / ⌘R；**自定义平顶栏，无 Liquid Glass 胶囊/随机横线**；**侧栏收起为 64pt 纯图标 rail** |
 
 ![传感器](docs/screenshots/sensors.png)
 
@@ -33,7 +33,7 @@
 
 ## 安装
 
-从 `dist/SysBox-0.6.0.dmg` 打开，把 **SysBox** 拖入「应用程序」。当前构建为本地 ad-hoc 签名；若 Gatekeeper 拦截，右键选择「打开」，或在终端执行：
+从 `dist/SysBox-0.7.0.dmg` 打开，把 **SysBox** 拖入「应用程序」。当前构建为本地 ad-hoc 签名；若 Gatekeeper 拦截，右键选择「打开」，或在终端执行：
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/SysBox.app
@@ -58,7 +58,7 @@ open build/MacToolbox.app
 打包 DMG：
 
 ```bash
-bash scripts/build_dmg.sh       # 生成 dist/SysBox-0.6.0.dmg
+bash scripts/build_dmg.sh       # 生成 dist/SysBox-0.7.0.dmg
 ```
 
 ## 权限说明
@@ -74,17 +74,18 @@ Release / Apple M2 Max / macOS 26.5.2 / 前台无交互：
 
 | 场景 | 实测 |
 |---|---:|
-| 总览前台 CPU（2s 采样） | **mean 3.08%**（目标 3%，超 0.08pp，噪声级） |
-| 进程页前台 CPU | **mean 5.23%**（目标 ≤8%） |
+| 总览前台 CPU（2s 采样） | **mean 2.57%**（≤3%） |
+| 进程页前台 CPU | **mean 4.26%**（≤5%） |
 | 窗口遮挡 / 隐藏 | **mean 0.000%** |
-| Physical Footprint | **111 MB**（目标 ≤180MB） |
+| Physical Footprint | **50 MB 常规 / 172MB 含 AX 取证**（目标 ≤180MB） |
 | 冷启动首帧 | **0.36 s**（中位） |
 | CPU 准确性（10 点） | 对 top 均值误差 **2.63pp** |
-| 内存准确性（10 点） | 对 vm_stat 误差 **0.08%** |
+| 内存准确性（10s 对齐） | 对 vm_stat 误差 **0.05%** |
+| 翻页时延（signpost） | 进程/启动项 P95 **1.0ms** |
 
-详细数据与复跑方法见 [docs/qa-v06-report.md](docs/qa-v06-report.md)。
+详细数据与复跑方法见 [docs/qa-v07-report.md](docs/qa-v07-report.md)。
 
-## 已知限制（v0.6.0）
+## 已知限制（v0.7.0）
 
 - 代理认证凭据（Keychain）未实现；当前版本不保存代理密码。
 - 启动项批量删除对 `/Library` 项会弹一次管理员授权；`/System/Library`、`com.apple.*`、SIP 保护项只读并披露跳过数量。
@@ -93,7 +94,9 @@ Release / Apple M2 Max / macOS 26.5.2 / 前台无交互：
 - 应用组聚合（PR-05）、诊断报告导出（QT-02）、大文件删除/撤销为后续版本。
 - 系统级启动项与 SIP 保护项只读；特权 Helper 为系统授权对话框过渡态，尚未 NSXPC 化。
 - 页面切换只挂当前页以控制 CPU；进程/启动项/Wi-Fi/工具主要筛选状态保留，滚动位置与代理编辑草稿会重置。
-- 进程“应用”列暂无 18×18 应用图标；抽屉固定 344pt；总览 CPU 3.08% 略高于 3% 目标（噪声级），后续随传感器采样按页面可见性启停优化。
+- 进程/启动项显示 18×18 应用图标（无 .app 的 daemon 用 SF Symbol 回退；少数 daemon 显示通用图标）。
+- 抽屉固定 344pt；960 最小窗下启动项 6 个来源分段会压缩省略；`/System`、SIP 项仍只读。
+- 深色模式、滚动后页头 hairline、快捷键本体在后台取证受限，已用代码/等价 AXPress 证据标注，未伪造截图。
 
 ## 文档
 
@@ -103,8 +106,8 @@ Release / Apple M2 Max / macOS 26.5.2 / 前台无交互：
 | [业务架构](docs/architecture-business.md) | 边界、功能域、权限模型、降级矩阵 |
 | [技术架构](docs/architecture-technical.md) | Swift 分层、并发、安全、API、测试策略 |
 | [设计系统](docs/design-system.md) / [动效规范](docs/motion-spec.md) | 视觉令牌、组件、动效时长/曲线 |
-| [QA 报告](docs/qa-report.md) / [v0.6 最终回归](docs/qa-v06-report.md) | 首轮缺陷、修复后 Release Gate 与 v0.6 最终回归 |
-| [v0.6 设计复核](docs/design-review-v06.md) / [增量复核](docs/design-review-v06-addendum.md) | 顶栏/分页/启动项/抽屉/应用列/传感器/口径走查 |
+| [QA 报告](docs/qa-report.md) / [v0.7 最终回归](docs/qa-v07-report.md) | 首轮缺陷、修复后 Release Gate 与 v0.7 最终回归 |
+| [v0.7 设计复核](docs/design-review-v07.md) / [验收矩阵](docs/2026-12-19-sysbox-v07-acceptance.md) | 顶栏统一/响应式/四卡/Wi-Fi/rail/应用列/分页走查 |
 | [功能细化增量 PRD](docs/2026-12-19-sysbox-feature-refinement.md) | 产品经理与 Gemini 四轮打磨的 45 条缺口、14 条可落地增量 |
 | [Gemini 视觉评审 1](docs/2026-12-19-sysbox-gemini-visual-review.md) / [2](docs/2026-12-19-sysbox-gemini-visual-review-2.md) | 10 屏 + 设置/浮层/深色逐屏 UI/UX 评审 |
 | [Ponytail 全仓审计](docs/2026-12-19-sysbox-ponytail-audit.md) | Gemini 按 Ponytail 口径的全仓安全/正确性/性能审计 |
