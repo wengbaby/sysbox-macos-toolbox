@@ -95,7 +95,7 @@ struct WiFiView: View {
 
     private var loadingView: some View {
         SBPageScroll {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 360), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: SBSpace.s4), count: twoColumns ? 2 : 1), spacing: SBSpace.s4) {
                 ForEach(0..<2, id: \.self) { _ in
                     VStack(alignment: .leading, spacing: SBSpace.s3) {
                         SBSkeletonBlock(height: 10, width: 80)
@@ -346,7 +346,8 @@ struct WiFiView: View {
 
     private var channelCard: some View {
         SBCard(padding: SBSpace.s5, spacing: SBSpace.s3, fillsHeight: true) {
-            HStack(spacing: SBSpace.s2) {
+            // top 对齐：与 nearbyCard（含 28pt 搜索框）的 header 顶线一致，overline 不再被居中下压。
+            HStack(alignment: .top, spacing: SBSpace.s2) {
                 SBOverlineText(text: "信道拥塞分布")
                 Spacer()
                 HStack(spacing: SBSpace.s3) {
@@ -411,7 +412,7 @@ struct WiFiView: View {
 
     private var nearbyCard: some View {
         SBCard(padding: SBSpace.s5, spacing: SBSpace.s3, fillsHeight: true) {
-            HStack(spacing: SBSpace.s2) {
+            HStack(alignment: .top, spacing: SBSpace.s2) {
                 SBOverlineText(text: "附近网络")
                 Text(nearbySummary)
                     .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
