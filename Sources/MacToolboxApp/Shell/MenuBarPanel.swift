@@ -12,19 +12,12 @@ struct MenuBarPanel: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var scheme
 
-    // 菜单栏面板只读核心层轻量摘要，不做 1000+ 行全量遍历（QA D-01 / Gemini 第 2 步）。
-    private var cpuPercent: Double {
-        let cores = max(1, store.logicalCPUCount)
-        return store.processSummary.totalCPUPercent / Double(cores)
-    }
+    // 菜单栏面板只读核心层系统级采样（整机 CPU / 物理内存），不做进程求和，也不做 1000+ 行遍历。
+    private var cpuPercent: Double? { store.systemCPUPercent }
 
-    private var memoryUsed: UInt64 {
-        store.processSummary.totalMemoryBytes
-    }
+    private var memoryUsed: UInt64 { UInt64(max(0, store.systemMemoryUsedBytes ?? 0)) }
 
-    private var memoryTotal: UInt64 {
-        store.systemInfo?.memoryBytes ?? ProcessInfo.processInfo.physicalMemory
-    }
+    private var memoryTotal: UInt64 { UInt64(max(0, store.systemMemoryTotalBytes)) }
 
     private var activeConfiguration: ProxyConfiguration? {
         let active = store.proxyServices.first(where: { $0.isEnabled })
@@ -77,7 +70,7 @@ struct MenuBarPanel: View {
 
     private var metricsGrid: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: SBSpace.s2), GridItem(.flexible(), spacing: SBSpace.s2)], spacing: SBSpace.s2) {
-            miniTile(label: "CPU", value: String(format: "%.1f", cpuPercent), unit: "%")
+            miniTile(label: "CPU", value: cpuPercent.map { String(format: "%.1f", $0) } ?? "—", unit: "%")
             miniTile(label: "内存",
                      value: String(format: "%.1f", Double(memoryUsed) / 1_073_741_824),
                      unit: "/ \(String(format: "%.1f", Double(memoryTotal) / 1_073_741_824)) GB")

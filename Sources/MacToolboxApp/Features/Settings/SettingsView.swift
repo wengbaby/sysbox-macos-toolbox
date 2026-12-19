@@ -428,7 +428,7 @@ struct SettingsView: View {
                 settingsRow(title: "审计日志", subtitle: "\(auditEntries.count) 条 / 上限 500 条 · audit-log.jsonl") {
                     HStack(spacing: SBSpace.s2) {
                         SBButton(title: "导出预览", systemImage: "square.and.arrow.up", kind: .secondary, size: .small, isEnabled: !auditEntries.isEmpty) {
-                            preview = SBPreviewPayload(title: "导出审计日志（脱敏 Markdown）", subtitle: "\(auditEntries.count) 条", systemImage: "doc.text", text: store.exportAuditLog())
+                            preview = SBPreviewPayload(title: "导出审计日志（Markdown）", subtitle: "\(auditEntries.count) 条", systemImage: "doc.text", text: store.exportAuditLog())
                         }
                         SBButton(title: "清除日志…", systemImage: "trash", kind: .destructiveGhost, size: .small, isEnabled: !auditEntries.isEmpty) {
                             askClearAudit()

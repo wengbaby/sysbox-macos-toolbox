@@ -726,29 +726,144 @@ struct BatteryToolsTab: View {
     }
 }
 
-// MARK: - 传感器（不可用时的诚实降级）
+// MARK: - 传感器（真实读数；不可用必须给原因，绝不填 0）
 
 struct SensorsToolsTab: View {
     @EnvironmentObject private var store: ToolboxStore
 
+    private var snapshot: SensorSnapshot { store.sensors }
+
     var body: some View {
         SBPageScroll(spacing: SBSpace.s4) {
-            SBEmptyState(kind: .hardware, title: "传感器读数当前不可用",
-                         message: "当前核心层尚未接入 SMC / IOHID 传感器采样，因此不显示 SoC、GPU、SSD、电池温度、风扇转速或整机功耗——不填 0，也不显示虚构读数。",
-                         primaryTitle: "重新检查", primaryImage: "arrow.clockwise",
-                         primaryAction: { sbRun { await store.refreshSystem() } })
-            SBInlineBanner(kind: .info, title: "可用性说明",
-                           message: "按设计系统的可用性矩阵：不可用指标直接隐藏，仅保留说明。Apple Silicon 机型读取温度 / 风扇通常受私有 API 与机型差异限制，后续版本将通过独立 Adapter 评估；本页只读，无任何写入控件。")
+            headerCard
+            temperatureCard
+            fanCard
+            if let note = snapshot.note, !note.isEmpty {
+                SBInlineBanner(kind: .info, title: "采样说明", message: note)
+            }
             if let info = store.systemInfo {
-                SBCard(overline: "本机信息 · 供后续传感器适配", title: "\(info.chipName) · \(info.modelIdentifier)", padding: SBSpace.s5, spacing: SBSpace.s2_5) {
-                    SBKVRow(label: "系统版本", value: "\(info.osVersion)（\(info.osBuild)）")
-                    SBKVRow(label: "架构", value: info.architecture)
-                    SBKVRow(label: "逻辑核心", value: "\(info.logicalCPUCount)")
-                    SBKVRow(label: "物理内存", value: SBFormat.bytes(Double(info.memoryBytes)))
-                    SBKVRow(label: "主机名", value: info.hostName)
-                    SBKVRow(label: "运行时长", value: SBFormat.duration(info.uptimeSeconds))
+                machineCard(info)
+            }
+        }
+        .task { await store.refreshSensors() }
+    }
+
+    // MARK: 概览
+
+    private var headerCard: some View {
+        SBCard(overline: "传感器 · IOHID 温度 + AppleSMC 风扇", title: "真实读数，不可用即标注原因",
+               padding: SBSpace.s4, spacing: SBSpace.s2_5) {
+            HStack(alignment: .firstTextBaseline, spacing: SBSpace.s2) {
+                SBStatusBadge(text: snapshot.isAnyAvailable ? "有可用读数" : "当前不可用",
+                              kind: snapshot.isAnyAvailable ? .success : .warning,
+                              systemImage: snapshot.isAnyAvailable ? "thermometer.medium" : "exclamationmark.triangle.fill",
+                              compact: true)
+                Text("采样时间 \(SBFormat.time(snapshot.sampledAt))")
+                    .font(SBFont.monoS)
+                    .foregroundStyle(SBColor.text.tertiary)
+                Spacer(minLength: SBSpace.s2)
+                SBButton(title: "重新采样", systemImage: "arrow.clockwise", kind: .secondary, size: .small,
+                         help: "重新读取温度与风扇（HID + SMC，只读）") {
+                    sbRun { await store.refreshSensors() }
                 }
             }
+        }
+    }
+
+    // MARK: 温度
+
+    private var temperatureCard: some View {
+        SBCard(overline: "01 · 温度", title: "SoC / GPU / 电池（多来源取平均）", padding: SBSpace.s5, spacing: SBSpace.s3) {
+            sensorRow("CPU 温度", symbol: "cpu", reading: snapshot.cpuTemperature)
+            Rectangle().fill(SBColor.border.hairline).frame(height: 1)
+            sensorRow("GPU 温度", symbol: "rectangle.on.rectangle", reading: snapshot.gpuTemperature)
+            Rectangle().fill(SBColor.border.hairline).frame(height: 1)
+            sensorRow("电池温度", symbol: "battery.75", reading: snapshot.batteryTemperature)
+            if !snapshot.cpuTemperature.isAvailable || !snapshot.gpuTemperature.isAvailable {
+                Text("温度来自 IOKit HID 私有事件系统（IOHIDEventSystemClient）；该接口未导出或机型未暴露对应传感器时读取不到，界面显示「—」与具体原因，不填 0。")
+                    .font(SBFont.caption)
+                    .foregroundStyle(SBColor.text.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    // MARK: 风扇
+
+    private var fanCard: some View {
+        let fan = snapshot.fanRPM
+        return SBCard(overline: "02 · 风扇", title: snapshot.fanCount > 1 ? "\(snapshot.fanCount) 个风扇 · 转速区间" : "风扇转速",
+                      padding: SBSpace.s5, spacing: SBSpace.s3) {
+            sensorRow("当前转速", symbol: "fan", reading: fan)
+            if fan.isAvailable, let low = snapshot.fanMinimumRPM, let high = snapshot.fanMaximumRPM {
+                SBKVRow(label: "转速区间", value: "\(Int(low.rounded()))–\(Int(high.rounded())) RPM")
+            }
+            if snapshot.fanCount > 1 {
+                SBKVRow(label: "风扇数量", value: "\(snapshot.fanCount)")
+            }
+            if !fan.isAvailable {
+                Text(fan.reason ?? "AppleSMC 未暴露风扇转速")
+                    .font(SBFont.caption)
+                    .foregroundStyle(SBColor.status.warning.text)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let value = fan.value, value < 1 {
+                Text("风扇已停转（硬件上报 0 RPM，非占位值）")
+                    .font(SBFont.caption)
+                    .foregroundStyle(SBColor.text.tertiary)
+            }
+        }
+    }
+
+    // MARK: 单行读数
+
+    private func sensorRow(_ title: String, symbol: String, reading: SensorReading) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: SBSpace.s2) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(SBColor.text.tertiary)
+                .frame(width: 18, alignment: .leading)
+            Text(title)
+                .font(SBFont.body)
+                .foregroundStyle(SBColor.text.primary)
+            Spacer(minLength: SBSpace.s2)
+            if reading.isAvailable {
+                Text(reading.displayText)
+                    .font(SBFont.monoM)
+                    .foregroundStyle(SBColor.text.primary)
+                    .monospacedDigit()
+                if reading.sourceCount > 1 {
+                    Text("平均 \(reading.sourceCount) 路")
+                        .font(SBFont.caption)
+                        .foregroundStyle(SBColor.text.tertiary)
+                }
+            } else {
+                Text("—")
+                    .font(SBFont.monoM)
+                    .foregroundStyle(SBColor.text.disabled)
+                Text(reading.reason ?? reading.availability.displayName)
+                    .font(SBFont.caption)
+                    .foregroundStyle(SBColor.status.warning.text)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.trailing)
+            }
+        }
+        .frame(minHeight: 24)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(title)
+        .accessibilityValue(reading.isAvailable ? reading.displayText : "不可用，\(reading.reason ?? "原因未知")")
+    }
+
+    // MARK: 本机信息
+
+    private func machineCard(_ info: SystemInfo) -> some View {
+        SBCard(overline: "本机信息 · 传感器适配参考", title: "\(info.chipName) · \(info.modelIdentifier)",
+               padding: SBSpace.s5, spacing: SBSpace.s2_5) {
+            SBKVRow(label: "系统版本", value: "\(info.osVersion)（\(info.osBuild)）")
+            SBKVRow(label: "架构", value: info.architecture)
+            SBKVRow(label: "逻辑核心", value: "\(info.logicalCPUCount)")
+            SBKVRow(label: "物理内存", value: SBFormat.bytes(Double(info.memoryBytes)))
+            SBKVRow(label: "主机名", value: info.hostName)
+            SBKVRow(label: "运行时长", value: SBFormat.duration(info.uptimeSeconds))
         }
     }
 }

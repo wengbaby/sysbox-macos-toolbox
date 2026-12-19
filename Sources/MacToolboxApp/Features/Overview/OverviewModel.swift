@@ -32,6 +32,12 @@ struct OverviewSnapshot {
     var hiddenFilesShown = false
     var lastSummaryAt: Date? = nil
     var lastNetAt: Date? = nil
+    /// 系统级采样（整机 CPU / 物理内存 / 传感器）——不再由进程数组求和推导。
+    var systemCPUPercent: Double? = nil
+    var systemCPUSampledAt: Date? = nil
+    var systemMemoryUsedBytes: Int64? = nil
+    var systemMemoryTotalBytes: Int64 = 0
+    var sensors: SensorSnapshot = .unavailable(reason: "尚未采样")
     var cpuHistory: [Double] = []
     var memHistory: [Double] = []
     var netHistory: [Double] = []
@@ -43,14 +49,24 @@ struct OverviewSnapshot {
             ?? diskVolumes.first
     }
     var cores: Int { max(1, logicalCPUCount) }
-    var cpuSum: Double { summary.totalCPUPercent }
-    var cpuNormalized: Double { min(100, cpuSum / Double(cores)) }
-    var memUsed: UInt64 { summary.totalMemoryBytes }
-    var memTotal: UInt64 { systemInfo?.memoryBytes ?? ProcessInfo.processInfo.physicalMemory }
+    /// 整机 CPU 占用（0–100，`host_statistics` 内核 tick 差分口径）；尚未两次采样时为 nil。
+    var cpuPercent: Double? {
+        guard let systemCPUPercent else { return nil }
+        return min(100, max(0, systemCPUPercent))
+    }
+    /// 物理内存已用（Active + Wired + Compressed），与系统「内存已用」口径一致。
+    var memUsed: UInt64 { UInt64(max(0, systemMemoryUsedBytes ?? 0)) }
+    var memTotal: UInt64 {
+        let total = systemMemoryTotalBytes
+        if total > 0 { return UInt64(total) }
+        return systemInfo?.memoryBytes ?? ProcessInfo.processInfo.physicalMemory
+    }
     var memPercent: Double { memTotal > 0 ? min(100, Double(memUsed) / Double(memTotal) * 100) : 0 }
+    /// 系统采样时间（总览时间戳与图表节拍都以它为准）。
+    var sampledAt: Date? { systemCPUSampledAt }
     var top: [ProcessSummaryEntry] { Array(summary.topCPU.prefix(5)) }
     var processCount: Int { summary.totalCount }
-    var isLoaded: Bool { lastRefreshAt != nil || summary.totalCount > 0 || systemInfo != nil }
+    var isLoaded: Bool { lastRefreshAt != nil || summary.totalCount > 0 || systemInfo != nil || systemCPUPercent != nil }
 
     var activeProxyService: NetworkService? { proxyServices.first(where: { $0.isEnabled }) }
     var activeProxyConfiguration: ProxyConfiguration {
@@ -124,21 +140,26 @@ final class OverviewModel: ObservableObject {
         s.proxyConfigurations = store.proxyConfigurations
         s.proxyProfiles = store.proxyProfiles
         s.battery = store.battery
+        s.systemCPUPercent = store.systemCPUPercent
+        s.systemCPUSampledAt = store.systemCPUSampledAt
+        s.systemMemoryUsedBytes = store.systemMemoryUsedBytes
+        s.systemMemoryTotalBytes = store.systemMemoryTotalBytes
+        s.sensors = store.sensors
         s.auditRecent = Array(store.auditEntries.suffix(4).reversed())
         s.sleepInhibitState = store.sleepInhibitState
         s.hiddenFilesShown = store.hiddenFilesShown
 
-        // 每来一个新的进程摘要 / 吞吐采样，向定长环缓冲追加 1 点（图表只追加，不补间）。
-        let summaryAt = store.processSummary.sampledAt
-        if store.processSummary.totalCount > 0, summaryAt != s.lastSummaryAt {
-            s.lastSummaryAt = summaryAt
-            s.cpuHistory.append(s.cpuNormalized)
+        // 每来一次新的系统采样，向定长环缓冲追加 1 点（图表只追加，不补间）。
+        let sampleAt = store.systemCPUSampledAt
+        if let sampleAt, sampleAt != s.lastSummaryAt, let cpu = s.cpuPercent {
+            s.lastSummaryAt = sampleAt
+            s.cpuHistory.append(cpu)
             s.memHistory.append(s.memPercent)
             if s.cpuHistory.count > 48 { s.cpuHistory.removeFirst(s.cpuHistory.count - 48) }
             if s.memHistory.count > 48 { s.memHistory.removeFirst(s.memHistory.count - 48) }
         }
-        if s.cpuHistory.isEmpty, store.processSummary.totalCount > 0 {
-            s.cpuHistory = [s.cpuNormalized, s.cpuNormalized]
+        if s.cpuHistory.isEmpty, let cpu = s.cpuPercent {
+            s.cpuHistory = [cpu, cpu]
             s.memHistory = [s.memPercent, s.memPercent]
         }
         let netAt = store.latestThroughput.timestamp

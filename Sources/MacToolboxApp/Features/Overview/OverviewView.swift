@@ -17,8 +17,19 @@ struct OverviewView: View {
     private var disk: DiskVolumeInfo? { snap.primaryDisk }
     private var isLoading: Bool { !snap.isLoaded }
     private var cores: Int { snap.cores }
-    private var cpuSum: Double { snap.cpuSum }
-    private var cpuNormalized: Double { snap.cpuNormalized }
+    private var cpuPercent: Double? { snap.cpuPercent }
+    private var samplingAnnotation: String {
+        let interval = SBFormat.interval(snap.settings.refreshInterval)
+        guard let at = snap.sampledAt else { return "系统采样 · \(interval) · 等待首次采样" }
+        return "系统采样 · \(interval) · \(SBFormat.time(at))"
+    }
+
+    /// 卡片 footer 只有一行：贴短文案；完整口径放 help 与无障碍值。
+    private var samplingHelp: String {
+        let interval = SBFormat.interval(snap.settings.refreshInterval)
+        guard let at = snap.sampledAt else { return "系统采样 · \(interval) · 等待首次采样" }
+        return "系统采样 · \(interval) · 上次更新 \(SBFormat.time(at))（host_statistics 内核 tick 差分，0–100）"
+    }
     private var memUsed: UInt64 { snap.memUsed }
     private var memTotal: UInt64 { snap.memTotal }
     private var memPercent: Double { snap.memPercent }
@@ -83,10 +94,11 @@ struct OverviewView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: SBSpace.s2)
-            if let at = snap.lastRefreshAt {
-                Text("最近采样 \(SBFormat.time(at))")
+            if let at = snap.sampledAt ?? snap.lastRefreshAt {
+                Text("系统采样 \(SBFormat.time(at))")
                     .font(SBFont.monoS)
                     .foregroundStyle(SBColor.text.tertiary)
+                    .help(samplingAnnotation)
             }
         }
     }
@@ -118,12 +130,12 @@ struct OverviewView: View {
 
     private var cpuCard: some View {
         SBMetricCard(overline: "01 · CPU",
-                     value: SBReadout(value: String(format: "%.1f", cpuNormalized), unit: "%", size: .xl),
+                     value: SBReadout(value: cpuPercent.map { String(format: "%.1f", $0) } ?? "—", unit: "%", size: .xl),
                      graphic: SBSparkline(values: snap.cpuHistory, height: 34, valueRange: 0...100, capacity: 48),
-                     footer: "\(cores) 核 · 单核基准合计 \(SBFormat.percent(cpuSum))",
-                     help: "CPU 使用率：整机归一化（单核基准 ÷ 逻辑核心数）",
+                     footer: samplingAnnotation,
+                     help: samplingHelp,
                      accessibilityLabel: "CPU 使用率",
-                     accessibilityValue: "\(SBFormat.percent(cpuNormalized))，\(cores) 核，单核基准合计 \(SBFormat.percent(cpuSum))",
+                     accessibilityValue: "\(cpuPercent.map { SBFormat.percent($0) } ?? "等待采样")，整机 \(cores) 核，\(samplingHelp)",
                      action: { app.select(.processes) })
     }
 
@@ -132,7 +144,7 @@ struct OverviewView: View {
                      value: SBReadout(value: String(format: "%.1f", Double(memUsed) / 1_073_741_824), unit: "/ \(SBFormat.bytes(Double(memTotal)))", size: .xl),
                      graphic: SBSparkline(values: snap.memHistory, height: 34, valueRange: 0...100, capacity: 48),
                      footer: memoryFooter,
-                     help: "内存：进程 RSS 合计 / 物理内存总量",
+                     help: "内存：物理内存已用（Active + Wired + Compressed）/ 总物理内存，与系统「内存已用」口径一致",
                      accessibilityLabel: "内存使用",
                      accessibilityValue: "\(SBFormat.bytes(Double(memUsed)))，共 \(SBFormat.bytes(Double(memTotal)))，\(SBFormat.percent(memPercent))",
                      action: { app.select(.processes) })

@@ -221,7 +221,7 @@ struct ProcessesView: View {
                 .frame(width: 112)
                 .help("单核基准：100% = 占满 1 个核心，可超过 100%；整机归一化：0–100%（除以 \(max(1, store.logicalCPUCount)) 个逻辑核心）")
                 Spacer(minLength: SBSpace.s2)
-                SBSearchField(placeholder: "搜索进程名 / PID / 用户…", text: searchBinding, width: 240, focusTrigger: focusSearchFlag) {
+                SBSearchField(placeholder: "搜索应用 / 进程名 / PID / 用户…", text: searchBinding, width: 240, focusTrigger: focusSearchFlag) {
                     focusSearchFlag = false
                 }
                 SBIconButton(systemImage: "arrow.clockwise", label: "刷新进程", help: "重新采样进程列表（⌘R）") {

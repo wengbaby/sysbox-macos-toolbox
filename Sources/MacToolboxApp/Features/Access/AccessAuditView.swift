@@ -217,8 +217,8 @@ struct AccessAuditView: View {
                     .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
                 Spacer(minLength: SBSpace.s2)
                 SBButton(title: "导出审计日志", systemImage: "square.and.arrow.up", kind: .secondary, size: .small, isEnabled: !store.auditEntries.isEmpty,
-                         help: "预览脱敏 Markdown，可复制保存") {
-                    preview = SBPreviewPayload(title: "导出审计日志（脱敏 Markdown）", subtitle: "\(store.auditEntries.count) 条 · 不含密码 / 凭据 / 环境变量明文", systemImage: "doc.text", text: store.exportAuditLog())
+                         help: "预览 Markdown，可复制保存") {
+                    preview = SBPreviewPayload(title: "导出审计日志（Markdown）", subtitle: "\(store.auditEntries.count) 条 · 不含密码 / 凭据 / 环境变量明文", systemImage: "doc.text", text: store.exportAuditLog())
                 }
                 SBButton(title: "清除日志…", systemImage: "trash", kind: .destructiveGhost, size: .small, isEnabled: !store.auditEntries.isEmpty,
                          help: "清除本地审计日志，不可恢复") {
@@ -246,7 +246,7 @@ struct AccessAuditView: View {
                     .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary).monospacedDigit()
             }
             auditTable
-            Text("审计日志保存在 ~/Library/Application Support/SysBox/audit-log.jsonl（追加写入，最多 500 条，脱敏）；绝不记录管理员密码、代理密码、环境变量明文或完整敏感命令行。纯只读读取不记录。")
+            Text("审计日志保存在 ~/Library/Application Support/SysBox/audit-log.jsonl（追加写入，最多 500 条）；绝不记录管理员密码、代理密码、环境变量明文或完整敏感命令行。纯只读读取不记录。")
                 .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary).fixedSize(horizontal: false, vertical: true)
         }
     }
