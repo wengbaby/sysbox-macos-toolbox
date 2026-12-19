@@ -1,0 +1,14 @@
+tag: R4-overview-collapsed
+file: docs/qa/v07/shots/R4-overview-collapsed-1180x760.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 03:12:50
+window_requested: 1180x760
+capture_pixels: 1180x760
+scale: 1x
+page_state: none
+sidebar: collapsed
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: 7cbd0b439e1fba26edaadf5eecf814c736db602fc3191270ca58f8db3002d07a
+captured_at: 2026-12-20 03:15:07 CST

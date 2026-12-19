@@ -1,0 +1,14 @@
+tag: R1-page-3-启动项
+file: docs/qa/v07/shots/R1-page-3-启动项-1440x900.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 03:02:18
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: none
+sidebar: expanded
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: ec62fa1619d372db1c87e0b8960c19e74c5c03ea44ebc6492251d82630e42dbc
+captured_at: 2026-12-20 03:03:34 CST

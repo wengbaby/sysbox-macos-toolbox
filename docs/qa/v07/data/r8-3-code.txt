@@ -1,0 +1,11 @@
+## R8 图标：缓存/异步/降采样
+16:    /// 缓存上限（R8.3 LRU ≤512）：只保留最近用过的 512 个 bundle，翻页不会把内存顶起来。
+17:    private let capacity = 512
+31:        guard let data = await Self.iconData(bundlePath), let image = NSImage(data: data) else {
+51:    /// 否则 512 个全尺寸位图会让 footprint 涨到 GB 级（实测 10 页翻页 445 MB → 1.9 GB）。
+53:        await Task.detached(priority: .utility) { () -> Data? in
+59:            let image = NSWorkspace.shared.icon(forFile: bundlePath)
+80:    nonisolated private static func drawPNG(_ image: NSImage, pixels: Int = 72) -> Data? {
+81:        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels,
+86:        image.draw(in: NSRect(x: 0, y: 0, width: pixels, height: pixels),
+142:            image = await SBAppIconStore.shared.icon(for: bundlePath)

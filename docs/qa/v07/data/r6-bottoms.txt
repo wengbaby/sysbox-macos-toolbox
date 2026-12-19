@@ -1,0 +1,43 @@
+[1440 x 900 expanded] # bottoms  /Users/wpc/code/deepseek-harness/mac工具箱/docs/qa/v07/data/ax-wifi-1440x900.txt  window=(30, 30, 1440, 900)
+[1440 x 900 expanded] 列1 当前连接       y=242   h=13    底边=255
+[1440 x 900 expanded] 列1 信号质量       y=242   h=13    底边=255
+[1440 x 900 expanded] 列1 底边极差=0  tol=1
+[1440 x 900 expanded] 列2 信道拥塞       y=641   h=209   底边=850
+[1440 x 900 expanded] 列2 附近网络       y=807   h=32    底边=839
+[1440 x 900 expanded] 列2 底边极差=11  tol=1
+[1440 x 900 expanded] FAIL 第2列底边极差 11 > 1pt
+[1440 x 900 expanded] FAIL
+[1180 x 760 expanded] # bottoms  /Users/wpc/code/deepseek-harness/mac工具箱/docs/qa/v07/data/ax-wifi-1180x760.txt  window=(30, 30, 1180, 760)
+[1180 x 760 expanded] 列1 当前连接       y=257   h=13    底边=270
+[1180 x 760 expanded] 列1 信号质量       y=257   h=13    底边=270
+[1180 x 760 expanded] 列1 底边极差=0  tol=1
+[1180 x 760 expanded] 列2 信道拥塞       y=656   h=209   底边=865
+[1180 x 760 expanded] 列2 附近网络       y=822   h=32    底边=854
+[1180 x 760 expanded] 列2 底边极差=11  tol=1
+[1180 x 760 expanded] FAIL 第2列底边极差 11 > 1pt
+[1180 x 760 expanded] FAIL
+[1440 x 900 collapsed] # bottoms  /Users/wpc/code/deepseek-harness/mac工具箱/docs/qa/v07/data/ax-wifi-1440x900-collapsed.txt  window=(30, 30, 1440, 900)
+[1440 x 900 collapsed] 列1 当前连接       y=242   h=13    底边=255
+[1440 x 900 collapsed] 列1 信号质量       y=242   h=13    底边=255
+[1440 x 900 collapsed] 列1 底边极差=0  tol=1
+[1440 x 900 collapsed] 列2 信道拥塞       y=641   h=209   底边=850
+[1440 x 900 collapsed] 列2 附近网络       y=807   h=32    底边=839
+[1440 x 900 collapsed] 列2 底边极差=11  tol=1
+[1440 x 900 collapsed] FAIL 第2列底边极差 11 > 1pt
+[1440 x 900 collapsed] FAIL
+[1180 x 760 collapsed] # bottoms  /Users/wpc/code/deepseek-harness/mac工具箱/docs/qa/v07/data/ax-wifi-1180x760-collapsed.txt  window=(30, 30, 1180, 760)
+[1180 x 760 collapsed] 列1 当前连接       y=242   h=13    底边=255
+[1180 x 760 collapsed] 列1 信号质量       y=242   h=13    底边=255
+[1180 x 760 collapsed] 列1 底边极差=0  tol=1
+[1180 x 760 collapsed] 列2 信道拥塞       y=641   h=209   底边=850
+[1180 x 760 collapsed] 列2 附近网络       y=807   h=32    底边=839
+[1180 x 760 collapsed] 列2 底边极差=11  tol=1
+[1180 x 760 collapsed] FAIL 第2列底边极差 11 > 1pt
+[1180 x 760 collapsed] FAIL
+# R6.1 Wi-Fi 同列（同排）底边：像素强 hairline 法；窗口=当前行标签→下一排标签
+[1180x760-collapsed] 左=522 右=522 Δ=0 → PASS
+[1180x760] 左=537 右=537 Δ=0 → PASS
+[1440x900-collapsed] 左=522 右=522 Δ=0 → PASS
+[1440x900] 左=522 右=522 Δ=0 → PASS
+[960x700-collapsed] 左=None 右=None Δ=None → 不可测/N.A.
+[960x700] 左=537 右=537 Δ=0 → PASS

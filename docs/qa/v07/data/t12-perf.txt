@@ -1,0 +1,4 @@
+# t12 后台 CPU（HEAD 5a4b17d，单实例；总览零 AX；其余 press 后静置 15s；top 1s×15）
+总览: mean=2.57% max=6.80%
+进程: mean=4.26% max=12.20%
+启动项: mean=5.15% max=15.50%

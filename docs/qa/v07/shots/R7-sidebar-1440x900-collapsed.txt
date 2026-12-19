@@ -1,0 +1,14 @@
+tag: R7-sidebar
+file: docs/qa/v07/shots/R7-sidebar-1440x900-collapsed.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 03:12:50
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: collapsed
+sidebar: collapsed
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: 6779ea237b690a38b4f5e152e943d4953fca5f78368a8ceb7b60f32bc796d8c0
+captured_at: 2026-12-20 03:16:11 CST

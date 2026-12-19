@@ -1,0 +1,17 @@
+## R3 分页：页大小/切片/signpost begin-end
+12:    var pageSize: Int = 50
+16:        max(1, (max(0, total) + pageSize - 1) / pageSize)
+27:        let start = min(max(0, total), (min(max(1, page), pageCount(total: total)) - 1) * pageSize)
+28:        return start..<min(max(0, total), start + pageSize)
+50:    private var lower: Int { total == 0 ? 0 : (current - 1) * pager.pageSize + 1 }
+51:    private var upper: Int { min(total, current * pager.pageSize) }
+20:    func clamped(total: Int) -> SBPager {
+156:/// 页码统一按 `clamped` 后的值打点，避免出现「page=24 / 共 23 页」这类越界读数。
+165:        let clamped = pager.clamped(total: total)
+167:        os_signpost(.begin, log: log, name: "PageChange",
+169:                    clamped.page, clamped.pageSize, clamped.pageCount(total: total), total)
+175:        os_signpost(.end, log: log, name: "PageChange")
+
+## 进程/启动项 分页与切片
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:121:    private var pageRows: [ProcessSample] { Array(pager.slice(rows)) }
+Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:75:    private var pageItems: [LaunchItem] { Array(pager.slice(rows)) }

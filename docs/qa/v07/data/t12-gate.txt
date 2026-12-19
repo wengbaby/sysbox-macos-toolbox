@@ -1,0 +1,9 @@
+# t12 门禁（HEAD 5a4b17d，重建）
+    build-clean warnings=0
+    	 Executed 144 tests, with 0 failures (0 unexpected) in 5.843 (5.858) seconds
+    test warnings=0
+    build-app warnings=0
+    -rw-r--r--@ 1 wpc  staff   5.1M Dec 20 04:00 dist/SysBox-0.7.0.dmg
+    已验证CRC32 $A05EC698
+    hdiutil: verify: checksum of "dist/SysBox-0.7.0.dmg" is VALID
+dmg: 5299082 Dec 20 04:00 dist/SysBox-0.7.0.dmg

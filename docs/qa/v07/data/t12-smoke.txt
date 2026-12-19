@@ -1,0 +1,10 @@
+# t12 8 页冒烟（HEAD 5a4b17d，1440×900）
+总览: header='总览' lines=92 OK
+进程: header='进程' lines=137 OK
+启动项: header='启动项' lines=257 OK
+代理: header='代理' lines=47 OK
+Wi-Fi: header='Wi-Fi' lines=95 OK
+网络: header='网络' lines=389 OK
+系统工具: header='系统工具' lines=129 OK
+权限与审计: header='权限与审计' lines=111 OK
+# 8/8

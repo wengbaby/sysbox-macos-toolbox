@@ -1,0 +1,14 @@
+tag: R8-launchitems
+file: docs/qa/v07/shots/R8-launchitems-1440x900.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 01:48:53
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: none
+sidebar: expanded
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: ec6a930ba4bd1e01dd97e8779cfc0392786e6ba77b2f764f7f7d42d2b4a7c4e8
+captured_at: 2026-12-20 02:12:28 CST

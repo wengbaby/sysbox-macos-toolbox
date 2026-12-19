@@ -1,0 +1,10 @@
+# R7.2 收起态 8 图标逐个 AXPress 切页（后台）
+press '总览' -> '总览' OK
+press '进程' -> '进程' OK
+press '启动项' -> '启动项' OK
+press '代理' -> '代理' OK
+press 'Wi-Fi' -> 'Wi-Fi' OK
+press '网络' -> '网络' OK
+press '系统工具' -> '系统工具' OK
+press '权限与审计' -> '权限与审计' OK
+# 8/8

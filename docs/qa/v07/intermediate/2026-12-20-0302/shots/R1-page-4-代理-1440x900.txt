@@ -1,0 +1,14 @@
+tag: R1-page-4-代理
+file: docs/qa/v07/shots/R1-page-4-代理-1440x900.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 03:02:18
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: none
+sidebar: expanded
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: 2f664352b9b56f06cac8fedd6ab781ab06261d25033286484265be2aa0c9cb97
+captured_at: 2026-12-20 03:03:37 CST

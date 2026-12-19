@@ -1,0 +1,24 @@
+# R3.5 翻页时延（signpost begin→end：页码提交 → 新页首行；t9 构建）
+# pid=17667 时间=2026-12-20 03:16:59 样本=20
+page=2 interval=1.00 ms
+page=3 interval=1.00 ms
+page=4 interval=1.00 ms
+page=5 interval=1.00 ms
+page=6 interval=1.00 ms
+page=7 interval=1.00 ms
+page=8 interval=0.00 ms
+page=9 interval=1.00 ms
+page=10 interval=1.00 ms
+page=11 interval=1.00 ms
+page=12 interval=1.00 ms
+page=13 interval=1.00 ms
+page=14 interval=0.00 ms
+page=15 interval=1.00 ms
+page=16 interval=1.00 ms
+page=17 interval=1.00 ms
+page=18 interval=1.00 ms
+page=19 interval=1.00 ms
+page=20 interval=1.00 ms
+page=21 interval=1.00 ms
+# 汇总 n=20 min=0.00 mean=0.90 p95=1.00 max=1.00 ms
+# 判据 R3.5：P95 ≤100ms → PASS

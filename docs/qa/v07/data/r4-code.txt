@@ -1,0 +1,10 @@
+## R4.3 系统 CPU 口径（user+system+nice / 全部 tick）
+4:/// 整机 CPU 使用率：`host_statistics(HOST_CPU_LOAD_INFO)` 的两次 tick 差分。
+6:/// 口径：busy = user + system + nice，分母是同一窗口内的全部 tick（含 idle）。
+44:        let busy = user + system + nice
+63:                host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, rebound, &count)
+
+## R4.4 tooltip/footer
+149:                     help: "全部 CPU 占用（user + system + nice）/ 全部 \(cores) 个逻辑核心；\(samplingHelp)",
+158:        guard let at = snap.sampledAt else { return "全部 CPU 占用 · \(interval) · 等待采样" }
+159:        return "全部 CPU 占用 · \(interval) · \(SBFormat.time(at))"

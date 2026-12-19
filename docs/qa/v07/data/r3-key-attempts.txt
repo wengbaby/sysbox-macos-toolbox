@@ -1,0 +1,16 @@
+# 定向 CGEvent（postToPid）后台有效性测试（2026-12-20 03:10:31，build a69b758 pre-t9）
+## 1) scrollpid 8（总览，枢纽地标）
+before: AXStaticText		306	421	43	13
+scrollpid lines=8 at=866,506
+after : AXStaticText		306	421	43	13
+## 2) clickpid 下一页中心
+page before: AXStaticText		298	833	149	14
+clickpid at 987,840
+page after : AXStaticText		298	833	149	14
+## 3) keypid ⌥→ / ⌘G / ⌘⌥S
+keypid keycode=124 flags=524288
+after ⌥→: AXStaticText		298	833	149	14
+## 4) 对照：AXPress（已知可用）
+before AXPress: AXStaticText		298	833	149	14
+after  AXPress: AXStaticText		298	833	163	14
+restored: 30,30 1440x900

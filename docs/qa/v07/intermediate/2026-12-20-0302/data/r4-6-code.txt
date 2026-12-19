@@ -1,0 +1,5 @@
+## R4.6 进程页单核口径
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:206:                   help: "\(highCPUChipTitle)：阈值按当前 CPU 口径换算，单核基准 20% = 整机 \(String(format: "%.1f", 20.0 / Double(max(1, store.logicalCPUCount))))%") {
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:221:            .help("CPU 口径：单核基准 100% = 占满 1 个核心（可超 100%）；整机归一化 0–100%（除以 \(max(1, store.logicalCPUCount)) 个逻辑核心）")
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:335:            sortHeader(store.cpuBasis == .perCore ? "CPU % · 单核" : "CPU % · 整机", key: .cpu, alignment: .trailing)
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:750:        // 与标题同一口径（单核基准 / 整机归一化），避免曲线与读数分裂。

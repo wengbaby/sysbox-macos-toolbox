@@ -1,0 +1,6 @@
+## R1.6 ToolbarItem / .toolbar { 命中数（期望 0）
+       0
+       0
+
+## 允许项（toolbarBackground/toolbar=nil）
+Sources/MacToolboxApp/Shell/RootView.swift:143:        window.toolbar = nil

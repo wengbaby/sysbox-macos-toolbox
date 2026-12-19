@@ -1,0 +1,14 @@
+tag: R8-processes
+file: docs/qa/v07/shots/R8-processes-1180x760-drawer.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 03:12:50
+window_requested: 1180x760
+capture_pixels: 1180x760
+scale: 1x
+page_state: drawer
+sidebar: expanded
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: 8c3c88d456fddb8ff2e4f34539708698badd5d816b812ad9a80ad25566855909
+captured_at: 2026-12-20 03:18:39 CST

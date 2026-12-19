@@ -1,0 +1,48 @@
+[1180x760-collapsed] # cards  docs/qa/v07/data/ax-overview-1180x760-collapsed.txt  window=(30, 30, 1180, 760)
+[1180x760-collapsed] name               x     y     w     h   right  bottom
+[1180x760-collapsed] 全部 CPU 占用        118   206   251   179     369     385
+[1180x760-collapsed] 内存使用             385   206   251   179     636     385
+[1180x760-collapsed] 磁盘使用             652   206   250   179     902     385
+[1180x760-collapsed] 网络吞吐             918   206   251   179    1169     385
+[1180x760-collapsed] 宽=250..251 极差=1  高=179..179 极差=0  顶边极差=0 底边极差=0  tol=1
+[1180x760-collapsed] PASS
+[1180x760] # cards  docs/qa/v07/data/ax-overview-1180x760.txt  window=(30, 30, 1180, 760)
+[1180x760] name               x     y     w     h   right  bottom
+[1180x760] 全部 CPU 占用        286   206   209   179     495     385
+[1180x760] 内存使用             511   206   209   179     720     385
+[1180x760] 磁盘使用             736   206   208   179     944     385
+[1180x760] 网络吞吐             960   206   209   179    1169     385
+[1180x760] 宽=208..209 极差=1  高=179..179 极差=0  顶边极差=0 底边极差=0  tol=1
+[1180x760] PASS
+[1440x900-collapsed] # cards  docs/qa/v07/data/ax-overview-1440x900-collapsed.txt  window=(30, 30, 1440, 900)
+[1440x900-collapsed] name               x     y     w     h   right  bottom
+[1440x900-collapsed] 全部 CPU 占用        118   206   316   179     434     385
+[1440x900-collapsed] 内存使用             450   206   316   179     766     385
+[1440x900-collapsed] 磁盘使用             782   206   315   179    1097     385
+[1440x900-collapsed] 网络吞吐            1113   206   316   179    1429     385
+[1440x900-collapsed] 宽=315..316 极差=1  高=179..179 极差=0  顶边极差=0 底边极差=0  tol=1
+[1440x900-collapsed] PASS
+[1440x900] # cards  docs/qa/v07/data/ax-overview-1440x900.txt  window=(30, 30, 1440, 900)
+[1440x900] name               x     y     w     h   right  bottom
+[1440x900] 全部 CPU 占用        286   206   274   179     560     385
+[1440x900] 内存使用             576   206   274   179     850     385
+[1440x900] 磁盘使用             866   206   273   179    1139     385
+[1440x900] 网络吞吐            1155   206   274   179    1429     385
+[1440x900] 宽=273..274 极差=1  高=179..179 极差=0  顶边极差=0 底边极差=0  tol=1
+[1440x900] PASS
+[960x700-collapsed] # cards  docs/qa/v07/data/ax-overview-960x700-collapsed.txt  window=(30, 30, 960, 700)
+[960x700-collapsed] name               x     y     w     h   right  bottom
+[960x700-collapsed] 全部 CPU 占用        118   206   196   179     314     385
+[960x700-collapsed] 内存使用             330   206   196   179     526     385
+[960x700-collapsed] 磁盘使用             541   206   196   179     737     385
+[960x700-collapsed] 网络吞吐             753   206   196   179     949     385
+[960x700-collapsed] 宽=196..196 极差=0  高=179..179 极差=0  顶边极差=0 底边极差=0  tol=1
+[960x700-collapsed] PASS
+[960x700] # cards  docs/qa/v07/data/ax-overview-960x700.txt  window=(30, 30, 960, 700)
+[960x700] name               x     y     w     h   right  bottom
+[960x700] 全部 CPU 占用        286   221   324   179     610     400
+[960x700] 内存使用             626   221   323   179     949     400
+[960x700] 磁盘使用             286   416   324   179     610     595
+[960x700] 网络吞吐             626   416   323   179     949     595
+[960x700] 宽=323..324 极差=1  高=179..179 极差=0  顶边极差=195 底边极差=195  tol=1
+[960x700] PASS

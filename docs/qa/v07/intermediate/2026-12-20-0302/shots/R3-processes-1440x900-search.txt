@@ -1,0 +1,14 @@
+tag: R3-processes
+file: docs/qa/v07/shots/R3-processes-1440x900-search.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 01:48:53
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: search
+sidebar: expanded
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: c97d32ceae00d767cfa7aeb04da8555c5bf76da2ce934a4218895d3cd4a77fae
+captured_at: 2026-12-20 02:10:22 CST

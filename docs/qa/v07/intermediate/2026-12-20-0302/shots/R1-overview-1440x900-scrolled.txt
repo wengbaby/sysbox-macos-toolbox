@@ -1,0 +1,14 @@
+tag: R1-overview
+file: docs/qa/v07/shots/R1-overview-1440x900-scrolled.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 03:02:18
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: scrolled
+sidebar: expanded
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: cf092dd23a19baaac08897ea1e668593290cda992eb7f5444bb3558d3de47bb0
+captured_at: 2026-12-20 03:05:06 CST

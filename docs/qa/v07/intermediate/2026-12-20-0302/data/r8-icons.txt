@@ -1,0 +1,10 @@
+# 图标检查: docs/qa/v07/shots/R8-processes-1440x900.png (1440x900) box=20px inset=6 阈值 modeShare<0.95 或 stddev>=6.0
+AXButton	mDNSResponder，PID 417	286	167	1143	32
+AXButton	WindowServer，PID 403	286	199	1143	32
+AXButton	com.apple.DriverKit-AppleBCMWLAN，PID 580	286	231	1143	32
+# 图标检查: docs/qa/v07/shots/R8-processes-1440x900.png (1440x900) box=20px inset=6 阈值 modeShare<0.95 或 stddev>=6.0
+row1 [256,137 1143x32] box=(262,143) mode=(251, 250, 247) share=0.608 stddev=68.4 sat=5.5 mean=(210, 211, 210) → REVIEW
+REVIEW: 无空白/白块；图标存在性需与截图目视配对确认
+AXButton	抖音 Helper (Renderer)，PID 5074	286	327	1143	32
+AXButton	抖音 Helper (GPU)，PID 5070	286	711	1143	32
+AXButton	抖音，PID 5066	286	1255	1143	32

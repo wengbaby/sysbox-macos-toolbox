@@ -1,0 +1,5 @@
+collapsed=64
+1440x900 collapsed=64
+1180x760 collapsed=64
+960x700 collapsed=64
+expanded=232

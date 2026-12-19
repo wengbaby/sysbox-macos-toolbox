@@ -1,0 +1,14 @@
+tag: T12-processes
+file: docs/qa/v07/shots/T12-processes-1440x900.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 04:00:15
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: none
+sidebar: expanded
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: c3afbd0dab3363e7a3d25a0eee7a57a014a0e75efbc12e76027f7de6a0333d38
+captured_at: 2026-12-20 04:01:55 CST

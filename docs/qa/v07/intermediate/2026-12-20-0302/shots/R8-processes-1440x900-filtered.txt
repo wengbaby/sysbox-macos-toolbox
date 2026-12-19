@@ -1,0 +1,14 @@
+tag: R8-processes
+file: docs/qa/v07/shots/R8-processes-1440x900-filtered.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 01:48:53
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: filtered
+sidebar: expanded
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: 4746cee058f3c9c6016c8379cfc50508d4b095053ff34de23b8f86cfb68f59b1
+captured_at: 2026-12-20 02:11:14 CST

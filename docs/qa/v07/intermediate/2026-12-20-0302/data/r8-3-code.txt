@@ -1,0 +1,26 @@
+## R8 图标：SBAppIcon / bundlePath / 缓存
+Sources/MacToolboxApp/Components/SBAppIcon.swift:15:    /// 缓存上限（R8.3 LRU ≤512）：只保留最近用过的 512 个 bundle，翻页不会把内存顶起来。
+Sources/MacToolboxApp/Components/SBAppIcon.swift:17:    private var cache: [String: NSImage] = [:]
+Sources/MacToolboxApp/Components/SBAppIcon.swift:23:    func icon(for bundlePath: String?) async -> NSImage? {
+Sources/MacToolboxApp/Components/SBAppIcon.swift:24:        guard let bundlePath, !bundlePath.isEmpty else { return nil }
+Sources/MacToolboxApp/Components/SBAppIcon.swift:25:        if let hit = cache[bundlePath] {
+Sources/MacToolboxApp/Components/SBAppIcon.swift:26:            touch(bundlePath)
+Sources/MacToolboxApp/Components/SBAppIcon.swift:29:        if missing.contains(bundlePath) { return nil }
+Sources/MacToolboxApp/Components/SBAppIcon.swift:30:        guard let data = await Self.iconData(bundlePath), let image = NSImage(data: data) else {
+Sources/MacToolboxApp/Components/SBAppIcon.swift:31:            missing.insert(bundlePath)
+Sources/MacToolboxApp/Components/SBAppIcon.swift:34:        cache[bundlePath] = image
+Sources/MacToolboxApp/Components/SBAppIcon.swift:35:        touch(bundlePath)
+Sources/MacToolboxApp/Components/SBAppIcon.swift:38:            cache[evicted] = nil
+Sources/MacToolboxApp/Components/SBAppIcon.swift:43:    private func touch(_ bundlePath: String) {
+Sources/MacToolboxApp/Components/SBAppIcon.swift:44:        if let index = order.firstIndex(of: bundlePath) { order.remove(at: index) }
+Sources/MacToolboxApp/Components/SBAppIcon.swift:45:        order.append(bundlePath)
+Sources/MacToolboxApp/Components/SBAppIcon.swift:50:    nonisolated private static func iconData(_ bundlePath: String) async -> Data? {
+Sources/MacToolboxApp/Components/SBAppIcon.swift:52:            if let data = icnsData(bundlePath) { return data }
+Sources/MacToolboxApp/Components/SBAppIcon.swift:54:            let image = NSWorkspace.shared.icon(forFile: bundlePath)
+Sources/MacToolboxApp/Components/SBAppIcon.swift:60:    nonisolated private static func icnsData(_ bundlePath: String) -> Data? {
+Sources/MacToolboxApp/Components/SBAppIcon.swift:61:        guard let bundle = Bundle(path: bundlePath) else { return nil }
+
+## 后台加载（非 body 同步）
+Sources/MacToolboxApp/Components/SBAppIcon.swift:23:    func icon(for bundlePath: String?) async -> NSImage? {
+Sources/MacToolboxApp/Components/SBAppIcon.swift:50:    nonisolated private static func iconData(_ bundlePath: String) async -> Data? {
+Sources/MacToolboxApp/Components/SBAppIcon.swift:51:        await Task.detached(priority: .utility) { () -> Data? in

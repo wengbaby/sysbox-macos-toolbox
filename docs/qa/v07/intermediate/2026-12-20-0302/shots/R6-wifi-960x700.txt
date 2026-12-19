@@ -1,0 +1,14 @@
+tag: R6-wifi
+file: docs/qa/v07/shots/R6-wifi-960x700.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 03:02:18
+window_requested: 960x700
+capture_pixels: 960x700
+scale: 1x
+page_state: none
+sidebar: expanded
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: e9ba7d6efdfe0fc86b6b4a7c031ed6cf315d37268b5ede0dd86e25e440214417
+captured_at: 2026-12-20 03:05:36 CST

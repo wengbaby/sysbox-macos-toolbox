@@ -1,0 +1,14 @@
+tag: T12-launch
+file: docs/qa/v07/shots/T12-launch-960x700.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 04:00:15
+window_requested: 960x700
+capture_pixels: 960x700
+scale: 1x
+page_state: none
+sidebar: expanded
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: c4345ef8fb5d9ea207375b726c0feac23c0e7d50809e46d4003df020cd65ed6b
+captured_at: 2026-12-20 04:02:16 CST

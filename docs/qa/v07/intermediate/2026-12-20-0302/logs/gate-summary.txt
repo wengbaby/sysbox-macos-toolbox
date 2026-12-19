@@ -1,0 +1,22 @@
+==> build-clean
+    exit=0
+    build-clean warnings=0
+==> test
+    exit=0
+    	 Executed 144 tests, with 0 failures (0 unexpected) in 4.889 (4.906) seconds
+    test warnings=0
+==> build-app
+    exit=0
+    build-app warnings=0
+==> codesign
+    exit=0
+    Identifier=com.sysbox.mactoolbox
+    CodeDirectory v=20400 size=27886 flags=0x2(adhoc) hashes=865+3 location=embedded
+    TeamIdentifier=not set
+==> dmg
+    exit=0
+    -rw-r--r--@ 1 wpc  staff   5.1M Dec 20 03:02 dist/SysBox-0.7.0.dmg
+    已验证CRC32 $F6978FD5
+    hdiutil: verify: checksum of "dist/SysBox-0.7.0.dmg" is VALID
+---- 结论判定 ----
+判据：build/test/build-app/codesign/dmg 五项 exit=0；build-clean 与 test 的 warning 计数=0。

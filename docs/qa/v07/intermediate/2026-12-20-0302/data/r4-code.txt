@@ -1,0 +1,15 @@
+## R4.2 卡片最小高
+Sources/MacToolboxApp/Features/Overview/OverviewView.swift:289:            .frame(minHeight: 36)
+Sources/MacToolboxApp/Features/Overview/OverviewView.swift:612:                    .frame(maxWidth: .infinity, minHeight: 42, alignment: .bottomLeading)
+Sources/MacToolboxApp/Features/Overview/OverviewView.swift:614:                    .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34, alignment: .leading)
+Sources/MacToolboxApp/Features/Overview/OverviewView.swift:622:            .frame(maxWidth: .infinity, minHeight: 156, alignment: .topLeading)
+
+## R4.3 系统 CPU 口径
+
+## R4.4 卡 tooltip/footer
+Sources/MacToolboxApp/Features/Overview/OverviewView.swift:25:        guard let at = snap.sampledAt else { return "系统采样 · \(interval) · 等待首次采样" }
+Sources/MacToolboxApp/Features/Overview/OverviewView.swift:26:        return "系统采样 · \(interval) · \(SBFormat.time(at))"
+Sources/MacToolboxApp/Features/Overview/OverviewView.swift:32:        guard let at = snap.sampledAt else { return "系统采样 · \(interval) · 等待首次采样" }
+Sources/MacToolboxApp/Features/Overview/OverviewView.swift:33:        return "系统采样 · \(interval) · 上次更新 \(SBFormat.time(at))（host_statistics 内核 tick 差分，0–100）"
+Sources/MacToolboxApp/Features/Overview/OverviewView.swift:101:                Text("系统采样 \(SBFormat.time(at))")
+Sources/MacToolboxApp/Features/Overview/OverviewView.swift:145:        SBMetricCard(overline: "01 · CPU · 全部核心",

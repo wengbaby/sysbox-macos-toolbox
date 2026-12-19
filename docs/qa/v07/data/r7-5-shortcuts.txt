@@ -1,0 +1,15 @@
+## R7.5/R3.8 快捷键声明
+Sources/MacToolboxApp/Shell/SysBoxApp.swift:65:                    .keyboardShortcut(module.keyCharacter, modifiers: .command)
+Sources/MacToolboxApp/Shell/SysBoxApp.swift:69:                .keyboardShortcut("k", modifiers: .command)
+Sources/MacToolboxApp/Shell/SysBoxApp.swift:71:                .keyboardShortcut("f", modifiers: .command)
+Sources/MacToolboxApp/Shell/SysBoxApp.swift:75:                .keyboardShortcut("g", modifiers: .command)
+Sources/MacToolboxApp/Shell/SysBoxApp.swift:77:                .keyboardShortcut("s", modifiers: [.command, .option])
+Sources/MacToolboxApp/Shell/SysBoxApp.swift:80:                .keyboardShortcut(.leftArrow, modifiers: .option)
+Sources/MacToolboxApp/Shell/SysBoxApp.swift:82:                .keyboardShortcut(.rightArrow, modifiers: .option)
+Sources/MacToolboxApp/Shell/SysBoxApp.swift:90:            .keyboardShortcut("r", modifiers: .command)
+Sources/MacToolboxApp/Features/WiFi/WiFiView.swift:717:                SBButton(title: "取消", kind: .secondary) { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:596:            .keyboardShortcut(.cancelAction)   // Esc 关闭（与启动项抽屉一致）
+Sources/MacToolboxApp/Features/Network/NetworkDNSTab.swift:312:                SBButton(title: "取消", kind: .secondary) { dismiss() }.keyboardShortcut(.cancelAction)
+Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:623:            .keyboardShortcut(.cancelAction)   // Esc 关闭
+Sources/MacToolboxApp/Components/SBConfirmSheet.swift:130:                .keyboardShortcut(.cancelAction)
+Sources/MacToolboxApp/Components/SBConfirmSheet.swift:256:                    .keyboardShortcut(.cancelAction)

@@ -1,0 +1,25 @@
+# R3.5 翻页时延（signpost PageChange：AXPress 发出 → 应用内打点）
+# pid=36207 时间=2026-12-20 02:09:48
+# 口径：不含 GPU 首帧；后台无法对齐 Instruments 首帧（报告已标注限制）
+flip → 第2页  delta=1459.9 ms
+flip → 第3页  delta=103.8 ms
+flip → 第4页  delta=109.1 ms
+flip → 第5页  delta=100.6 ms
+flip → 第6页  delta=67.8 ms
+flip → 第7页  delta=113.7 ms
+flip → 第8页  delta=102.0 ms
+flip → 第9页  delta=310.3 ms
+flip → 第10页  delta=127.8 ms
+flip → 第11页  delta=126.4 ms
+flip → 第12页  delta=119.8 ms
+flip → 第13页  delta=125.0 ms
+flip → 第14页  delta=129.2 ms
+flip → 第15页  delta=141.6 ms
+flip → 第16页  delta=168.4 ms
+flip → 第17页  delta=140.3 ms
+flip → 第18页  delta=140.7 ms
+flip → 第19页  delta=950.4 ms
+flip → 第20页  delta=141.4 ms
+flip → 第21页  delta=141.5 ms
+# 汇总 n=20 min=67.8 mean=241.0 max=1459.9 p95=950.4 ms
+# 判据 R3.5：P95 ≤100ms → FAIL

@@ -1,0 +1,5 @@
+AXButton	选择 com.apphousekitchen.aldente-pro.helper	308	970	16	16
+AXButton	com.apphousekitchen.aldente-pro.helper，运行中 · PID 804	334	962	749	33
+AXButton	选择 com.docker.socket	308	1014	16	16
+row1 [278,280 16x16] box=(308,280) mode=(251, 250, 247) share=0.490 stddev=45.3 sat=13.7 mean=(221, 225, 231) → REVIEW
+REVIEW: 无空白/白块；图标存在性需与截图目视配对确认

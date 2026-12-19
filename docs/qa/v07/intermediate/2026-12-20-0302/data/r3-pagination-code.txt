@@ -1,0 +1,21 @@
+## R3 分页：页大小与切片
+Sources/MacToolboxApp/Components/SBPagination.swift:2:// 默认 50 条/页（25/50/100 可选）；页码 1-based，始终钳制在 [1, pageCount]。
+Sources/MacToolboxApp/Components/SBPagination.swift:10:    static let sizes = [25, 50, 100]
+Sources/MacToolboxApp/Components/SBPagination.swift:12:    var pageSize: Int = 50
+Sources/MacToolboxApp/Components/SBPagination.swift:16:        max(1, (max(0, total) + pageSize - 1) / pageSize)
+Sources/MacToolboxApp/Components/SBPagination.swift:27:        let start = min(max(0, total), (min(max(1, page), pageCount(total: total)) - 1) * pageSize)
+Sources/MacToolboxApp/Components/SBPagination.swift:28:        return start..<min(max(0, total), start + pageSize)
+Sources/MacToolboxApp/Components/SBPagination.swift:31:    func slice<T>(_ items: [T]) -> ArraySlice<T> {
+Sources/MacToolboxApp/Components/SBPagination.swift:50:    private var lower: Int { total == 0 ? 0 : (current - 1) * pager.pageSize + 1 }
+Sources/MacToolboxApp/Components/SBPagination.swift:51:    private var upper: Int { min(total, current * pager.pageSize) }
+Sources/MacToolboxApp/Components/SBPagination.swift:65:                onChange(SBPager(pageSize: pager.pageSize, page: current - 1))
+Sources/MacToolboxApp/Components/SBPagination.swift:75:                onChange(SBPager(pageSize: pager.pageSize, page: current + 1))
+Sources/MacToolboxApp/Components/SBPagination.swift:84:                        onChange(SBPager(pageSize: size, page: 1))
+Sources/MacToolboxApp/Components/SBPagination.swift:88:                Text("\(pager.pageSize) 条/页")
+Sources/MacToolboxApp/Components/SBPagination.swift:96:            .help("每页条数（25 / 50 / 100）")
+Sources/MacToolboxApp/Components/SBPagination.swift:97:            .accessibilityLabel("每页 \(pager.pageSize) 条")
+Sources/MacToolboxApp/Components/SBPagination.swift:141:        onChange(SBPager(pageSize: pager.pageSize, page: target))
+Sources/MacToolboxApp/Components/SBPagination.swift:160:                    "page=%d size=%d total=%d", pager.page, pager.pageSize, total)
+
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:76:    private var pageRows: [ProcessSample] { Array(pager.slice(rows)) }
+Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:73:    private var pageItems: [LaunchItem] { Array(pager.slice(rows)) }

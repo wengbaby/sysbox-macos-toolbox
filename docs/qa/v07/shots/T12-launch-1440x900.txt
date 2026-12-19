@@ -1,0 +1,14 @@
+tag: T12-launch
+file: docs/qa/v07/shots/T12-launch-1440x900.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 04:00:15
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: none
+sidebar: expanded
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: b554a080be4acd018df32dd45f79afdc737d3f30bf2bfc9cdcf87ee5903b7459
+captured_at: 2026-12-20 04:02:03 CST

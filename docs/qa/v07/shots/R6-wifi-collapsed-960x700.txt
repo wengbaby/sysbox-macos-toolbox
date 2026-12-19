@@ -1,0 +1,14 @@
+tag: R6-wifi-collapsed
+file: docs/qa/v07/shots/R6-wifi-collapsed-960x700.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 03:12:50
+window_requested: 960x700
+capture_pixels: 960x700
+scale: 1x
+page_state: none
+sidebar: collapsed
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: 08d14ee7c8d2dd1482de94cab8df9f0757d2e43a2d24a78bbb8477ef7d0a1455
+captured_at: 2026-12-20 03:15:17 CST

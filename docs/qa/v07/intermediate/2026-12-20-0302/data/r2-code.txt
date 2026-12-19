@@ -1,0 +1,13 @@
+## R2 二级头组件
+Sources/MacToolboxApp/Shell/SidebarView.swift:160:        .frame(height: 44)
+Sources/MacToolboxApp/Shell/SBPageHeader.swift:88:struct SBPageSubheader<Left: View, Right: View>: View {
+Sources/MacToolboxApp/Shell/SBPageHeader.swift:99:        .frame(height: 44)
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:56:    /// 二级头（44 pt，R2.2）：左侧白名单说明，右侧 4 个分段 + 刷新（统一组件 SBPageSubheader）。
+Sources/MacToolboxApp/Features/Tools/ToolsView.swift:58:        SBPageSubheader {
+Sources/MacToolboxApp/Features/Access/AccessAuditView.swift:45:            // 二级头（44 pt，R2.2）：权限中心说明 + 重新检测（统一组件 SBPageSubheader）。
+Sources/MacToolboxApp/Features/Access/AccessAuditView.swift:46:            SBPageSubheader {
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:193:    /// 二级头（44 pt）：左侧筛选 chips，右侧 CPU 口径 + 搜索 + 刷新（统一组件 SBPageSubheader）。
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:195:        SBPageSubheader {
+Sources/MacToolboxApp/Features/Network/NetworkView.swift:55:    /// 二级头（44 pt，R2.2）：左侧接口/路由摘要，右侧 6 个分段 + 刷新（统一组件 SBPageSubheader）。
+Sources/MacToolboxApp/Features/Network/NetworkView.swift:57:        SBPageSubheader {
+Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:255:    /// 二级头（44 pt）：左侧来源说明 + 四类来源分段，右侧刷新（统一组件 SBPageSubheader）。

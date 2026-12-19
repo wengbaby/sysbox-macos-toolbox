@@ -1,0 +1,4 @@
+# R5.1/R5.2 窗口（t9 build，干净启动）
+首启（-ApplePersistenceIgnoreState YES）: 1440x900
+请求 900x600 → 960x700（最小窗夹紧）
+恢复 1440x900 → 1440x900

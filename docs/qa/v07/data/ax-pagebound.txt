@@ -1,0 +1,5 @@
+AXStaticText		298	833	191	14
+AXStaticText		298	833	191	14
+2026-12-20 03:17:09.746 Sp MacToolboxApp[17667:43b793] [com.sysbox.sysbox:PointsOfInterest] [spid excl, process,   end] PageChange
+2026-12-20 03:17:10.258 Sp MacToolboxApp[17667:43b793] [com.sysbox.sysbox:PointsOfInterest] [spid excl, process, begin] PageChange: page=23 size=50 pages=23 total=1138
+2026-12-20 03:17:10.259 Sp MacToolboxApp[17667:43b793] [com.sysbox.sysbox:PointsOfInterest] [spid excl, process,   end] PageChange

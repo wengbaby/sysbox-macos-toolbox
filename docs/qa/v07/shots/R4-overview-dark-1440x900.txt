@@ -1,0 +1,14 @@
+tag: R4-overview-dark
+file: docs/qa/v07/shots/R4-overview-dark-1440x900.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 03:12:50
+window_requested: 1440x900
+capture_pixels: 1180x1050
+scale: 2x（像素判据需×2）
+page_state: none
+sidebar: expanded
+mode: demo
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: 6f9d95107dfa572301be8ab7e0a18fa069b3c685777fcfaf1137a9913eb40bc4
+captured_at: 2026-12-20 03:18:47 CST

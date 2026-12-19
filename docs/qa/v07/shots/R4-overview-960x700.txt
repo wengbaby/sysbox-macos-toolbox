@@ -1,0 +1,14 @@
+tag: R4-overview
+file: docs/qa/v07/shots/R4-overview-960x700.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 03:12:50
+window_requested: 960x700
+capture_pixels: 960x700
+scale: 1x
+page_state: none
+sidebar: expanded
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: e457a7462cdd940074ec469f255356d03b2e111277562d75c3d9b23ff4370ae9
+captured_at: 2026-12-20 03:14:51 CST

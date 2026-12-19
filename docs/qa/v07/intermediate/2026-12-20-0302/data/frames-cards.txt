@@ -1,0 +1,49 @@
+# 三档 × 两态（2026-12-20 03:05:16）pid=6204
+[1440 x 900 expanded] FAIL 未找到卡片：CPU 使用率
+[1440 x 900 expanded] # cards  /Users/wpc/code/deepseek-harness/mac工具箱/docs/qa/v07/data/ax-overview-1440x900.txt  window=(30, 30, 1440, 900)
+[1440 x 900 expanded] name               x     y     w     h   right  bottom
+[1440 x 900 expanded] 内存使用             576   206   274   179     850     385
+[1440 x 900 expanded] 磁盘使用             866   206   273   179    1139     385
+[1440 x 900 expanded] 网络吞吐            1155   206   274   179    1429     385
+[1440 x 900 expanded] 宽=273..274 极差=1  高=179..179 极差=0  顶边极差=0 底边极差=0  tol=1
+[1440 x 900 expanded] FAIL
+[1180 x 760 expanded] FAIL 未找到卡片：CPU 使用率
+[1180 x 760 expanded] # cards  /Users/wpc/code/deepseek-harness/mac工具箱/docs/qa/v07/data/ax-overview-1180x760.txt  window=(30, 30, 1180, 760)
+[1180 x 760 expanded] name               x     y     w     h   right  bottom
+[1180 x 760 expanded] 内存使用             511   206   209   179     720     385
+[1180 x 760 expanded] 磁盘使用             736   206   208   179     944     385
+[1180 x 760 expanded] 网络吞吐             960   206   209   179    1169     385
+[1180 x 760 expanded] 宽=208..209 极差=1  高=179..179 极差=0  顶边极差=0 底边极差=0  tol=1
+[1180 x 760 expanded] FAIL
+[960 x 700 expanded] FAIL 未找到卡片：CPU 使用率
+[960 x 700 expanded] # cards  /Users/wpc/code/deepseek-harness/mac工具箱/docs/qa/v07/data/ax-overview-960x700.txt  window=(30, 30, 960, 700)
+[960 x 700 expanded] name               x     y     w     h   right  bottom
+[960 x 700 expanded] 内存使用             626   221   323   179     949     400
+[960 x 700 expanded] 磁盘使用             286   416   324   179     610     595
+[960 x 700 expanded] 网络吞吐             626   416   323   179     949     595
+[960 x 700 expanded] 宽=323..324 极差=1  高=179..179 极差=0  顶边极差=195 底边极差=195  tol=1
+[960 x 700 expanded] FAIL
+[1440 x 900 collapsed] FAIL 未找到卡片：CPU 使用率
+[1440 x 900 collapsed] # cards  /Users/wpc/code/deepseek-harness/mac工具箱/docs/qa/v07/data/ax-overview-1440x900-collapsed.txt  window=(30, 30, 1440, 900)
+[1440 x 900 collapsed] name               x     y     w     h   right  bottom
+[1440 x 900 collapsed] 内存使用             450   206   316   179     766     385
+[1440 x 900 collapsed] 磁盘使用             782   206   315   179    1097     385
+[1440 x 900 collapsed] 网络吞吐            1113   206   316   179    1429     385
+[1440 x 900 collapsed] 宽=315..316 极差=1  高=179..179 极差=0  顶边极差=0 底边极差=0  tol=1
+[1440 x 900 collapsed] FAIL
+[1180 x 760 collapsed] FAIL 未找到卡片：CPU 使用率
+[1180 x 760 collapsed] # cards  /Users/wpc/code/deepseek-harness/mac工具箱/docs/qa/v07/data/ax-overview-1180x760-collapsed.txt  window=(30, 30, 1180, 760)
+[1180 x 760 collapsed] name               x     y     w     h   right  bottom
+[1180 x 760 collapsed] 内存使用             385   206   251   179     636     385
+[1180 x 760 collapsed] 磁盘使用             652   206   250   179     902     385
+[1180 x 760 collapsed] 网络吞吐             918   206   251   179    1169     385
+[1180 x 760 collapsed] 宽=250..251 极差=1  高=179..179 极差=0  顶边极差=0 底边极差=0  tol=1
+[1180 x 760 collapsed] FAIL
+[960 x 700 collapsed] FAIL 未找到卡片：CPU 使用率
+[960 x 700 collapsed] # cards  /Users/wpc/code/deepseek-harness/mac工具箱/docs/qa/v07/data/ax-overview-960x700-collapsed.txt  window=(30, 30, 960, 700)
+[960 x 700 collapsed] name               x     y     w     h   right  bottom
+[960 x 700 collapsed] 内存使用             330   206   196   179     526     385
+[960 x 700 collapsed] 磁盘使用             541   206   196   179     737     385
+[960 x 700 collapsed] 网络吞吐             753   206   196   179     949     385
+[960 x 700 collapsed] 宽=196..196 极差=0  高=179..179 极差=0  顶边极差=0 底边极差=0  tol=1
+[960 x 700 collapsed] FAIL

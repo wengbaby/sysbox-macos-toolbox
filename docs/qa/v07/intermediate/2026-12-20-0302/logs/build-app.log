@@ -1,0 +1,17 @@
+==> [1/5] swift build -c release
+Building for production...
+[0/5] Write sources
+[2/5] Write swift-version--58304C5D6DBC2206.txt
+[4/6] Compiling MacToolboxCore AuditLogger.swift
+[5/7] Compiling MacToolboxApp SBCharts.swift
+[5/7] Write Objects.LinkFileList
+[6/7] Linking MacToolboxApp
+Build of product 'MacToolboxApp' complete! (63.89s)
+==> [2/5] 组装 /Users/wpc/code/deepseek-harness/mac工具箱/build/MacToolbox.app
+==> [3/5] 编译 Asset Catalog（若存在）
+    Asset Catalog 已编译
+==> [4/5] 生成隐私清单 PrivacyInfo.xcprivacy
+==> [5/5] 代码签名（identity: -）
+    签名校验通过
+✅ 构建完成：/Users/wpc/code/deepseek-harness/mac工具箱/build/MacToolbox.app
+   启动：open "/Users/wpc/code/deepseek-harness/mac工具箱/build/MacToolbox.app"

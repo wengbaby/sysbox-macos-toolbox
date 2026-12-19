@@ -1,0 +1,8 @@
+# R1.5 滚动取证尝试（t9 构建，全部后台）
+## AXScrollDownByPage（对最宽 AXScrollArea，6 次）
+结果：ok=0/6 → 动作未被接受；总览地标「系统状态」y 恒为 421
+## AXScrollToVisible（对低于视口元素「在进程页查看全部」）
+结果：result=0，但元素 y 恒为 902、系统状态 y 恒为 421 → 内容未滚动
+## postToPid 滚轮（200px×8 lines，位置=内容区中心 866,506）
+结果：地标 y 不变 → 后台投递的滚轮事件被 App 忽略
+## 结论：后台无法滚动 → R1.5/R3.2 记未验证，用代码证据替代（SBPageHeader offset>4pt / 分页栏在 ScrollView 外）

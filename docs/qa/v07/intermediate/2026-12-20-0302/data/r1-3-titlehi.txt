@@ -1,0 +1,2 @@
+# 标题高亮检查: docs/qa/v07/shots/R1-page-1-总览-1440x900.png (1440x900) band=[248,620)x[8,46) canvas=(241, 240, 236) minRun=48 delta=10
+PASS: 标题带只有一种底色

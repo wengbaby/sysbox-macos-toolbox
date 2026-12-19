@@ -1,0 +1,14 @@
+tag: R1-page-2-进程
+file: docs/qa/v07/shots/R1-page-2-进程-1440x900.png
+version: 0.7.0 (build 3)
+build_time: 2026-12-20 03:12:50
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: none
+sidebar: expanded
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: 7db2375b124ccf401e5e91ff40204cdda46045f3160f290ca812ed729a8501d5
+captured_at: 2026-12-20 03:13:55 CST

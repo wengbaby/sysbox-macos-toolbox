@@ -1,0 +1,4 @@
+# R5.1/R5.2 窗口（-ApplePersistenceIgnoreState YES 干净启动，pid 6204）
+首启 1440x900（PASS，±2 内）
+请求 900x600 → 实际 960x700（最小窗夹紧 PASS）
+恢复 1440x900 → 1440x900

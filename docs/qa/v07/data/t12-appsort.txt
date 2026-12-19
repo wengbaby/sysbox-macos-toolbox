@@ -1,0 +1,13 @@
+AXButton	按应用排序	298	144	35	14
+AXButton	抖音 Helper (GPU)，PID 5070	286	329	1143	32
+AXButton	抖音 Helper，PID 5071	286	361	1143	32
+行数: 10
+前 8 个应用名: ['抖音', '抖音', '抖音', '抖音', '抖音', '抖音', '抖音', '抖音']
+应用升序成立: False
+AXButton	-zsh，PID 27378	286	169	1143	32
+AXButton	-zsh，PID 27405	286	201	1143	32
+before header(按应用排序): ('升序', '进程所属应用：App 名优先，取不到时回退可执行名；点击按应用名排序')
+after  header(按应用排序): ('降序', '进程所属应用：App 名优先，取不到时回退可执行名；点击按应用名排序')
+AXButton	zerotier-one，PID 519	286	167	1143	32
+AXButton	ZeroTier，PID 808	286	199	1143	32
+按应用排序» value=«升序» help=«进程所属应用：App 名优先，取不到时回退可执行名；点击按应用名排序» [298,144 35x14] actions=["AXPress"]

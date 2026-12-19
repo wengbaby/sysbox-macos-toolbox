@@ -1,0 +1,7 @@
+## R2 二级头组件（44pt，5 页）
+   2 Sources/MacToolboxApp/Features/Access/AccessAuditView.swift
+   3 Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift
+   2 Sources/MacToolboxApp/Features/Network/NetworkView.swift
+   2 Sources/MacToolboxApp/Features/Processes/ProcessesView.swift
+   2 Sources/MacToolboxApp/Features/Tools/ToolsView.swift
+99:        .frame(height: 44)
