@@ -403,11 +403,11 @@ struct SettingsView: View {
     private var notificationsTab: some View {
         VStack(alignment: .leading, spacing: SBSpace.s5) {
             settingsGroup("通知") {
-                hintRow("应用内 Toast", "所有动作结果通过应用内 Toast 反馈：成功 4 s、带动作 / 警告 6 s、错误不自动消失")
+                hintRow("应用内 Toast", "所有动作结果通过应用内 Toast 反馈：成功 \(Int(SBToastTiming.success)) s、带动作 / 警告 \(Int(SBToastTiming.warning)) s、错误不自动消失")
                 SBDivider(inset: 14)
                 hintRow("系统通知权限", "当前版本不请求系统通知授权，不发送系统级通知")
                 SBDivider(inset: 14)
-                hintRow("资源阈值提醒", "高 CPU / 高功耗阈值通知为后续版本功能（PR-06），默认关闭")
+                hintRow("资源阈值提醒", "高 CPU / 高功耗阈值通知将在后续版本提供；当前默认关闭，不发送系统通知")
             }
             SBInlineBanner(kind: .info, title: "零遥测",
                            message: "SysBox 不上报任何使用数据；通知仅来自本机采样与本地动作结果。")
@@ -521,25 +521,14 @@ struct SettingsView: View {
                     .foregroundStyle(SBColor.text.secondary)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, SBSpace.s5)
+            .padding(.vertical, SBSpace.s3)
             .background(SBColor.bg.surface, in: RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous))
             .overlay(alignment: .topTrailing) {
                 DotGridBackground().frame(width: 96, height: 72).clipShape(RoundedRectangle(cornerRadius: SBRadius.md)).padding(SBSpace.s3).allowsHitTesting(false)
             }
             .overlay(RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous).strokeBorder(SBColor.border.hairline, lineWidth: 1))
 
-            settingsGroup("定位与边界") {
-                hintRow("只读优先", "所有监控默认只读；纯读取不弹授权、不留痕")
-                SBDivider(inset: 14)
-                hintRow("可逆写入", "代理/DNS/启动项写操作先展示影响清单与回滚方式；修改前保存快照；成功以独立回读为准")
-                SBDivider(inset: 14)
-                hintRow("不做的事", "不提供通用 Shell、不静默提权、不写入 SMC/风扇/充电阈值、不做代理测速或 VPN 客户端")
-            }
-            settingsGroup("许可与致谢") {
-                hintRow("界面", "SF Symbols 与系统字体；图表、品牌 Pulse Mark 与空状态线稿均为 SwiftUI 原生绘制")
-                SBDivider(inset: 14)
-                hintRow("设计语言", "精密仪表台 The Instrument Bench · 暖纸白 / 阳极氧化石墨 / 校准琥珀 / 磷光青")
-            }
+            // 演示模式贴近首屏：无需滚动即可看到分组标题与开关（R-06）。
             settingsGroup("演示与走查") {
                 settingsRow(title: "演示模式（只读示例数据）", subtitle: "展示确定性的示例进程 / 代理方案 / Wi-Fi / 审计数据；不读取、不写入真实系统，所有写操作都会被拒绝并说明。") {
                     SBToggle(title: "演示模式", isOn: isDemoMode, showLabel: false) { newValue in
@@ -554,6 +543,18 @@ struct SettingsView: View {
                                message: "当前展示的是示例数据；关闭后立即恢复真实系统读数。") {
                     SBLinkButton(title: "关闭演示模式") { store.setDemoMode(false) }
                 }
+            }
+            settingsGroup("定位与边界") {
+                hintRow("只读优先", "所有监控默认只读；纯读取不弹授权、不留痕")
+                SBDivider(inset: 14)
+                hintRow("可逆写入", "代理/DNS/启动项写操作先展示影响清单与回滚方式；修改前保存快照；成功以独立回读为准")
+                SBDivider(inset: 14)
+                hintRow("不做的事", "不提供通用 Shell、不静默提权、不写入 SMC/风扇/充电阈值、不做代理测速或 VPN 客户端")
+            }
+            settingsGroup("许可与致谢") {
+                hintRow("界面", "SF Symbols 与系统字体；图表、品牌 Pulse Mark 与空状态线稿均为 SwiftUI 原生绘制")
+                SBDivider(inset: 14)
+                hintRow("设计语言", "精密仪表台 The Instrument Bench · 暖纸白 / 阳极氧化石墨 / 校准琥珀 / 磷光青")
             }
         }
     }

@@ -1,9 +1,15 @@
 // SBToast.swift — Toast 中心 / 宿主 / 视图（DESIGN-SYSTEM §6.9；MOTION-SPEC §4.8）
-// 规则：最多 3 条；成功/信息 4 s，警告与带动作 6 s；错误不自动消失；hover 暂停计时；同 key 合并更新；不抢焦点。
+// 规则：最多 3 条；成功/信息 4 s，警告与带动作 8 s；错误不自动消失；hover 暂停计时；同 key 合并更新；不抢焦点。
 
 import SwiftUI
 import Observation
 import AppKit
+
+/// Toast 自动消失时长（文案与实现共用，避免再次漂移）。
+enum SBToastTiming {
+    static let success: TimeInterval = 4
+    static let warning: TimeInterval = 8
+}
 
 enum SBToastKind {
     case success, info, warning, error
@@ -61,9 +67,9 @@ final class SBToastCenter {
         let resolvedDuration: TimeInterval?
         if let duration { resolvedDuration = duration }
         else if kind == .error { resolvedDuration = nil }
-        else if actionTitle != nil { resolvedDuration = 8 }
-        else if kind == .warning { resolvedDuration = 8 }
-        else { resolvedDuration = 4 }
+        else if actionTitle != nil { resolvedDuration = SBToastTiming.warning }
+        else if kind == .warning { resolvedDuration = SBToastTiming.warning }
+        else { resolvedDuration = SBToastTiming.success }
 
         if let mergeKey, let idx = toasts.firstIndex(where: { $0.mergeKey == mergeKey }) {
             let id = toasts[idx].id

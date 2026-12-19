@@ -117,10 +117,11 @@ struct NetworkInterfacesTab: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 if let first = iface.ipv4Addresses.first {
-                    Text("/\(first.netmask)")
+                    Text("/\(cidrSuffix(first.netmask))")
                         .font(SBFont.caption)
                         .foregroundStyle(SBColor.text.tertiary)
                         .lineLimit(1)
+                        .help("掩码 \(first.netmask)（CIDR /\(cidrSuffix(first.netmask))）")
                 }
                 Spacer(minLength: 0)
                 Text(connected ? "已连接" : (iface.isUp ? "Up · 无 IP" : "未连接"))
@@ -133,12 +134,15 @@ struct NetworkInterfacesTab: View {
                 SBKVRow(label: "MAC", value: iface.macAddress ?? "—", labelWidth: 64)
                 SBKVRow(label: "IPv6", value: iface.ipv6Addresses.isEmpty ? "—" : iface.ipv6Addresses.map { $0.address }.joined(separator: "  "), labelWidth: 64, selectable: false)
                 if iface.ipv4Addresses.count > 1 {
-                    SBKVRow(label: "其他 IPv4", value: iface.ipv4Addresses.dropFirst().map { "\($0.address)/\($0.netmask)" }.joined(separator: "  "), labelWidth: 64, selectable: false)
+                    SBKVRow(label: "其他 IPv4",
+                            value: iface.ipv4Addresses.dropFirst().map { "\($0.address)/\(cidrSuffix($0.netmask))" }.joined(separator: "  "),
+                            labelWidth: 64, selectable: false)
+                        .help("原始掩码：" + iface.ipv4Addresses.dropFirst().map(\.netmask).joined(separator: "、"))
                 }
             }
             HStack(spacing: SBSpace.s2) {
                 SBButton(title: "复制 IP", systemImage: "doc.on.doc", kind: .ghost, size: .small, isEnabled: iface.primaryIPv4 != nil) {
-                    let text = iface.ipv4Addresses.map { "\(iface.name) \($0.address)/\($0.netmask)" }.joined(separator: "\n")
+                    let text = iface.ipv4Addresses.map { "\(iface.name) \($0.address)/\(cidrSuffix($0.netmask))" }.joined(separator: "\n")
                     sbCopyToPasteboard(text.isEmpty ? iface.name : text)
                     toasts.show(kind: .info, title: "已复制接口地址", message: text.isEmpty ? iface.name : text, mergeKey: "copy-ip")
                 }
@@ -163,6 +167,26 @@ struct NetworkInterfacesTab: View {
     }
 
     @Environment(\.colorScheme) private var colorScheme
+
+    /// 点分十进制掩码 → CIDR 前缀长度；非法/非连续掩码原样返回。
+    private func cidrSuffix(_ netmask: String) -> String {
+        let octets = netmask.split(separator: ".").compactMap { Int($0) }
+        guard octets.count == 4, octets.allSatisfy({ (0...255).contains($0) }) else { return netmask }
+        var bits = 0
+        var sawZero = false
+        for octet in octets {
+            for shift in stride(from: 7, through: 0, by: -1) {
+                let bit = (octet >> shift) & 1
+                if bit == 1 {
+                    if sawZero { return netmask }
+                    bits += 1
+                } else {
+                    sawZero = true
+                }
+            }
+        }
+        return "\(bits)"
+    }
 }
 
 // MARK: - 流量

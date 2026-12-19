@@ -936,7 +936,8 @@ struct ProcessRow: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(sample.name)，PID \(sample.pid)")
+        // 用 String 拼接而不是 LocalizedStringKey 插值：后者会给 Int 加千分位，与表格口径不一致。
+        .accessibilityLabel(sample.name + "，PID " + String(sample.pid))
         .accessibilityValue(accessibilitySummary)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }

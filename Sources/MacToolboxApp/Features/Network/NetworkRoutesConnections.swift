@@ -311,6 +311,7 @@ struct NetworkConnectionsTab: View {
         .padding(.horizontal, SBSpace.s3)
         .frame(height: 32)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(binding.protocolName) \(binding.address):\(binding.port)，\(binding.command)，PID \(binding.pid)，用户 \(binding.user)")
+        .accessibilityLabel(binding.protocolName + " " + binding.address + ":" + String(binding.port)
+                            + "，" + binding.command + "，PID " + String(binding.pid) + "，用户 " + binding.user)
     }
 }

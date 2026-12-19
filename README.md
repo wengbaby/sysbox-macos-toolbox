@@ -2,6 +2,8 @@
 
 > **看清系统，再动手。**  
 > 一款 macOS 14+ 原生 SwiftUI 系统工具箱：把开机启动项、进程、系统代理、Wi-Fi、网络与常用系统动作收进一个界面。
+>
+> GitHub：https://github.com/wengbaby/sysbox-macos-toolbox
 
 ![总览](docs/screenshots/overview.png)
 
@@ -45,8 +47,8 @@ open /Applications/SysBox.app
 要求：macOS 14+、Xcode 15+ / Swift 6 工具链。
 
 ```bash
-git clone <repo>
-cd mac工具箱
+git clone https://github.com/wengbaby/sysbox-macos-toolbox.git
+cd sysbox-macos-toolbox
 swift build
 swift test
 bash scripts/build_app.sh       # 生成 build/MacToolbox.app
@@ -72,13 +74,13 @@ Release / Apple M2 Max / macOS 26.5.2 / 前台无交互：
 
 | 场景 | 实测 |
 |---|---:|
-| 总览前台 CPU（2s 采样） | **mean 2.65%**（median 2.2%，max 4.0%） |
-| 进程页前台 CPU | **mean 4.83%**（max 7.4%） |
-| 窗口遮挡 / 隐藏 | **0.00–0.10%** |
-| Physical Footprint | **61 MB 冷启 / 111 MB 进程页稳态** |
+| 总览前台 CPU（2s 采样） | **mean 2.30%**（median 2.0%，max 4.2%） |
+| 进程页前台 CPU | **mean 2.96%**（max 4.8%） |
+| 窗口遮挡 / 隐藏 | **mean 0.01%** |
+| Physical Footprint | **98 MB**（peak 105 MB） |
 | 冷启动首帧 | **0.36 s**（中位） |
 
-详细数据与复跑方法见 [docs/qa-rerun-report.md](docs/qa-rerun-report.md)。
+详细数据与复跑方法见 [docs/qa-polish-report.md](docs/qa-polish-report.md)。
 
 ## 已知限制（v0.5.0）
 
@@ -97,7 +99,10 @@ Release / Apple M2 Max / macOS 26.5.2 / 前台无交互：
 | [业务架构](docs/architecture-business.md) | 边界、功能域、权限模型、降级矩阵 |
 | [技术架构](docs/architecture-technical.md) | Swift 分层、并发、安全、API、测试策略 |
 | [设计系统](docs/design-system.md) / [动效规范](docs/motion-spec.md) | 视觉令牌、组件、动效时长/曲线 |
-| [QA 报告](docs/qa-report.md) / [复验报告](docs/qa-rerun-report.md) | 首轮缺陷与修复后 Release Gate |
+| [QA 报告](docs/qa-report.md) / [复验报告](docs/qa-rerun-report.md) / [最终回归](docs/qa-polish-report.md) | 首轮缺陷、修复后 Release Gate 与二次打磨回归 |
+| [功能细化增量 PRD](docs/2026-12-19-sysbox-feature-refinement.md) | 产品经理与 Gemini 四轮打磨的 45 条缺口、14 条可落地增量 |
+| [Gemini 视觉评审 1](docs/2026-12-19-sysbox-gemini-visual-review.md) / [2](docs/2026-12-19-sysbox-gemini-visual-review-2.md) | 10 屏 + 设置/浮层/深色逐屏 UI/UX 评审 |
+| [Ponytail 全仓审计](docs/2026-12-19-sysbox-ponytail-audit.md) | Gemini 按 Ponytail 口径的全仓安全/正确性/性能审计 |
 | [设计验收](docs/design-review.md) / [复核](docs/design-review-rerun.md) | UI 走查与 P1 关闭 |
 | [Gemini 评审](docs/2026-12-19-sysbox-gemini-design-tech-review.md) / [性能诊断](docs/2026-12-19-sysbox-gemini-performance-review.md) | 外部专家评审与优化方案 |
 

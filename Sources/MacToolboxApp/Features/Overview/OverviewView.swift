@@ -198,7 +198,8 @@ struct OverviewView: View {
 
     private var netFooter: String {
         let iface = snap.defaultRoute.map { "\($0.interfaceName) 默认路由" } ?? "系统总吞吐"
-        return "\(iface) · 显示 \(snap.displayedInterfaceCount) / 共 \(snap.interfaceCount) 个接口"
+        // 1180 pt 下页脚只有 ~170 pt：缩短为「22/30 接口 · en0 默认路由」，避免省略号吞掉口径。
+        return "\(snap.displayedInterfaceCount)/\(snap.interfaceCount) 接口 · \(iface)"
     }
 
     // MARK: - 系统状态
@@ -458,7 +459,7 @@ struct OverviewView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(SBRowHoverButtonStyle())
-                        .accessibilityLabel("\(sample.name)，PID \(sample.pid)")
+                        .accessibilityLabel(sample.name + "，PID " + String(sample.pid))
                         .accessibilityValue("CPU \(SBFormat.percent(sample.cpuPercent))，内存 \(SBFormat.bytes(Double(sample.memoryBytes)))")
                     }
                 }
