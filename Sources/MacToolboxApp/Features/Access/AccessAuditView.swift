@@ -41,9 +41,19 @@ struct AccessAuditView: View {
     }
 
     var body: some View {
-        SBPageScroll(spacing: SBSpace.s4) {
-            permissionSection
-            auditSection
+        VStack(spacing: 0) {
+            // 二级头（44 pt，R2.2）：权限中心说明 + 重新检测（统一组件 SBPageSubheader）。
+            SBPageSubheader {
+                SBSubheaderText(text: "权限中心 · 隐私授权独立于写入权限分级；状态来自本机探测，打开系统设置后返回会自动刷新")
+            } right: {
+                SBButton(title: "重新检测", systemImage: "arrow.clockwise", kind: .ghost, size: .small) {
+                    sbRun { await store.refreshPermissions() }
+                }
+            }
+            SBPageScroll(spacing: SBSpace.s4) {
+                permissionSection
+                auditSection
+            }
         }
         .task {
             guard !didLoad else { return }
@@ -78,15 +88,6 @@ struct AccessAuditView: View {
 
     private var permissionSection: some View {
         VStack(alignment: .leading, spacing: SBSpace.s3) {
-            HStack(alignment: .firstTextBaseline) {
-                SBOverlineText(text: "权限中心")
-                Text("隐私授权独立于写入权限分级；状态来自本机探测，打开系统设置后返回会自动刷新")
-                    .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
-                Spacer()
-                SBButton(title: "重新检测", systemImage: "arrow.clockwise", kind: .ghost, size: .small) {
-                    sbRun { await store.refreshPermissions() }
-                }
-            }
             // 2×2 对称网格：避免 3+1 孤立行与长标题（管理员助手 / 过渡态）被裁切。
             LazyVGrid(columns: [GridItem(.flexible(), spacing: SBSpace.s4), GridItem(.flexible(), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
                 locationCard

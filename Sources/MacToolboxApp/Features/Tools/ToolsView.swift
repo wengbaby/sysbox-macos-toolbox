@@ -53,18 +53,13 @@ struct ToolsView: View {
         }
     }
 
+    /// 二级头（44 pt，R2.2）：左侧白名单说明，右侧 4 个分段 + 刷新（统一组件 SBPageSubheader）。
     private var topBar: some View {
-        HStack(spacing: SBSpace.s3) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("系统工具 · \(app.toolsTab.rawValue)")
-                    .font(SBFont.section)
-                    .foregroundStyle(SBColor.text.primary)
-                Text("白名单动作封闭集 · 每个动作执行后写入本地审计")
-                    .font(SBFont.caption)
-                    .foregroundStyle(SBColor.text.tertiary)
-            }
-            Spacer(minLength: SBSpace.s2)
-            SBSegmentedTabs(options: ToolsTab.allCases.map { SBSegmentedOption(id: $0, title: $0.rawValue, systemImage: $0.symbol) }, selection: tabBinding)
+        SBPageSubheader {
+            SBSubheaderText(text: "白名单动作封闭集 · 每个动作执行后写入本地审计")
+        } right: {
+            // 960 宽下图标+四段文字会挤压成「快捷…」；页内分段统一纯文字，与网络页一致。
+            SBSegmentedTabs(options: ToolsTab.allCases.map { SBSegmentedOption(id: $0, title: $0.rawValue) }, selection: tabBinding)
             SBIconButton(systemImage: "arrow.clockwise", label: "刷新系统工具数据", help: "重新读取磁盘、电池、系统信息与动作状态（⌘R）") {
                 sbRun {
                     await store.refreshSystem()
@@ -72,9 +67,6 @@ struct ToolsView: View {
                 }
             }
         }
-        .padding(.horizontal, SBSpace.s6)
-        .padding(.top, SBSpace.s4)
-        .padding(.bottom, SBSpace.s3)
     }
 }
 

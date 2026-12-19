@@ -89,7 +89,7 @@ func sbAppBundlePath(in path: String?) -> String? {
 /// 应用图标：命中缓存即时显示，未命中先显示 SF Symbol，后台读完自动替换。
 struct SBAppIcon: View {
     var bundlePath: String?
-    var symbol: String = "app"
+    var symbol: String = "app.fill"
     var size: CGFloat = 18
 
     @State private var image: NSImage?

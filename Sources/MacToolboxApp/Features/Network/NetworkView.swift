@@ -52,18 +52,11 @@ struct NetworkPageView: View {
         }
     }
 
+    /// 二级头（44 pt，R2.2）：左侧接口/路由摘要，右侧 6 个分段 + 刷新（统一组件 SBPageSubheader）。
     private var topBar: some View {
-        HStack(spacing: SBSpace.s3) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("网络 · \(store.defaultRoute?.interfaceName ?? "—")")
-                    .font(SBFont.section)
-                    .foregroundStyle(SBColor.text.primary)
-                    .lineLimit(1)
-                Text("\(store.interfaces.count) 个接口 · \(store.routes.count) 条路由 · 网关 \(store.defaultRoute?.gateway ?? "—")")
-                    .font(SBFont.caption)
-                    .foregroundStyle(SBColor.text.tertiary)
-            }
-            Spacer(minLength: SBSpace.s2)
+        SBPageSubheader {
+            SBSubheaderText(text: "\(store.defaultRoute?.interfaceName ?? "—") · \(store.interfaces.count) 个接口 · \(store.routes.count) 条路由 · 网关 \(store.defaultRoute?.gateway ?? "—")")
+        } right: {
             // 6 个 tab 在 940 pt 内容宽度下会挤掉首项（QA D-06）：去掉图标、只保留短标题。
             SBSegmentedTabs(options: NetworkTab.allCases.map { SBSegmentedOption(id: $0, title: $0.rawValue) }, selection: tabBinding)
             SBIconButton(systemImage: "arrow.clockwise", label: "刷新网络信息", help: "重新读取接口、路由、连接与 DNS（⌘R）") {
@@ -74,8 +67,5 @@ struct NetworkPageView: View {
                 }
             }
         }
-        .padding(.horizontal, SBSpace.s6)
-        .padding(.top, SBSpace.s4)
-        .padding(.bottom, SBSpace.s3)
     }
 }

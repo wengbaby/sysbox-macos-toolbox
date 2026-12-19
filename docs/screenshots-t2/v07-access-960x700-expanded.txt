@@ -1,0 +1,5 @@
+file: v07-access-960x700-expanded.png
+page: access · sidebar=expanded · 取证方式=后台（AXPress + kAXSizeAttribute + screencapture -l，无前台激活）
+window frame: 30,30 960x700（请求 960x700；960 档被最小窗 960×700 钳制）
+pixels: w=960,h=700
+build: SysBox v0.7.0 · t6 二级头统一 · 2026-12-20 01:41:36

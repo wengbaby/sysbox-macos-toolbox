@@ -106,7 +106,7 @@ func sbProcessSymbol(for name: String) -> String {
         return "terminal"
     }
     if n.contains("finder") { return "face.smiling" }
-    return "app"
+    return "app.fill"
 }
 
 /// 审计模块名去掉内部编号前缀（如「D1 启动项」→「启动项」），仅用于展示。

@@ -118,3 +118,45 @@
 | `Features/LaunchItems/LaunchItemsView.swift` | `controlsBar` → 两条 44 pt 行（来源说明+分段+刷新 / chips+搜索）；筛选与排序改快照 `rows`（body 不再遍历 940+ 行）；chip 计数一次遍历；行内加 18×18 图标；PID 改 `Text(verbatim:)`（修 v0.6 遗留的「85,165」千分位） |
 
 > `Features/Overview/OverviewView.swift`、`Features/WiFi/WiFiView.swift`、`Features/Shared/FeatureComponents.swift` 的改动属于 t3（并发写入），不在本任务内。
+
+---
+
+## 5. t6 追加：网络 / 系统工具 / 权限与审计 二级头统一 44 pt（R2.2 收口）
+
+| 项 | 内容 |
+|---|---|
+| 任务 | t6 · attempt 1 |
+| 改动文件 | `Features/Network/NetworkView.swift`、`Features/Tools/ToolsView.swift`、`Features/Access/AccessAuditView.swift`（仅这三个） |
+| 取证方式 | **后台**：AXPress 切页 + `kAXSizeAttribute` 改尺寸 + `screencapture -l <CGWindowID>`；全程未激活窗口、未注入键盘/鼠标 |
+
+### 5.1 几何（AX，窗口 30,30 · 侧栏 232 · 内容左缘 262）
+
+| 页面 | 说明文本 | 首个分段 | 刷新按钮 | 行高推断 |
+|---|---|---|---|---|
+| 网络 | 286,97 250×14 | 1106,91 50×26 | 1418,90 28×28 | 文本中心 104 → 44；分段容器 89 → 52+(44−30)/2 |
+| 系统工具 | 286,97 242×14 | 1094,91 93×26 | 1418,90 28×28 | 同上 |
+| 权限与审计 | 286,97 461×14 | —（无分段） | 「重新检测」在右槽 | 同上 |
+
+- 左缘 286 = 内容左缘 262 + **24** ✓；刷新右缘 1446 = 窗口右缘 1470 − **24** ✓。
+- 与进程/启动项同一组件 `SBPageSubheader`（44 pt / 左右 24），三页内容与操作均未改动：
+  - 网络：`en0 · N 个接口 · M 条路由 · 网关 X`（原两行标题合并为单行说明，`网络` 标题不再重复）+ 6 分段 + 刷新
+  - 系统工具：`白名单动作封闭集 · 每个动作执行后写入本地审计` + 4 分段 + 刷新
+  - 权限与审计：`权限中心 · 隐私授权独立于写入权限分级；…自动刷新` + 「重新检测」（页头 52 pt 保持不变，`权限中心` 由页内 overline 移到二级头说明）
+
+### 5.2 截图（后台）
+
+| 文件 | 尺寸 |
+|---|---|
+| `v07-network-1440x900-expanded.png` / `v07-network-960x700-expanded.png` | 1440×900 / 960×700 |
+| `v07-tools-1440x900-expanded.png` / `v07-tools-960x700-expanded.png` | 1440×900 / 960×700 |
+| `v07-access-1440x900-expanded.png` / `v07-access-960x700-expanded.png` | 1440×900 / 960×700 |
+
+每张配同名 `.txt` 铭牌（含取证方式与窗口帧）。
+
+### 5.3 门禁（t6 复跑）
+
+| 门禁 | 结果 |
+|---|---|
+| `swift build -c release --product MacToolboxApp` | 0 warning |
+| `swift test` | 142 / 0 failures |
+| 改动范围 | `git status` 仅上述 3 个源文件（无其他页面、无 git commit） |
