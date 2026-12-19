@@ -51,6 +51,25 @@ struct SBKVRow: View {
     }
 }
 
+// MARK: - 可用宽度测量（macOS 14 没有容器查询，卡片列数按实测宽度切换）
+
+private struct SBWidthPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+extension View {
+    /// 把自身可用宽度写回 binding；宽度不变时不会触发额外布局。
+    func sbMeasureWidth(into width: Binding<CGFloat>) -> some View {
+        background {
+            GeometryReader { proxy in
+                Color.clear.preference(key: SBWidthPreferenceKey.self, value: proxy.size.width)
+            }
+        }
+        .onPreferenceChange(SBWidthPreferenceKey.self) { width.wrappedValue = $0 }
+    }
+}
+
 /// 卡片内的小分区标题（Overline + 可选计数）。
 struct SBSubHeading: View {
     let text: String

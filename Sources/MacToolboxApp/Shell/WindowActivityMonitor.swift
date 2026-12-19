@@ -133,17 +133,39 @@ final class WindowActivityMonitor {
     }
 }
 
-/// 零尺寸 NSViewRepresentable：拿到 SwiftUI 主窗口的 NSWindow（viewDidMoveToWindow / update 时回调）。
+/// 零尺寸 NSViewRepresentable：拿到 SwiftUI 主窗口的 NSWindow。
+/// 回调挂在 `viewDidMoveToWindow` 上——只在视图真正进入窗口后上报一次有效窗口，
+/// 不依赖「第一次 update 时窗口是否已就绪」（早期版本因此在根视图换壳后拿不到窗口）。
 struct WindowAccessor: NSViewRepresentable {
     let onWindow: (NSWindow?) -> Void
 
     func makeNSView(context: Context) -> NSView {
-        let view = NSView(frame: .zero)
-        DispatchQueue.main.async { onWindow(view.window) }
+        let view = WindowProbeView()
+        view.onWindow = onWindow
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        DispatchQueue.main.async { onWindow(nsView.window) }
+        guard let probe = nsView as? WindowProbeView else { return }
+        probe.onWindow = onWindow
+        probe.report()
+    }
+
+    final class WindowProbeView: NSView {
+        var onWindow: ((NSWindow?) -> Void)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            report()
+        }
+
+        /// 移动到新窗口的那一刻窗口尺寸可能仍在布局，回调推迟到下一个运行循环。
+        func report() {
+            guard window != nil else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.onWindow?(self.window)
+            }
+        }
     }
 }

@@ -72,6 +72,9 @@ final class AppModel {
     var commandPaletteVisible = false
     var commandQuery = ""
 
+    /// 侧栏形态：true = 232 pt 文字侧栏，false = 64 pt 图标 rail（⌘⌥S 或页头按钮切换）。
+    var sidebarExpanded = true
+
     // 跨页跳转上下文
     var pendingProcessPID: Int32? = nil
     var networkTab: NetworkTab = .interfaces

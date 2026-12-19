@@ -1,6 +1,6 @@
 // SBPageHeader.swift — 内容区自定义 52 pt 页头 + 滚动探测（UI-REDESIGN §1）
 //
-// 背景：macOS 26 会给 NSToolbar / ToolbarItem.principal 自动注入 Liquid Glass 胶囊、动态高光，
+// 背景：macOS 26 会给 NSToolbar 的 principal 项自动注入 Liquid Glass 胶囊、动态高光，
 // 滚动时还会出现与标题脱节的随机横线。这里彻底移除 SwiftUI `.toolbar`，改由内容区自绘页头：
 // 左标题（+ 上下文徽章）、右搜索/刷新/权限；默认无横线，仅在内容区滚动离开顶部时显示 1 pt 分隔线。
 
@@ -83,9 +83,38 @@ struct SBPageHeader: View {
     }
 }
 
+/// 二级头（44 pt，验收矩阵 R2.2–R2.6）：左侧页面说明 / 路径，右侧页面级操作（分段、筛选、刷新）。
+/// 5 个有二级操作行的页面共用这一个组件，保证高度、左右 24 pt 内边距与控件基线完全一致。
+struct SBPageSubheader<Left: View, Right: View>: View {
+    @ViewBuilder var left: () -> Left
+    @ViewBuilder var right: () -> Right
+
+    var body: some View {
+        HStack(spacing: SBSpace.s2) {
+            left()
+            Spacer(minLength: SBSpace.s2)
+            right()
+        }
+        .padding(.horizontal, SBSpace.s6)
+        .frame(height: 44)
+    }
+}
+
+/// 二级头左侧的页面说明文案（11 pt tertiary，单行截断）。
+struct SBSubheaderText: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(SBFont.caption)
+            .foregroundStyle(SBColor.text.tertiary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+    }
+}
+
 /// 窗口拖动区：隐藏标题栏后，页头空白区域仍可拖动窗口（mouseDownCanMoveWindow）。
-struct WindowDragArea: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView { DragView() }
+struct WindowDragArea: NSViewRepresentable {    func makeNSView(context: Context) -> NSView { DragView() }
     func updateNSView(_ nsView: NSView, context: Context) {}
 
     private final class DragView: NSView {

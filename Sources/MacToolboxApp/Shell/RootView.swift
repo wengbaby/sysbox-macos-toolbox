@@ -1,4 +1,8 @@
-// RootView.swift — 应用壳层：NavigationSplitView + 自定义侧栏 + 工具栏 + 页宿 + Toast/命令面板（DESIGN-SYSTEM §5）
+// RootView.swift — 应用壳层：自定义侧栏（232 pt 文字 / 64 pt 图标 rail）+ 52 pt 页头 + 页宿 + Toast/命令面板
+//
+// v0.7 结构变更：不再用 NavigationSplitView——它的收起态会让侧栏整列消失，无法显示 64 pt rail。
+// 现在是 HStack：侧栏（展开 232 / 收起 64，⌘⌥S 或页头按钮切换）+ 内容区（52 pt 自绘页头 + 当前页）。
+// 交通灯由隐藏标题栏的窗口保留，侧栏顶部留 28 pt 安全区避让。
 //
 // 性能约束（QA D-01）：
 // ① 仅在渲染「当前页」，不再把所有访问过的页面以 opacity 0 保留在视图树中——否则每 2 s 的
@@ -16,11 +20,9 @@ struct RootView: View {
     @Environment(SBToastCenter.self) private var toasts
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     private var store: ToolboxStore { ToolboxStore.shared }
 
-    @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var didBootstrap = false
 
     // 低频镜像（避免观察整个 ToolboxStore）
@@ -33,25 +35,15 @@ struct RootView: View {
     @State private var headerScrolled = false
 
     var body: some View {
-        @Bindable var app = app
-        NavigationSplitView(columnVisibility: $columnVisibility) {
-            SidebarView(isDemoMode: isDemoMode,
-                        autoRefreshEnabled: settings.autoRefreshEnabled,
-                        refreshInterval: settings.refreshInterval,
-                        launchBadge: launchOrphans,
-                        accessBadge: accessBadge,
-                        onToggleSampling: toggleSampling)
-                .navigationSplitViewColumnWidth(min: 200, ideal: 232, max: 280)
-                // 内容顶到窗口上沿：页头与交通灯同一水平带（SidebarView 自行留 28 pt）。
-                .ignoresSafeArea(.container, edges: .top)
-        } detail: {
+        HStack(spacing: 0) {
+            sidebar
             detailContent
         }
-        .navigationSplitViewStyle(.balanced)
-        // 保留系统 toolbar 行（交通灯与侧栏折叠按钮在这一行），但隐藏其不透明背景：
-        // 内容区由此可以顶到窗口上沿，页头与交通灯同一水平带，不再出现第二条顶栏。
-        .toolbarBackground(.hidden, for: .windowToolbar)
-        .frame(minWidth: 960, minHeight: 640)
+        // 内容顶到窗口上沿：页头与交通灯同一水平带（各列自行留 28 pt 安全区）。
+        .ignoresSafeArea(.container, edges: .top)
+        // 首启内容区 1440×900；窗口最小 960×700（SwiftUI 给内容最小尺寸再叠加 32 pt 标题栏，
+        // 因此内容最小写 668 = 700 − 32，拖到最小窗口正好是 960×700）。
+        .frame(minWidth: 960, idealWidth: 1440, minHeight: 668, idealHeight: 900)
         .background(SBColor.bg.canvas)
         .preferredColorScheme(preferredScheme)
         .environment(\.sbWindowActive, scenePhase == .active)
@@ -73,14 +65,7 @@ struct RootView: View {
             launchOrphans = items.filter { $0.isOrphaned }.count
         }
         .background(WindowAccessor { window in
-            activityMonitor.attach(window)
-            // 隐藏系统标题：页头改由内容区自绘，避免 macOS 26 工具栏玻璃胶囊与滚动横线。
-            window?.titleVisibility = .hidden
-            window?.titlebarAppearsTransparent = true
-            window?.styleMask.insert(.fullSizeContentView)
-            // 摘掉 split view 自动创建的 NSToolbar（只留标题栏与交通灯），
-            // 否则它会以 52 pt 不透明带盖住自绘页头。
-            window?.toolbar = nil
+            configureWindow(window)
         })
         .onChange(of: app.selection) { _, module in
             // 进程页不可见时不发布 1000+ 行数组（核心层只更新 processSummary），避免布局风暴。
@@ -108,11 +93,75 @@ struct RootView: View {
         }
     }
 
+    // MARK: - 侧栏（232 / 64）
+
+    private var sidebar: some View {
+        Group {
+            if app.sidebarExpanded {
+                SidebarView(isDemoMode: isDemoMode,
+                            autoRefreshEnabled: settings.autoRefreshEnabled,
+                            refreshInterval: settings.refreshInterval,
+                            launchBadge: launchOrphans,
+                            accessBadge: accessBadge,
+                            onToggleSampling: toggleSampling)
+                    .frame(width: 232)
+            } else {
+                SidebarRailView(isDemoMode: isDemoMode,
+                                autoRefreshEnabled: settings.autoRefreshEnabled,
+                                refreshInterval: settings.refreshInterval,
+                                launchBadge: launchOrphans,
+                                accessBadge: accessBadge,
+                                onToggleSampling: toggleSampling)
+                    .frame(width: 64)
+            }
+        }
+        .frame(maxHeight: .infinity)
+        // 实心侧栏底：不再依赖系统材质（macOS 26 的玻璃会让页头与侧栏出现两种底色）。
+        .background(SBColor.bg.sidebarFallback)
+        .overlay(alignment: .trailing) {
+            Rectangle().fill(SBColor.border.hairline).frame(width: 1)
+        }
+        .ignoresSafeArea(.container, edges: .top)
+    }
+
     private func seedMirrors() {
         permissions = store.permissions
         isDemoMode = store.isDemoMode
         settings = store.settings
         launchOrphans = store.launchItems.filter { $0.isOrphaned }.count
+    }
+
+    /// 窗口外观与首启尺寸（v0.7 PRD §3.3 / 验收矩阵 R5.1）。
+    private func configureWindow(_ window: NSWindow?) {
+        guard let window else { return }
+        activityMonitor.attach(window)
+        // 隐藏系统标题：页头改由内容区自绘，避免 macOS 26 工具栏玻璃胶囊与滚动横线。
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.styleMask.insert(.fullSizeContentView)
+        // 摘掉自动创建的 NSToolbar（只留标题栏与交通灯），否则它会以不透明带盖住自绘页头。
+        window.toolbar = nil
+        applyInitialFrameIfNeeded(window)
+    }
+
+    /// 首启 1440×900：本壳层的布局理想尺寸等于内容最小尺寸，`WindowGroup.defaultSize` 会被它覆盖，
+    /// 因此在第一次拿到窗口时显式设一次；之后窗口尺寸由系统帧记忆保存（用户拖多大就多大）。
+    private func applyInitialFrameIfNeeded(_ window: NSWindow) {
+        let key = "sysbox.initialWindowFrame.applied"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        let visible = (window.screen ?? NSScreen.main)?.visibleFrame ?? .zero
+        guard visible.width > 0, visible.height > 0 else { return }
+        let size = NSSize(width: min(1440, visible.width), height: min(900, visible.height))
+        window.setContentSize(size)
+        window.center()
+        // SwiftUI 在首帧布局后还会按内容尺寸再调一次窗口大小，因此补一次延迟应用，
+        // 保证首启就是 1440×900（此后由系统帧记忆保存用户尺寸）。
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak window] in
+            guard let window else { return }
+            window.setContentSize(size)
+            window.center()
+        }
     }
 
     private var accessBadge: Int {
@@ -138,7 +187,7 @@ struct RootView: View {
 
     private func toggleSidebar() {
         withAnimation(reduceMotion ? nil : SBMotion.standard) {
-            columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly
+            app.sidebarExpanded.toggle()
         }
     }
 
@@ -175,6 +224,7 @@ struct RootView: View {
                     .transition(reduceMotion ? .opacity : .opacity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(SBColor.bg.canvas)
         .background(SBContentScrollMonitor(pageKey: app.selection.rawValue) { headerScrolled = $0 })
         .animation(reduceMotion ? SBMotion.reduceFade : SBMotion.page, value: app.selection)

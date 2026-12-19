@@ -103,11 +103,6 @@ struct SidebarView: View {
     @Namespace private var railNS
     @State private var settingsHover = false
 
-    private var versionText: String {
-        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.0"
-        return "v\(v)"
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // 窗口标题栏已隐藏：侧栏顶部让出 28 pt，避开红黄绿交通灯。
@@ -154,7 +149,7 @@ struct SidebarView: View {
             .font(.system(size: 15, weight: .semibold))
             .tracking(-0.2)
             Spacer(minLength: 0)
-            Text(versionText)
+            Text(sbAppVersionText)
                 .font(SBFont.overline)
                 .foregroundStyle(SBColor.text.tertiary)
                 .padding(.horizontal, 5)
@@ -164,7 +159,7 @@ struct SidebarView: View {
         .padding(.horizontal, SBSpace.s4)
         .frame(height: 44)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("SysBox，系统匣，\(versionText)")
+        .accessibilityLabel("SysBox，系统匣，\(sbAppVersionText)")
     }
 
     private func groupHeader(_ group: SBModuleGroup) -> some View {
@@ -314,5 +309,144 @@ struct SidebarRailRow: View {
         } else {
             Color.clear.frame(width: 3, height: 18)
         }
+    }
+}
+
+// MARK: - 收起态：64 pt 图标 rail（PRD v0.7 §3.6 / R7）
+
+/// 版本铭牌（展开态品牌头与 rail 底部共用）。
+var sbAppVersionText: String {
+    "v" + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.6.0")
+}
+
+/// 收起态侧栏：64 pt 纯图标 rail。
+/// 只有 8 个模块图标（tooltip 显示名称，选中态为 3 pt 左侧 accent 条 + 浅底）、
+/// 顶部 28 pt 交通灯安全区与展开按钮、底部采样状态与设置入口；无文字、无分组标题。
+struct SidebarRailView: View {
+    var isDemoMode: Bool = false
+    var autoRefreshEnabled: Bool = true
+    var refreshInterval: Double = 2
+    var launchBadge: Int = 0
+    var accessBadge: Int = 0
+    var onToggleSampling: (() -> Void)? = nil
+    @Environment(AppModel.self) private var app
+    @Environment(\.openSettings) private var openSettings
+
+    private var isRunning: Bool {
+        isDemoMode || (autoRefreshEnabled && refreshInterval > 0)
+    }
+
+    var body: some View {
+        VStack(spacing: SBSpace.s1) {
+            Color.clear.frame(height: 28)      // 交通灯安全区
+            railButton(symbol: "sidebar.right", label: "展开侧栏", help: "展开侧栏（⌘⌥S）") {
+                app.sidebarExpanded = true
+            }
+            .padding(.bottom, SBSpace.s1)
+
+            ForEach(SBModule.allCases) { module in
+                SidebarRailButton(module: module,
+                                  isSelected: app.selection == module,
+                                  badge: badge(for: module),
+                                  action: {
+                                      guard app.selection != module else { return }
+                                      app.select(module)
+                                  })
+            }
+
+            Spacer(minLength: 0)
+
+            railButton(symbol: isRunning ? "pause.circle" : "play.circle",
+                       label: "采样状态",
+                       help: isDemoMode ? "演示模式 · 示例数据"
+                             : (autoRefreshEnabled ? "采样中 · \(SBFormat.interval(refreshInterval))（点击暂停）" : "已暂停（点击恢复采样）"),
+                       tint: isRunning ? SBColor.status.success.fill : SBColor.text.tertiary) {
+                onToggleSampling?()
+            }
+            railButton(symbol: "gearshape", label: "设置", help: "打开设置（⌘,）") {
+                openSettings()
+            }
+            Text(sbAppVersionText)
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(SBColor.text.tertiary)
+                .padding(.bottom, SBSpace.s2)
+        }
+        .frame(maxHeight: .infinity)
+        .padding(.top, 0)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func badge(for module: SBModule) -> Int? {
+        switch module {
+        case .launch: return launchBadge > 0 ? launchBadge : nil
+        case .access: return accessBadge > 0 ? accessBadge : nil
+        default: return nil
+        }
+    }
+
+    /// rail 上的普通图标按钮（展开 / 采样 / 设置）：40×32，图标居中。
+    private func railButton(symbol: String, label: String, help: String,
+                            tint: Color = SBColor.text.secondary,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(tint)
+                .frame(width: 40, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(label)
+    }
+}
+
+/// rail 模块按钮：选中态 = 3 pt 左侧 accent 条 + 浅底；badge 退化为右上角圆点。
+struct SidebarRailButton: View {
+    let module: SBModule
+    let isSelected: Bool
+    let badge: Int?
+    let action: () -> Void
+
+    @Environment(\.colorScheme) private var scheme
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous)
+                    .fill(isSelected ? SBColor.accent.selection(for: scheme)
+                          : (hovering ? SBColor.bg.hover : Color.clear))
+                if isSelected {
+                    Capsule(style: .continuous)
+                        .fill(SBColor.accent.text)
+                        .frame(width: 3, height: 18)
+                        .padding(.leading, 2)
+                }
+                Image(systemName: module.symbol)
+                    .font(.system(size: 15, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? SBColor.accent.text
+                                     : (hovering ? SBColor.text.primary : SBColor.text.secondary))
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+            .frame(width: 40, height: 32)
+            .overlay(alignment: .topTrailing) {
+                if let badge, badge > 0 {
+                    Circle()
+                        .fill(SBColor.status.warning.fill)
+                        .frame(width: 5, height: 5)
+                        .padding(.top, 5)
+                        .padding(.trailing, 4)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(module.title)
+        .accessibilityLabel(module.title)
+        .accessibilityValue(isSelected ? "已选中" : "未选中")
+        .accessibilityHint("切换到\(module.title)，快捷键 \(module.shortcut)")
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }

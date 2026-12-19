@@ -26,6 +26,8 @@ struct ProcessesView: View {
     /// 分页（默认 50 条/页；表格只渲染当前页切片）。
     @State private var pager = SBPager()
     @State private var scrollTopToken = 0
+    /// ⌘G 聚焦页码框（R3.8）。
+    @State private var pageFocusToken = 0
     /// 跨页跳转（命令面板 / 端口详情）时把页码跟到目标进程所在页。
     @State private var pendingRevealPID: Int32?
 
@@ -96,7 +98,7 @@ struct ProcessesView: View {
     var body: some View {
         let owned = store.processSummary.currentUserCount
         return VStack(spacing: 0) {
-            filterBar(rows: rows, ownedCount: owned, highCount: highCPUCount)
+            subheader(rows: rows, ownedCount: owned, highCount: highCPUCount)
             // 抽屉是覆盖层：不参与宽度分配、不挤压主表（UI-REDESIGN §4 / 设计复核 P1-01）。
             ZStack(alignment: .topTrailing) {
                 tableContainer(rows: pageRows)
@@ -111,6 +113,7 @@ struct ProcessesView: View {
                         .zIndex(2)
                 }
             }
+            .padding(.top, SBSpace.s2_5)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: inspectorShown)
             .padding(.horizontal, SBSpace.s6)
             .padding(.bottom, SBSpace.s3)
@@ -141,7 +144,10 @@ struct ProcessesView: View {
         .onChange(of: store.processArchitectureFilter) { _, _ in refreshRows(); resetPaging() }
         .onChange(of: store.cpuBasis) { _, _ in refreshRows(); resetPaging() }
         .onChange(of: highCPUOnly) { _, _ in refreshRows(); resetPaging() }
-        .onChange(of: pager.page) { _, _ in scrollTopToken &+= 1 }
+        .onChange(of: pager.page) { _, _ in
+            scrollTopToken &+= 1
+            SBPagerSignpost.pageChange(pager, total: rows.count)
+        }
         .onChange(of: app.searchFocusToken) { _, _ in focusSearchFlag = true }
         .onChange(of: app.pendingProcessPID) { _, _ in handlePendingPID() }
         .onChange(of: app.refreshToken) { _, _ in
@@ -155,6 +161,7 @@ struct ProcessesView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .sbPagerPrev)) { _ in goPage(pager.page - 1) }
         .onReceive(NotificationCenter.default.publisher(for: .sbPagerNext)) { _ in goPage(pager.page + 1) }
+        .onReceive(NotificationCenter.default.publisher(for: .sbPagerFocus)) { _ in pageFocusToken &+= 1 }
     }
 
     private func handlePageAppear() {
@@ -183,58 +190,45 @@ struct ProcessesView: View {
 
     // MARK: - 筛选条
 
-    private func filterBar(rows: [ProcessSample], ownedCount: Int, highCount: Int) -> some View {
-        VStack(alignment: .leading, spacing: SBSpace.s2) {
-            HStack(spacing: SBSpace.s2) {
-                SBChip(title: "全部", count: store.processSummary.totalCount, isSelected: !store.processOnlyOwned && !highCPUOnly && store.processArchitectureFilter == nil) {
-                    store.processOnlyOwned = false
-                    highCPUOnly = false
-                    store.processArchitectureFilter = nil
-                }
-                SBChip(title: "仅我的", count: ownedCount, isSelected: store.processOnlyOwned) {
-                    store.processOnlyOwned.toggle()
-                    if store.processOnlyOwned && highCPUOnly { highCPUOnly = false }
-                }
-                SBChip(title: highCPUChipTitle, count: highCount, isSelected: highCPUOnly,
-                       help: "阈值按当前 CPU 口径换算：单核基准 20% = 整机 \(String(format: "%.1f", 20.0 / Double(max(1, store.logicalCPUCount))))%") {
-                    highCPUOnly.toggle()
-                    if highCPUOnly { store.processOnlyOwned = false }
-                }
-                SBChip(title: "Rosetta x86_64", count: rosettaCount, isSelected: store.processArchitectureFilter == .x86_64,
-                       help: "仅显示在 Apple Silicon 上以 Rosetta 2 运行的 x86_64 进程（核心层按实际运行架构识别）") {
-                    store.processArchitectureFilter = (store.processArchitectureFilter == .x86_64) ? nil : .x86_64
-                }
-                Spacer(minLength: SBSpace.s2)
-                Text("显示 \(rows.count) / \(store.processSummary.totalCount) · 架构 arm64 \(store.processSummary.architectureCounts["arm64"] ?? 0) · x86_64 \(rosettaCount)")
-                    .font(SBFont.caption)
-                    .foregroundStyle(SBColor.text.tertiary)
-                    .lineLimit(1)
-                    .monospacedDigit()
+    /// 二级头（44 pt）：左侧筛选 chips，右侧 CPU 口径 + 搜索 + 刷新（统一组件 SBPageSubheader）。
+    private func subheader(rows: [ProcessSample], ownedCount: Int, highCount: Int) -> some View {
+        SBPageSubheader {
+            SBChip(title: "全部", count: store.processSummary.totalCount, isSelected: !store.processOnlyOwned && !highCPUOnly && store.processArchitectureFilter == nil) {
+                store.processOnlyOwned = false
+                highCPUOnly = false
+                store.processArchitectureFilter = nil
             }
-            HStack(spacing: SBSpace.s2) {
-                Text("CPU 口径").font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
-                Picker("CPU 口径", selection: Binding(get: { store.cpuBasis }, set: { store.cpuBasis = $0 })) {
-                    ForEach(CPUBasis.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            SBChip(title: "仅我的", count: ownedCount, isSelected: store.processOnlyOwned) {
+                store.processOnlyOwned.toggle()
+                if store.processOnlyOwned && highCPUOnly { highCPUOnly = false }
+            }
+            SBChip(title: "高 CPU", count: highCount, isSelected: highCPUOnly,
+                   help: "\(highCPUChipTitle)：阈值按当前 CPU 口径换算，单核基准 20% = 整机 \(String(format: "%.1f", 20.0 / Double(max(1, store.logicalCPUCount))))%") {
+                highCPUOnly.toggle()
+                if highCPUOnly { store.processOnlyOwned = false }
+            }
+            SBChip(title: "Rosetta", count: rosettaCount, isSelected: store.processArchitectureFilter == .x86_64,
+                   help: "仅显示在 Apple Silicon 上以 Rosetta 2 运行的 x86_64 进程（核心层按实际运行架构识别）") {
+                store.processArchitectureFilter = (store.processArchitectureFilter == .x86_64) ? nil : .x86_64
+            }
+        } right: {
+            Picker("CPU 口径", selection: Binding(get: { store.cpuBasis }, set: { store.cpuBasis = $0 })) {
+                ForEach(CPUBasis.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .frame(width: 104)
+            .help("CPU 口径：单核基准 100% = 占满 1 个核心（可超 100%）；整机归一化 0–100%（除以 \(max(1, store.logicalCPUCount)) 个逻辑核心）")
+            SBSearchField(placeholder: "搜索应用 / 进程名 / PID / 用户…", text: searchBinding, width: 190, focusTrigger: focusSearchFlag) {
+                focusSearchFlag = false
+            }
+            SBIconButton(systemImage: "arrow.clockwise", label: "刷新进程", help: "重新采样进程列表（⌘R）") {
+                sbRun {
+                    await store.refreshProcesses()
                 }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .frame(width: 112)
-                .help("单核基准：100% = 占满 1 个核心，可超过 100%；整机归一化：0–100%（除以 \(max(1, store.logicalCPUCount)) 个逻辑核心）")
-                Spacer(minLength: SBSpace.s2)
-                SBSearchField(placeholder: "搜索应用 / 进程名 / PID / 用户…", text: searchBinding, width: 240, focusTrigger: focusSearchFlag) {
-                    focusSearchFlag = false
-                }
-                SBIconButton(systemImage: "arrow.clockwise", label: "刷新进程", help: "重新采样进程列表（⌘R）") {
-                    sbRun {
-                        await store.refreshProcesses()
-                    }
-                    samplePerProcessNetwork()
-                }
+                samplePerProcessNetwork()
             }
         }
-        .padding(.horizontal, SBSpace.s6)
-        .padding(.top, SBSpace.s4)
-        .padding(.bottom, SBSpace.s3)
     }
 
     // MARK: - 表格
@@ -300,7 +294,8 @@ struct ProcessesView: View {
                 Rectangle().fill(SBColor.border.hairline).frame(height: 1)
             } else {
                 // 粘性分页栏：固定 40 pt，仅渲染当前页（UI-REDESIGN §2）。
-                SBPaginationBar(total: rows.count, pager: pager.clamped(total: rows.count)) { newPager in
+                SBPaginationBar(total: rows.count, pager: pager.clamped(total: rows.count),
+                                focusTrigger: pageFocusToken) { newPager in
                     pager = newPager.clamped(total: rows.count)
                 }
             }
@@ -413,10 +408,12 @@ struct ProcessesView: View {
 
     private func statusBar(rowsCount: Int) -> some View {
         HStack(spacing: SBSpace.s2) {
-            Text("共 \(store.processSummary.totalCount) 个进程 · 本页 \(rowsCount) 行 · 上次更新 \(store.lastRefreshAt.map { SBFormat.time($0) } ?? "—")")
+            Text("共 \(store.processSummary.totalCount) 个进程 · 本页 \(rowsCount) 行 · 显示 \(rows.count) / \(store.processSummary.totalCount) · 架构 arm64 \(store.processSummary.architectureCounts["arm64"] ?? 0) / x86_64 \(rosettaCount) · 上次更新 \(store.lastRefreshAt.map { SBFormat.time($0) } ?? "—")")
                 .font(SBFont.caption)
                 .foregroundStyle(SBColor.text.tertiary)
                 .monospacedDigit()
+                .lineLimit(1)
+                .truncationMode(.tail)
             Spacer(minLength: SBSpace.s2)
             if isSamplingNetwork {
                 HStack(spacing: 4) {
@@ -847,13 +844,18 @@ struct ProcessRow: View {
         Button(action: action) {
             HStack(spacing: 0) {
                 // 应用列常显且位于首列：右侧抽屉覆盖时仍可见（核心层 appDisplayName = appName ?? name）。
-                Text(sample.appDisplayName)
-                    .font(SBFont.body)
-                    .foregroundStyle(SBColor.text.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(width: 156, alignment: .leading)
-                    .help("应用：\(sample.appDisplayName)\n可执行：\(sample.name)")
+                // 18×18 图标取 `appBundlePath` 的 bundle 图标，缓存命中不读盘；无 .app 时回退 SF Symbol（R8.1）。
+                HStack(spacing: 6) {
+                    SBAppIcon(bundlePath: sample.appBundlePath,
+                              symbol: sbProcessSymbol(for: sample.name))
+                    Text(sample.appDisplayName)
+                        .font(SBFont.body)
+                        .foregroundStyle(SBColor.text.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                .frame(width: 156, alignment: .leading)
+                .help("应用：\(sample.appDisplayName)\n可执行：\(sample.name)")
 
                 // 名称
                 HStack(spacing: 6) {

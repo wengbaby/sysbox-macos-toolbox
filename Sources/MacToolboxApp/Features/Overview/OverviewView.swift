@@ -10,6 +10,8 @@ struct OverviewView: View {
     // 性能：页面只观察 OverviewModel 的合并快照（每采样周期 1 次更新），不再订阅整个 ToolboxStore。
     @StateObject private var model = OverviewModel()
     @State private var confirm: SBConfirmRequest? = nil
+    /// 页面区实测宽度（窗口宽 − 侧栏）：≥880 → 4 列，600–879 → 2×2，<600 → 1 列（PRD §3.2）。
+    @State private var pageWidth: CGFloat = 0
 
     private var store: ToolboxStore { ToolboxStore.shared }
     private var snap: OverviewSnapshot { model.snapshot }
@@ -58,16 +60,17 @@ struct OverviewView: View {
                 greetingRow
                 permissionBannerIfNeeded
                 metricsGrid
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 420), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
+                LazyVGrid(columns: pairColumns, spacing: SBSpace.s4) {
                     systemStatusCard
                     quickActionsCard
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 420), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
+                LazyVGrid(columns: pairColumns, spacing: SBSpace.s4) {
                     topProcessesCard
                     recentAuditCard
                 }
             }
         }
+        .sbMeasureWidth(into: $pageWidth)
         .task { model.start() }
         .onDisappear { model.stop() }
         .sheet(item: $confirm) { request in
@@ -119,8 +122,18 @@ struct OverviewView: View {
 
     // MARK: - 四联指标卡
 
+    private var metricColumns: [GridItem] {
+        let count = pageWidth >= 880 ? 4 : (pageWidth >= 600 ? 2 : 1)
+        return Array(repeating: GridItem(.flexible(), spacing: SBSpace.s4), count: count)
+    }
+
+    /// 下方两列卡片：与四卡同宽同步拉伸（≥600 两列，窄窗 1 列）。
+    private var pairColumns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: SBSpace.s4), count: pageWidth >= 600 ? 2 : 1)
+    }
+
     private var metricsGrid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
+        LazyVGrid(columns: metricColumns, spacing: SBSpace.s4) {
             cpuCard
             memCard
             diskCard
@@ -129,14 +142,21 @@ struct OverviewView: View {
     }
 
     private var cpuCard: some View {
-        SBMetricCard(overline: "01 · CPU",
+        SBMetricCard(overline: "01 · CPU · 全部核心",
                      value: SBReadout(value: cpuPercent.map { String(format: "%.1f", $0) } ?? "—", unit: "%", size: .xl),
                      graphic: SBSparkline(values: snap.cpuHistory, height: 34, valueRange: 0...100, capacity: 48),
-                     footer: samplingAnnotation,
-                     help: samplingHelp,
-                     accessibilityLabel: "CPU 使用率",
-                     accessibilityValue: "\(cpuPercent.map { SBFormat.percent($0) } ?? "等待采样")，整机 \(cores) 核，\(samplingHelp)",
+                     footer: cpuFooter,
+                     help: "全部 CPU 占用（user + system + nice）/ 全部 \(cores) 个逻辑核心；\(samplingHelp)",
+                     accessibilityLabel: "全部 CPU 占用",
+                     accessibilityValue: "系统级全部 CPU 占用 \(cpuPercent.map { SBFormat.percent($0) } ?? "等待采样")，整机 \(cores) 个逻辑核心，\(samplingHelp)",
                      action: { app.select(.processes) })
+    }
+
+    /// CPU footer：一行交代「全部 CPU 占用」口径 + 采样间隔 + 采样时间。
+    private var cpuFooter: String {
+        let interval = SBFormat.interval(snap.settings.refreshInterval)
+        guard let at = snap.sampledAt else { return "全部 CPU 占用 · \(interval) · 等待采样" }
+        return "全部 CPU 占用 · \(interval) · \(SBFormat.time(at))"
     }
 
     private var memCard: some View {
@@ -169,7 +189,7 @@ struct OverviewView: View {
                                           purgeableFraction: disk.map { $0.totalBytes > 0 ? Double($0.purgeableBytes) / Double($0.totalBytes) : 0 } ?? 0,
                                           height: 12, showHatch: false),
                      footer: diskFooter,
-                     help: "磁盘：实际已用（总容量 − 立即可用）/ 总容量；可清除空间为系统估算",
+                     help: "磁盘：实际已用（总容量 − 立即可用）/ 总容量；可清除空间为系统估算" + (disk?.snapshotCount.map { "；本地快照 \($0) 个" } ?? ""),
                      accessibilityLabel: "磁盘使用",
                      accessibilityValue: disk.map { "已用 \(SBFormat.bytesInt($0.usedBytes))，共 \(SBFormat.bytesInt($0.totalBytes))，可清除 \(SBFormat.bytesInt($0.purgeableBytes))" } ?? "暂无磁盘数据",
                      action: { app.openTools(tab: .disk) })
@@ -182,7 +202,6 @@ struct OverviewView: View {
         if usedFraction >= 0.92 { parts.append("空间严重不足") }
         else if usedFraction >= 0.85 { parts.append("空间紧张") }
         parts.append("可清除 \(SBFormat.bytesInt(disk.purgeableBytes))")
-        if let n = disk.snapshotCount { parts.append("快照 \(n)") }
         return parts.joined(separator: " · ")
     }
 
@@ -194,9 +213,9 @@ struct OverviewView: View {
                              SBReadout(value: SBFormat.rate(snap.latestThroughput.rxBytesPerSecond), size: .m)
                          }
                          HStack(alignment: .firstTextBaseline, spacing: 4) {
-                             Text("↑").font(SBFont.callout).foregroundStyle(SBColor.trace.secondary)
+                             Text("↑").font(SBFont.caption).foregroundStyle(SBColor.trace.secondary)
                              Text(SBFormat.rate(snap.latestThroughput.txBytesPerSecond))
-                                 .font(SBFont.readoutM)
+                                 .font(SBFont.monoM)
                                  .foregroundStyle(SBColor.text.secondary)
                          }
                      },
@@ -544,10 +563,10 @@ struct OverviewView: View {
     private var loadingSkeleton: some View {
         VStack(alignment: .leading, spacing: SBSpace.s4) {
             SBSkeletonBlock(height: 16, width: 260)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
+            LazyVGrid(columns: metricColumns, spacing: SBSpace.s4) {
                 ForEach(0..<4, id: \.self) { _ in SBMetricCardSkeleton() }
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 420), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
+            LazyVGrid(columns: pairColumns, spacing: SBSpace.s4) {
                 ForEach(0..<2, id: \.self) { _ in
                     VStack(alignment: .leading, spacing: SBSpace.s2_5) {
                         SBSkeletonBlock(height: 12, width: 90)
@@ -588,8 +607,11 @@ struct SBMetricCard<Value: View, Graphic: View>: View {
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(hovering ? SBColor.text.secondary : SBColor.text.tertiary)
                 }
+                // 固定值槽 / 图形槽：四卡内容高度一致，宽度变化时不再出现高度差（PRD §3.2）。
                 value
+                    .frame(maxWidth: .infinity, minHeight: 42, alignment: .bottomLeading)
                 graphic
+                    .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34, alignment: .leading)
                 Text(footer)
                     .font(SBFont.caption)
                     .foregroundStyle(SBColor.text.tertiary)
@@ -597,7 +619,7 @@ struct SBMetricCard<Value: View, Graphic: View>: View {
                     .truncationMode(.tail)
             }
             .padding(SBSpace.s5)
-            .frame(maxWidth: .infinity, minHeight: 148, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 156, alignment: .topLeading)
             .background(SBColor.bg.surface, in: RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous)

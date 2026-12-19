@@ -21,6 +21,8 @@ struct WiFiView: View {
     @State private var didAutoPickBand = false
     @State private var focusSearchFlag = false
     @State private var didRestorePageState = false
+    /// 页面区实测宽度（窗口宽 − 侧栏）：≥880 → 2 列，<880 → 1 列（PRD §3.5）。
+    @State private var pageWidth: CGFloat = 0
 
     private var wifi: WiFiSnapshot { store.wifi }
     private var current: WiFiCurrentInfo? { wifi.current }
@@ -54,6 +56,7 @@ struct WiFiView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(SBColor.bg.canvas)
+        .sbMeasureWidth(into: $pageWidth)
         .task {
             guard !didLoad else { return }
             await store.refreshWiFi()
@@ -114,14 +117,30 @@ struct WiFiView: View {
             if !locationGranted && !bannerDismissed {
                 locationBanner
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 360), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
-                currentCard
-                signalCard
+            if twoColumns {
+                // Grid 行高由该行最高卡片决定：同排两张卡底边齐平（Spacer 撑高，不缩短卡片）。
+                Grid(horizontalSpacing: SBSpace.s4, verticalSpacing: SBSpace.s4) {
+                    GridRow {
+                        currentCard
+                        signalCard
+                    }
+                    GridRow {
+                        channelCard
+                        nearbyCard
+                    }
+                }
+            } else {
+                VStack(spacing: SBSpace.s4) {
+                    currentCard
+                    signalCard
+                    channelCard
+                    nearbyCard
+                }
             }
-            channelCard
-            nearbyCard
         }
     }
+
+    private var twoColumns: Bool { pageWidth >= 880 }
 
     private var pageBar: some View {
         HStack(alignment: .center, spacing: SBSpace.s2) {
@@ -171,7 +190,7 @@ struct WiFiView: View {
     // MARK: - 当前连接卡
 
     private var currentCard: some View {
-        SBCard(overline: "当前连接", padding: SBSpace.s5, spacing: SBSpace.s3) {
+        SBCard(overline: "当前连接", padding: SBSpace.s5, spacing: SBSpace.s3, fillsHeight: true) {
             HStack(alignment: .firstTextBaseline, spacing: SBSpace.s2) {
                 if let ssid = displayedSSID {
                     Text(ssid).font(.system(size: 17, weight: .semibold)).foregroundStyle(SBColor.text.primary).lineLimit(1).truncationMode(.tail)
@@ -211,7 +230,7 @@ struct WiFiView: View {
     // MARK: - 信号质量卡
 
     private var signalCard: some View {
-        SBCard(overline: "信号质量", padding: SBSpace.s5, spacing: SBSpace.s3) {
+        SBCard(overline: "信号质量", padding: SBSpace.s5, spacing: SBSpace.s3, fillsHeight: true) {
             HStack(alignment: .firstTextBaseline, spacing: SBSpace.s3) {
                 if let rssi = current?.rssi {
                     SBReadout(value: "−\(abs(rssi))", unit: "dBm", size: .xl)
@@ -250,6 +269,7 @@ struct WiFiView: View {
                         .frame(height: 34, alignment: .center)
                 }
             }
+            Spacer(minLength: 0)
         }
     }
 
@@ -323,7 +343,7 @@ struct WiFiView: View {
     }
 
     private var channelCard: some View {
-        SBCard(padding: SBSpace.s5, spacing: SBSpace.s3) {
+        SBCard(padding: SBSpace.s5, spacing: SBSpace.s3, fillsHeight: true) {
             HStack(spacing: SBSpace.s2) {
                 SBOverlineText(text: "信道拥塞分布")
                 Spacer()
@@ -352,10 +372,11 @@ struct WiFiView: View {
                 .background(SBColor.bg.sunken, in: RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous))
             } else {
                 SBChannelChart(aps: bandAPs, band: band, height: 222)
-                Text(channelSummary)
-                    .font(SBFont.caption)
-                    .foregroundStyle(SBColor.text.tertiary)
             }
+            Spacer(minLength: 0)
+            Text(channelSummary)
+                .font(SBFont.caption)
+                .foregroundStyle(SBColor.text.tertiary)
         }
     }
 
@@ -387,7 +408,7 @@ struct WiFiView: View {
     }
 
     private var nearbyCard: some View {
-        SBCard(padding: SBSpace.s5, spacing: SBSpace.s3) {
+        SBCard(padding: SBSpace.s5, spacing: SBSpace.s3, fillsHeight: true) {
             HStack(spacing: SBSpace.s2) {
                 SBOverlineText(text: "附近网络")
                 Text(nearbySummary)
@@ -417,6 +438,7 @@ struct WiFiView: View {
             } else {
                 networkTable
             }
+            Spacer(minLength: 0)
             Text("仅显示已扫描到的结果；扫描由 CoreWLAN 在后台队列执行，仅在手动触发时进行。")
                 .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
         }

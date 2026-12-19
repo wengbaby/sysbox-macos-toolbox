@@ -1,0 +1,5 @@
+file: v07-launch-1180x760-rail.png
+page: launch (⌘3) · sidebar=rail（截图前已核验）
+window frame: 200,120 1180x760（请求 1180x760；960 档被最小窗 960×700 钳制）
+pixels: w=1180,h=760
+build: SysBox v0.7.0 · 2026-12-20 01:26:59

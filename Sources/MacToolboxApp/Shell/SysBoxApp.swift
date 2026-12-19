@@ -18,8 +18,7 @@ struct SysBoxApp: App {
                 .environment(app)
                 .environment(toasts)
         }
-        .defaultSize(width: 1180, height: 760)
-        .windowResizability(.contentMinSize)
+        .defaultSize(width: 1440, height: 900)
         // 隐藏系统标题栏：页头由内容区自绘 52 pt Header（UI-REDESIGN §1），
         // 避免 macOS 26 给 NSToolbar 注入玻璃胶囊与滚动横线。
         .windowStyle(.hiddenTitleBar)
@@ -70,6 +69,12 @@ struct SysBoxCommands: Commands {
                 .keyboardShortcut("k", modifiers: .command)
             Button("页内搜索") { app.searchFocusToken &+= 1 }
                 .keyboardShortcut("f", modifiers: .command)
+            // 注意：Commands 里不得读取会变化的 *可观察状态*（selection / sidebarExpanded）——
+            // 那会让 SwiftUI 重建整个菜单并丢掉 ⌘1–⌘8 的键等价物；动作内部读写即可。
+            Button("跳转页码…") { NotificationCenter.default.post(name: .sbPagerFocus, object: nil) }
+                .keyboardShortcut("g", modifiers: .command)
+            Button("展开 / 收起侧栏（图标栏）") { app.sidebarExpanded.toggle() }
+                .keyboardShortcut("s", modifiers: [.command, .option])
             Divider()
             Button("上一页") { NotificationCenter.default.post(name: .sbPagerPrev, object: nil) }
                 .keyboardShortcut(.leftArrow, modifiers: .option)

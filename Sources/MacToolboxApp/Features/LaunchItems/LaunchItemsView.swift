@@ -19,6 +19,16 @@ enum LaunchRowAction {
     case trash
 }
 
+/// 筛选 chip 与批量栏的计数快照（一次遍历算出，避免 body 里反复全量 filter）。
+private struct LaunchCounts {
+    var thirdParty = 0
+    var orphaned = 0
+    var running = 0
+    var recent = 0
+    var orphans = 0
+    var locked = 0
+}
+
 struct LaunchItemsView: View {
     @EnvironmentObject private var store: ToolboxStore
     @Environment(AppModel.self) private var app
@@ -40,7 +50,12 @@ struct LaunchItemsView: View {
     @State private var drawerShown = false
     @State private var pager = SBPager()
     @State private var scrollTopToken = 0
+    @State private var pageFocusToken = 0
     @State private var tableWidth: CGFloat = 900
+    /// 筛选 + 排序后的快照：只在数据或筛选条件变化时求值一次，body 不遍历 940+ 行（R3.3 / R3.7）。
+    @State private var rows: [LaunchItem] = []
+    /// chip 计数（一次遍历算出，替代 body 里 4 次全量 filter）。
+    @State private var counts = LaunchCounts()
 
     // 弹层
     @State private var confirm: SBConfirmRequest? = nil
@@ -54,16 +69,39 @@ struct LaunchItemsView: View {
 
     // MARK: - 派生数据
 
-    private var filtered: [LaunchItem] {
-        var list = store.launchItems
+    /// 只渲染当前页切片（R3.3）。
+    private var pageItems: [LaunchItem] { Array(pager.slice(rows)) }
+    private var selectedItems: [LaunchItem] { store.launchItems.filter { selectedIDs.contains($0.id) } }
+    private var drawerItem: LaunchItem? { drawerID.flatMap { id in store.launchItems.first { $0.id == id } } }
+    private var orphanItems: [LaunchItem] { store.launchItems.filter { $0.isOrphaned || $0.state == .orphaned } }
+    private var anyFilterActive: Bool {
+        scopeFilter != nil || thirdPartyOnly || orphanedOnly || runningOnly || recentOnly || !searchText.isEmpty
+    }
+    private var isScanning: Bool { !store.launchItemsLoaded }
+
+    /// 一次遍历：算 chip 计数，再筛 + 排序出快照。只在数据 / 筛选条件变化时调用。
+    private func refreshRows() {
+        let all = store.launchItems
+        let cutoff = Date().addingTimeInterval(-7 * 86_400)
+        var c = LaunchCounts()
+        for item in all {
+            let isOrphan = item.isOrphaned || item.state == .orphaned
+            if isOrphan { c.orphans += 1 }
+            if item.isSystemLocked { c.locked += 1 }
+            guard scopeFilter == nil || item.scope == scopeFilter else { continue }
+            if item.isThirdParty { c.thirdParty += 1 }
+            if isOrphan { c.orphaned += 1 }
+            if item.state == .running { c.running += 1 }
+            if (item.plistModifiedAt ?? .distantPast) >= cutoff { c.recent += 1 }
+        }
+        counts = c
+
+        var list = all
         if let scopeFilter { list = list.filter { $0.scope == scopeFilter } }
         if thirdPartyOnly { list = list.filter { $0.isThirdParty } }
         if orphanedOnly { list = list.filter { $0.isOrphaned || $0.state == .orphaned } }
         if runningOnly { list = list.filter { $0.state == .running } }
-        if recentOnly {
-            let cutoff = Date().addingTimeInterval(-7 * 86_400)
-            list = list.filter { ($0.plistModifiedAt ?? .distantPast) >= cutoff }
-        }
+        if recentOnly { list = list.filter { ($0.plistModifiedAt ?? .distantPast) >= cutoff } }
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if !q.isEmpty {
             list = list.filter {
@@ -74,23 +112,14 @@ struct LaunchItemsView: View {
             }
         }
         let order = Dictionary(uniqueKeysWithValues: LaunchItemScope.allCases.enumerated().map { ($1, $0) })
-        return list.sorted { lhs, rhs in
+        rows = list.sorted { lhs, rhs in
             let lo = order[lhs.scope] ?? 0, ro = order[rhs.scope] ?? 0
             if lo != ro { return lo < ro }
             let byName = lhs.displayName.localizedStandardCompare(rhs.displayName)
             return byName == .orderedSame ? lhs.label < rhs.label : byName == .orderedAscending
         }
+        pager = pager.clamped(total: rows.count)
     }
-
-    private var pageItems: [LaunchItem] { Array(pager.slice(filtered)) }
-    private var selectedItems: [LaunchItem] { store.launchItems.filter { selectedIDs.contains($0.id) } }
-    private var drawerItem: LaunchItem? { drawerID.flatMap { id in store.launchItems.first { $0.id == id } } }
-    private var orphanItems: [LaunchItem] { store.launchItems.filter { $0.isOrphaned || $0.state == .orphaned } }
-    private var lockedCount: Int { store.launchItems.filter { $0.isSystemLocked }.count }
-    private var anyFilterActive: Bool {
-        scopeFilter != nil || thirdPartyOnly || orphanedOnly || runningOnly || recentOnly || !searchText.isEmpty
-    }
-    private var isScanning: Bool { !store.launchItemsLoaded }
 
     /// 表格列宽：复选框 / 名称（弹性）/ 来源 / 状态 / PID / 开关 / 更多。
     private enum Col {
@@ -107,12 +136,14 @@ struct LaunchItemsView: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             VStack(spacing: 0) {
-                controlsBar
+                scopeSubheader
+                filterStrip
                 VStack(spacing: 0) {
                     loginItemStrip
                     tableArea
                 }
                 .padding(.horizontal, SBSpace.s6)
+                .padding(.top, SBSpace.s2_5)
                 .padding(.bottom, SBSpace.s4)
             }
 
@@ -135,21 +166,30 @@ struct LaunchItemsView: View {
             didLoad = true
             await store.refreshLaunchItems()
         }
-        .onAppear { restorePageState() }
+        .onAppear {
+            restorePageState()
+            refreshRows()
+        }
         .onDisappear { savePageState() }
-        .onReceive(store.$launchItems) { items in pruneState(items) }
+        .onReceive(store.$launchItems) { items in
+            pruneState(items)
+            refreshRows()
+        }
         .onChange(of: app.searchFocusToken) { _, _ in focusSearchFlag = true }
         .onChange(of: app.refreshToken) { _, _ in sbRun { await store.refreshLaunchItems() } }
-        .onChange(of: searchText) { _, _ in resetPaging() }
-        .onChange(of: scopeFilter) { _, _ in resetPaging() }
-        .onChange(of: thirdPartyOnly) { _, _ in resetPaging() }
-        .onChange(of: orphanedOnly) { _, _ in resetPaging() }
-        .onChange(of: runningOnly) { _, _ in resetPaging() }
-        .onChange(of: recentOnly) { _, _ in resetPaging() }
-        .onChange(of: filtered.count) { _, total in pager = pager.clamped(total: total) }
-        .onChange(of: pager.page) { _, _ in scrollTopToken &+= 1 }
+        .onChange(of: searchText) { _, _ in refreshRows(); resetPaging() }
+        .onChange(of: scopeFilter) { _, _ in refreshRows(); resetPaging() }
+        .onChange(of: thirdPartyOnly) { _, _ in refreshRows(); resetPaging() }
+        .onChange(of: orphanedOnly) { _, _ in refreshRows(); resetPaging() }
+        .onChange(of: runningOnly) { _, _ in refreshRows(); resetPaging() }
+        .onChange(of: recentOnly) { _, _ in refreshRows(); resetPaging() }
+        .onChange(of: pager.page) { _, _ in
+            scrollTopToken &+= 1
+            SBPagerSignpost.pageChange(pager, total: rows.count)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .sbPagerPrev)) { _ in goPage(pager.page - 1) }
         .onReceive(NotificationCenter.default.publisher(for: .sbPagerNext)) { _ in goPage(pager.page + 1) }
+        .onReceive(NotificationCenter.default.publisher(for: .sbPagerFocus)) { _ in pageFocusToken &+= 1 }
         .sheet(item: $confirm) { request in SBConfirmSheet(request: request) }
         .sheet(item: $preview) { payload in
             SBTextPreviewSheet(title: payload.title, subtitle: payload.subtitle,
@@ -191,7 +231,6 @@ struct LaunchItemsView: View {
             drawerID = nil
             drawerShown = false
         }
-        pager = pager.clamped(total: filtered.count)
     }
 
     /// 搜索 / 筛选变化：回到第 1 页、滚回顶部，并清空勾选——
@@ -203,7 +242,7 @@ struct LaunchItemsView: View {
     }
 
     private func goPage(_ target: Int) {
-        pager = SBPager(pageSize: pager.pageSize, page: target).clamped(total: filtered.count)
+        pager = SBPager(pageSize: pager.pageSize, page: target).clamped(total: rows.count)
     }
 
     private func closeDrawer() {
@@ -211,31 +250,34 @@ struct LaunchItemsView: View {
         drawerID = nil
     }
 
-    // MARK: - 顶部控制区
+    // MARK: - 顶部控制区（二级头 + 筛选条，均 44 pt）
 
-    private var controlsBar: some View {
-        VStack(alignment: .leading, spacing: SBSpace.s2_5) {
+    /// 二级头（44 pt）：左侧来源说明 + 四类来源分段，右侧刷新（统一组件 SBPageSubheader）。
+    private var scopeSubheader: some View {
+        SBPageSubheader {
+            SBSubheaderText(text: "六类来源 · 共 \(store.launchItems.count) 项 · 失效 \(counts.orphans)")
             SBSegmentedTabs(options: scopeOptions,
                             selection: Binding(get: { scopeFilter?.rawValue ?? "all" },
-                                               set: { scopeFilter = LaunchItemScope(rawValue: $0) }),
-                            fillWidth: true)
-            HStack(spacing: SBSpace.s2) {
-                SBChip(title: "第三方", count: count(thirdParty: true), isSelected: thirdPartyOnly) { thirdPartyOnly.toggle() }
-                SBChip(title: "失效项", count: count(orphaned: true), isSelected: orphanedOnly) { orphanedOnly.toggle() }
-                SBChip(title: "运行中", count: count(running: true), isSelected: runningOnly) { runningOnly.toggle() }
-                SBChip(title: "最近新增", count: count(recent: true), isSelected: recentOnly) { recentOnly.toggle() }
-                Spacer(minLength: SBSpace.s2)
-                SBSearchField(placeholder: "搜索友好名 / label / 路径…", text: $searchText, width: 210,
-                              focusTrigger: focusSearchFlag) { focusSearchFlag = false }
-                SBIconButton(systemImage: "arrow.clockwise", label: "刷新启动项",
-                             help: "重新枚举六类来源（⌘R）") {
-                    sbRun { await store.refreshLaunchItems() }
-                }
+                                               set: { scopeFilter = LaunchItemScope(rawValue: $0) }))
+        } right: {
+            SBIconButton(systemImage: "arrow.clockwise", label: "刷新启动项",
+                         help: "重新枚举六类来源（⌘R）") {
+                sbRun { await store.refreshLaunchItems() }
             }
         }
-        .padding(.horizontal, SBSpace.s6)
-        .padding(.top, SBSpace.s4)
-        .padding(.bottom, SBSpace.s2_5)
+    }
+
+    /// 筛选条（44 pt）：左侧 chips，右侧搜索；与二级头同高度、同左右内边距。
+    private var filterStrip: some View {
+        SBPageSubheader {
+            SBChip(title: "第三方", count: counts.thirdParty, isSelected: thirdPartyOnly) { thirdPartyOnly.toggle() }
+            SBChip(title: "失效项", count: counts.orphaned, isSelected: orphanedOnly) { orphanedOnly.toggle() }
+            SBChip(title: "运行中", count: counts.running, isSelected: runningOnly) { runningOnly.toggle() }
+            SBChip(title: "最近新增", count: counts.recent, isSelected: recentOnly) { recentOnly.toggle() }
+        } right: {
+            SBSearchField(placeholder: "搜索友好名 / label / 路径…", text: $searchText, width: 210,
+                          focusTrigger: focusSearchFlag) { focusSearchFlag = false }
+        }
     }
 
     private var scopeOptions: [SBSegmentedOption<String>] {
@@ -254,20 +296,6 @@ struct LaunchItemsView: View {
         case .systemAgent: return "系统 Agent"
         case .systemDaemon: return "系统 Daemon"
         }
-    }
-
-    private func count(thirdParty: Bool = false, orphaned: Bool = false, running: Bool = false, recent: Bool = false) -> Int {
-        store.launchItems.filter { item in
-            if let scopeFilter, item.scope != scopeFilter { return false }
-            if thirdParty && !item.isThirdParty { return false }
-            if orphaned && !(item.isOrphaned || item.state == .orphaned) { return false }
-            if running && item.state != .running { return false }
-            if recent {
-                let cutoff = Date().addingTimeInterval(-7 * 86_400)
-                if (item.plistModifiedAt ?? .distantPast) < cutoff { return false }
-            }
-            return true
-        }.count
     }
 
     // MARK: - 登录项（SysBox 自身，SMAppService）
@@ -327,9 +355,10 @@ struct LaunchItemsView: View {
             tableHeader
             Rectangle().fill(SBColor.border.strong).frame(height: 1)
             tableBody
-            if !filtered.isEmpty {
-                SBPaginationBar(total: filtered.count, pager: pager.clamped(total: filtered.count)) { newPager in
-                    pager = newPager.clamped(total: filtered.count)
+            if !rows.isEmpty {
+                SBPaginationBar(total: rows.count, pager: pager.clamped(total: rows.count),
+                                focusTrigger: pageFocusToken) { newPager in
+                    pager = newPager.clamped(total: rows.count)
                 }
             }
         }
@@ -349,15 +378,15 @@ struct LaunchItemsView: View {
     private var batchBar: some View {
         HStack(spacing: SBSpace.s2) {
             if selectedIDs.isEmpty {
-                Text("共 \(store.launchItems.count) 项 · 失效 \(orphanItems.count) · 系统锁定 \(lockedCount) · 当前筛选 \(filtered.count)")
+                Text("共 \(store.launchItems.count) 项 · 失效 \(counts.orphans) · 系统锁定 \(counts.locked) · 当前筛选 \(rows.count)")
                     .font(SBFont.caption)
                     .foregroundStyle(SBColor.text.tertiary)
                     .monospacedDigit()
                     .lineLimit(1)
                 Spacer(minLength: SBSpace.s2)
-                SBButton(title: "删除全部失效 (\(orphanItems.count))", systemImage: "trash",
+                SBButton(title: "删除全部失效 (\(counts.orphans))", systemImage: "trash",
                          kind: .destructiveGhost, size: .small,
-                         isEnabled: !orphanItems.isEmpty && !store.isDemoMode,
+                         isEnabled: counts.orphans > 0 && !store.isDemoMode,
                          help: "删除全部失效/孤儿启动项；系统保护项自动跳过，/Library 项合并一次管理员授权") {
                     askDeleteOrphans()
                 }
@@ -374,9 +403,9 @@ struct LaunchItemsView: View {
                          help: "删除选中的启动项；系统保护项跳过，/Library 项合并一次管理员授权") {
                     askDeleteSelected()
                 }
-                SBButton(title: "删除全部失效 (\(orphanItems.count))", systemImage: "trash",
+                SBButton(title: "删除全部失效 (\(counts.orphans))", systemImage: "trash",
                          kind: .ghost, size: .small,
-                         isEnabled: !orphanItems.isEmpty && !store.isDemoMode) {
+                         isEnabled: counts.orphans > 0 && !store.isDemoMode) {
                     askDeleteOrphans()
                 }
             }
@@ -439,7 +468,7 @@ struct LaunchItemsView: View {
             loadingState
         } else if store.launchItems.isEmpty {
             emptyState
-        } else if filtered.isEmpty {
+        } else if rows.isEmpty {
             emptyState
         } else {
             ScrollViewReader { proxy in
@@ -922,10 +951,12 @@ struct LaunchItemTableRow: View {
             SBCheckbox(title: "选择 \(item.displayName)", isOn: isChecked, showLabel: false) { onCheck($0) }
                 .frame(width: 36, alignment: .center)
 
-            // 友好名（主）+ Label（副）
+            // 友好名（主）+ Label（副）；18×18 图标取 Bundle 图标，daemon 回退 SF Symbol（R8.2）
             Button { onAction(.open) } label: {
                 VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 5) {
+                        SBAppIcon(bundlePath: sbAppBundlePath(in: item.programPath ?? item.programArguments.first),
+                                  symbol: sbProcessSymbol(for: item.displayName))
                         Text(item.displayName)
                             .font(SBFont.bodyStrong)
                             .foregroundStyle(SBColor.text.primary)
@@ -966,7 +997,8 @@ struct LaunchItemTableRow: View {
             }
             .frame(width: 90, alignment: .leading)
 
-            Text(item.pid.map { "\($0)" } ?? "—")
+            // Text(verbatim:)：避免 LocalizedStringKey 给数字加千分位（PID 85165 → 「85,165」）。
+            Text(verbatim: item.pid.map { String($0) } ?? "—")
                 .font(SBFont.monoS)
                 .foregroundStyle(SBColor.text.tertiary)
                 .monospacedDigit()
