@@ -29,6 +29,7 @@
 | [docs/2026-12-19-sysbox-gemini-visual-review-2.md](docs/2026-12-19-sysbox-gemini-visual-review-2.md) | Gemini 第二轮视觉评审：设置页内部说明泄漏、菜单栏单位换行、Toast 堆叠重叠、命令面板占位/分组、确认 Sheet 与深色证据缺口 |
 | [docs/2026-12-19-sysbox-ponytail-audit.md](docs/2026-12-19-sysbox-ponytail-audit.md) | Gemini 使用 Ponytail 口径的全仓审计：UI 层 P1/P2、核心层安全/并发/PID 复用/代理回滚/文件权限；P0 已接通路径 0，列最该先修 10 项与 Not checked |
 | [docs/2026-12-19-sysbox-v06-ponytail-review.md](docs/2026-12-19-sysbox-v06-ponytail-review.md) | v0.6 Ponytail 增量审计：CPU/GPU 温度“峰值标成平均”已修；剩余进程页重复页脚、抽屉壳重复、私有传感器 API 版本风险等 P2/P3 |
+| [docs/2026-12-19-sysbox-v07-prd.md](docs/2026-12-19-sysbox-v07-prd.md) | SysBox v0.7 PRD：统一 52pt 顶栏/去标题高亮、总览四卡等宽与系统 CPU、1440×900 响应式窗口、进程/启动项 50 条分页、Wi-Fi 卡片等高、侧栏 64pt 图标 rail、应用图标 |
 | [docs/2026-12-19-sysbox-ui-redesign-spec.md](docs/2026-12-19-sysbox-ui-redesign-spec.md) | Gemini 顶栏/分页/启动项表格/浮层抽屉/进程应用列/数据展示重构规范：去 Liquid Glass、50 条分页、批量删除、overlay inspector |
 | [docs/design-review-v06.md](docs/design-review-v06.md) | v0.6 设计复核：顶栏无横线/玻璃胶囊、分页、启动项表格/批量/抽屉、应用列、传感器、系统 CPU/内存；有条件通过，P1=1（进程抽屉挤压主表） |
 | [docs/design-review-v06-addendum.md](docs/design-review-v06-addendum.md) | v0.6 设计增量复核：进程抽屉 overlay/应用列保留/Esc/跨筛选清空/去省略号，P1 全部关闭，设计验收通过 |
