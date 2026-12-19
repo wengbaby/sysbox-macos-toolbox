@@ -74,6 +74,8 @@ public enum LaunchItemState: String, Codable, Sendable, CaseIterable {
 public struct LaunchItem: Identifiable, Codable, Sendable, Equatable, Hashable {
     public let id: String
     public var label: String
+    /// 表格主列友好名：`.app` 包名 → 可执行文件名 → Label 可读化 → 原 Label。
+    public var displayName: String
     public var plistPath: String
     public var scope: LaunchItemScope
     public var programPath: String?
@@ -99,6 +101,7 @@ public struct LaunchItem: Identifiable, Codable, Sendable, Equatable, Hashable {
     public init(
         id: String,
         label: String,
+        displayName: String? = nil,
         plistPath: String,
         scope: LaunchItemScope,
         programPath: String? = nil,
@@ -123,6 +126,7 @@ public struct LaunchItem: Identifiable, Codable, Sendable, Equatable, Hashable {
     ) {
         self.id = id
         self.label = label
+        self.displayName = displayName ?? LaunchItemDisplayName.friendly(label: label, programPath: programPath, programArguments: programArguments)
         self.plistPath = plistPath
         self.scope = scope
         self.programPath = programPath
@@ -172,6 +176,142 @@ public struct LaunchItem: Identifiable, Codable, Sendable, Equatable, Hashable {
         case .notLoaded: return "未加载"
         case .unknown: return "状态未知"
         }
+    }
+}
+
+// MARK: - 友好名（纯逻辑，可单测）
+
+public enum LaunchItemDisplayName {
+    /// 严格按优先级：`Program` / `ProgramArguments[0]` 的 `.app` 名 → 可执行文件 basename →
+    /// Label 可读化（去 `com.` 等前缀与末尾哈希段）→ 原始 Label。
+    public static func friendly(label: String, programPath: String?, programArguments: [String] = []) -> String {
+        if let name = appBundleName(programPath) ?? appBundleName(programArguments.first) {
+            return name
+        }
+        // Program 缺失时看 ProgramArguments[0]（launchd 允许只写参数数组）。
+        let executable = (programPath?.isEmpty == false ? programPath : nil) ?? programArguments.first
+        if let executable, !executable.isEmpty {
+            let base = (executable as NSString).lastPathComponent
+            if !base.isEmpty {
+                return base.hasSuffix(".app") ? String(base.dropLast(4)) : base
+            }
+        }
+        return humanizedLabel(label) ?? label
+    }
+
+    /// `.app/` 之后的部分属于包内部，因此取第一个 `.app/` 之前的最外层包名。
+    public static func appBundleName(_ path: String?) -> String? {
+        guard let path, !path.isEmpty else { return nil }
+        var bundlePath: String
+        if let range = path.range(of: ".app/") {
+            bundlePath = String(path[path.startIndex..<range.lowerBound]) + ".app"
+        } else if path.hasSuffix(".app") {
+            bundlePath = path
+        } else {
+            return nil
+        }
+        let last = (bundlePath as NSString).lastPathComponent
+        guard last.hasSuffix(".app") else { return nil }
+        let name = String(last.dropLast(4))
+        return name.isEmpty ? nil : name
+    }
+
+    /// Label 可读化：去反域名前缀与末尾哈希/版本段，`-`/`_` 转空格，首字母大写。
+    /// 读不出有意义文本（如只剩哈希）时返回 nil，由调用方回退到原始 Label。
+    public static func humanizedLabel(_ label: String) -> String? {
+        var text = label
+        for prefix in ["com.", "org.", "io.", "ai.", "net.", "dev.", "cn."] where text.lowercased().hasPrefix(prefix) {
+            text.removeFirst(prefix.count)
+            break
+        }
+        var segments = text.split(separator: ".").map(String.init)
+        while let last = segments.last, isNoiseSegment(last) {
+            segments.removeLast()
+        }
+        let words = segments.joined(separator: " ")
+            .replacingOccurrences(of: "-", with: " ")
+            .replacingOccurrences(of: "_", with: " ")
+            .split(whereSeparator: { $0 == " " || $0 == "\t" })
+        guard !words.isEmpty else { return nil }
+        let joined = words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+        guard joined.contains(where: { $0.isLetter }) else { return nil }
+        return joined
+    }
+
+    /// 末尾的十六进制哈希 / 纯数字版本号（如 `.a1b2c3`、`.20240101`）对用户没有意义。
+    private static func isNoiseSegment(_ segment: String) -> Bool {
+        guard !segment.isEmpty else { return true }
+        if segment.count >= 6, segment.allSatisfy({ $0.isHexDigit }) { return true }
+        if segment.count >= 3, segment.allSatisfy({ $0.isNumber }) { return true }
+        return false
+    }
+}
+
+// MARK: - 批量删除结果
+
+/// 单个启动项的删除结果。
+public struct LaunchItemDeletion: Identifiable, Sendable, Equatable {
+    public enum Status: String, Sendable, Codable {
+        case deleted
+        case failed
+        case skipped
+
+        public var displayName: String {
+            switch self {
+            case .deleted: return "已删除"
+            case .failed: return "失败"
+            case .skipped: return "已跳过"
+            }
+        }
+    }
+
+    public let id: String
+    public let label: String
+    public let plistPath: String
+    public let status: Status
+    public let message: String
+    public let trashPath: String?
+
+    public init(item: LaunchItem, status: Status, message: String, trashPath: String? = nil) {
+        self.id = item.id
+        self.label = item.label
+        self.plistPath = item.plistPath
+        self.status = status
+        self.message = message
+        self.trashPath = trashPath
+    }
+}
+
+/// 批量删除汇总：逐项结果 + 整体文案（可直接做 Toast）。
+public struct BatchActionResult: Sendable, Equatable {
+    public let items: [LaunchItemDeletion]
+    /// 整体被拒绝（未确认 / 演示模式）时的原因；nil 表示已实际执行。
+    public let errorMessage: String?
+
+    public init(items: [LaunchItemDeletion] = [], errorMessage: String? = nil) {
+        self.items = items
+        self.errorMessage = errorMessage
+    }
+
+    public static let empty = BatchActionResult()
+
+    public static func blocked(_ message: String) -> BatchActionResult {
+        BatchActionResult(errorMessage: message)
+    }
+
+    public var isBlocked: Bool { errorMessage != nil }
+    public var deleted: [LaunchItemDeletion] { items.filter { $0.status == .deleted } }
+    public var failed: [LaunchItemDeletion] { items.filter { $0.status == .failed } }
+    public var skipped: [LaunchItemDeletion] { items.filter { $0.status == .skipped } }
+
+    public var summary: String {
+        if let errorMessage { return errorMessage }
+        guard !items.isEmpty else { return "没有可删除的启动项" }
+        var parts: [String] = []
+        if !deleted.isEmpty { parts.append("已删除 \(deleted.count) 项") }
+        if !failed.isEmpty { parts.append("\(failed.count) 项失败") }
+        if !skipped.isEmpty { parts.append("\(skipped.count) 项跳过") }
+        return parts.isEmpty ? "没有可删除的启动项" : parts.joined(separator: "，")
     }
 }
 

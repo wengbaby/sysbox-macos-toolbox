@@ -118,6 +118,7 @@ public final class ProcessSampler: @unchecked Sendable {
                 executablePath: row.commandPath,
                 startTime: startInterval
             )
+            let app = ProcessAppIdentifier.extract(from: row.commandPath)
             var sample = ProcessSample(
                 pid: row.pid,
                 parentPID: row.ppid,
@@ -135,7 +136,9 @@ public final class ProcessSampler: @unchecked Sendable {
                 isProtected: reason != nil,
                 protectionReason: reason,
                 architecture: architecture.architecture,
-                isTranslated: architecture.isTranslated
+                isTranslated: architecture.isTranslated,
+                appName: app?.name,
+                appBundlePath: app?.bundlePath
             )
             sample.uid = row.uid
             samples.append(sample)
@@ -162,6 +165,7 @@ public final class ProcessSampler: @unchecked Sendable {
             executablePath: row.commandPath,
             startTime: startTime.timeIntervalSince1970
         )
+        let app = ProcessAppIdentifier.extract(from: row.commandPath)
         return ProcessSample(
             pid: row.pid,
             parentPID: row.ppid,
@@ -177,7 +181,9 @@ public final class ProcessSampler: @unchecked Sendable {
             isProtected: reason != nil,
             protectionReason: reason,
             architecture: architecture.architecture,
-            isTranslated: architecture.isTranslated
+            isTranslated: architecture.isTranslated,
+            appName: app?.name,
+            appBundlePath: app?.bundlePath
         )
     }
 }

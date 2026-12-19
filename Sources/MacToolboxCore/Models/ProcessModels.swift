@@ -69,6 +69,10 @@ public struct ProcessSample: Identifiable, Codable, Sendable, Equatable, Hashabl
     public var architecture: ProcessArchitecture
     /// 是否在 Apple Silicon 上以 Rosetta 2 翻译运行（x86_64 切片 + 宿主 arm64）。
     public var isTranslated: Bool
+    /// 归属 GUI 应用显示名（从 `commandPath` 的 `.app/` 包名提取）。非 .app 进程为 nil。
+    public var appName: String?
+    /// 归属 `.app` 包路径（如 `/Applications/Google Chrome.app`）。
+    public var appBundlePath: String?
 
     public init(
         pid: Int32,
@@ -87,7 +91,9 @@ public struct ProcessSample: Identifiable, Codable, Sendable, Equatable, Hashabl
         isProtected: Bool = false,
         protectionReason: String? = nil,
         architecture: ProcessArchitecture = .unknown,
-        isTranslated: Bool = false
+        isTranslated: Bool = false,
+        appName: String? = nil,
+        appBundlePath: String? = nil
     ) {
         self.id = pid
         self.pid = pid
@@ -107,6 +113,8 @@ public struct ProcessSample: Identifiable, Codable, Sendable, Equatable, Hashabl
         self.protectionReason = protectionReason
         self.architecture = architecture
         self.isTranslated = isTranslated
+        self.appName = appName
+        self.appBundlePath = appBundlePath
     }
 
     /// 架构展示文案：x86_64 + Rosetta 时明确标注。
@@ -128,6 +136,36 @@ public struct ProcessSample: Identifiable, Codable, Sendable, Equatable, Hashabl
             return cpuPercent / Double(logicalCPUCount)
         }
     }
+
+    /// 进程表的「应用」列取值：App 名优先，回退可执行名。
+    public var appDisplayName: String { appName ?? name }
+}
+
+// MARK: - 应用归属解析
+
+/// 从可执行路径反推所属 GUI 应用（纯逻辑，可单测）。
+/// 取**最外层** `.app`：`Foo.app/Contents/Frameworks/Bar Helper.app/...` 这类嵌套 helper 仍归属 Foo。
+public enum ProcessAppIdentifier {
+    public static func extract(from commandPath: String) -> (name: String, bundlePath: String)? {
+        guard !commandPath.isEmpty else { return nil }
+        if let range = commandPath.range(of: ".app/") {
+            let bundlePath = String(commandPath[commandPath.startIndex..<range.lowerBound]) + ".app"
+            guard let name = bundleName(bundlePath) else { return nil }
+            return (name, bundlePath)
+        }
+        // 可执行本身就是 .app 包（少见）：`/Applications/Foo.app`
+        if commandPath.hasSuffix(".app"), let name = bundleName(commandPath) {
+            return (name, commandPath)
+        }
+        return nil
+    }
+
+    private static func bundleName(_ bundlePath: String) -> String? {
+        let last = (bundlePath as NSString).lastPathComponent
+        guard last.hasSuffix(".app") else { return nil }
+        let name = String(last.dropLast(4))
+        return name.isEmpty ? nil : name
+    }
 }
 
 // MARK: - 排序与筛选
@@ -136,6 +174,7 @@ public enum ProcessSortKey: String, Sendable, CaseIterable, Codable {
     case cpu
     case memory
     case name
+    case app
     case pid
     case user
     case architecture
@@ -145,6 +184,7 @@ public enum ProcessSortKey: String, Sendable, CaseIterable, Codable {
         case .cpu: return "CPU"
         case .memory: return "内存"
         case .name: return "名称"
+        case .app: return "应用"
         case .pid: return "PID"
         case .user: return "用户"
         case .architecture: return "架构"
@@ -178,6 +218,7 @@ public struct ProcessFilter: Sendable, Equatable {
             if let architecture, sample.architecture != architecture { return false }
             if query.isEmpty { return true }
             if sample.name.lowercased().contains(query) { return true }
+            if let appName = sample.appName, appName.lowercased().contains(query) { return true }
             if String(sample.pid).contains(query) { return true }
             if sample.user.lowercased().contains(query) { return true }
             if sample.commandPath.lowercased().contains(query) { return true }
@@ -195,6 +236,8 @@ public struct ProcessFilter: Sendable, Equatable {
                 else { primary = lhs.memoryBytes > rhs.memoryBytes ? .orderedDescending : .orderedAscending }
             case .name:
                 primary = lhs.name.localizedCaseInsensitiveCompare(rhs.name)
+            case .app:
+                primary = lhs.appDisplayName.localizedCaseInsensitiveCompare(rhs.appDisplayName)
             case .pid:
                 primary = lhs.pid == rhs.pid ? .orderedSame : (lhs.pid < rhs.pid ? .orderedAscending : .orderedDescending)
             case .user:
@@ -239,6 +282,9 @@ public struct ProcessSummary: Codable, Sendable, Equatable {
     public let currentUserCount: Int
     public let protectedCount: Int
     public let totalCPUPercent: Double
+    /// 内存合计口径：优先 Physical Footprint，缺该值时用 RSS 兜底求和。
+    /// 注意：这是「进程视角」合计，不是系统已用内存（共享页会重复计入）——
+    /// 总览/菜单栏必须用 `ToolboxStore.systemMemoryUsedBytes`。
     public let totalMemoryBytes: UInt64
     public let totalFootprintBytes: UInt64
     public let architectureCounts: [String: Int]
@@ -253,7 +299,7 @@ public struct ProcessSummary: Codable, Sendable, Equatable {
         self.currentUserCount = samples.filter { $0.isOwnedByCurrentUser }.count
         self.protectedCount = samples.filter { $0.isProtected }.count
         self.totalCPUPercent = samples.reduce(0) { $0 + $1.cpuPercent }
-        self.totalMemoryBytes = samples.reduce(0) { $0 &+ $1.memoryBytes }
+        self.totalMemoryBytes = samples.reduce(0) { $0 &+ ($1.footprintBytes ?? $1.memoryBytes) }
         self.totalFootprintBytes = samples.reduce(0) { $0 &+ ($1.footprintBytes ?? 0) }
         var counts: [String: Int] = [:]
         for sample in samples {

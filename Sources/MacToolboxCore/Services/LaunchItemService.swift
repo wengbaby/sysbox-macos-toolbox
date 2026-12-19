@@ -38,17 +38,56 @@ public enum LaunchItemError: Error, LocalizedError, Equatable {
     }
 }
 
+/// 启动项目录映射（测试可注入临时目录；生产用 `.system`）。
+public struct LaunchItemDirectories: Sendable, Equatable {
+    public var userAgent: String
+    public var globalAgent: String
+    public var globalDaemon: String
+
+    public init(userAgent: String, globalAgent: String, globalDaemon: String) {
+        self.userAgent = userAgent
+        self.globalAgent = globalAgent
+        self.globalDaemon = globalDaemon
+    }
+
+    public static let system = LaunchItemDirectories(
+        userAgent: NSHomeDirectory() + "/Library/LaunchAgents",
+        globalAgent: "/Library/LaunchAgents",
+        globalDaemon: "/Library/LaunchDaemons"
+    )
+
+    /// 可删除/可写的目录；`/System/Library` 两类固定返回 nil（SIP 只读）。
+    public func deletableDirectory(for scope: LaunchItemScope) -> String? {
+        switch scope {
+        case .userAgent: return userAgent
+        case .globalAgent: return globalAgent
+        case .globalDaemon: return globalDaemon
+        case .systemAgent, .systemDaemon: return nil
+        }
+    }
+}
+
+/// 单个启动项的删除路径规划。
+public enum LaunchItemDeletionPlan: Sendable, Equatable {
+    case userAgent(path: String)
+    /// 需要一次管理员授权的 `/Library` 项。
+    case privileged(path: String)
+    case skipped(reason: String)
+}
+
 /// 启动项枚举、状态合并、用户级 LaunchAgent 增删改、SMAppService 登录项注册。
 public final class LaunchItemService: @unchecked Sendable {
     private let executor: any SystemCommandExecuting
     private let fileManager: FileManager
+    private let directories: LaunchItemDirectories
 
-    public init(executor: any SystemCommandExecuting = SafeProcessRunner.shared, fileManager: FileManager = .default) {
+    public init(executor: any SystemCommandExecuting = SafeProcessRunner.shared, fileManager: FileManager = .default, directories: LaunchItemDirectories = .system) {
         self.executor = executor
         self.fileManager = fileManager
+        self.directories = directories
     }
 
-    public var userAgentsDirectory: String { LaunchItemScope.userAgent.directoryPath }
+    public var userAgentsDirectory: String { directories.userAgent }
 
     private var guiDomain: String { "gui/\(getuid())" }
 
@@ -68,7 +107,7 @@ public final class LaunchItemService: @unchecked Sendable {
 
         var items: [LaunchItem] = []
         for scope in LaunchItemScope.allCases {
-            let dir = scope.directoryPath
+            let dir = directories.deletableDirectory(for: scope) ?? scope.directoryPath
             let names = ((try? fileManager.contentsOfDirectory(atPath: dir)) ?? [])
                 .filter { $0.hasSuffix(".plist") }
                 .sorted()
@@ -253,6 +292,152 @@ public final class LaunchItemService: @unchecked Sendable {
         guard item.scope == .globalAgent || item.scope == .globalDaemon else { throw LaunchItemError.unsupportedScope }
         throw LaunchItemError.deletionNotAvailableInTransitionState(item.plistPath)
     }
+
+    // MARK: 批量删除
+
+    /// 批量删除启动项：
+    /// - `~/Library/LaunchAgents`：先 `launchctl bootout`，再移入废纸篓（可恢复）；
+    /// - `/Library/LaunchAgents`、`/Library/LaunchDaemons`：全部合并为**一次**管理员授权，`bootout` 后 `mv` 进废纸篓；
+    /// - `/System/Library`、`com.apple.*`、带 SIP restricted 标记、路径不合法或软链：直接 skipped，绝不尝试删除。
+    /// 每一项都先做静态校验再动手；结束后按「源文件是否还在」判定真实结果（不信任命令退出码）。
+    public func deleteItems(_ items: [LaunchItem]) async -> BatchActionResult {
+        guard !items.isEmpty else { return .empty }
+        var seen = Set<String>()
+        let unique = items.filter { seen.insert($0.id).inserted }
+        var order: [String: Int] = [:]
+        for (index, item) in unique.enumerated() { order[item.id] = index }
+
+        var results: [LaunchItemDeletion] = []
+        var privilegedJobs: [(item: LaunchItem, path: String, destination: String)] = []
+        for item in unique {
+            switch Self.deletionPlan(for: item, directories: directories) {
+            case .skipped(let reason):
+                results.append(LaunchItemDeletion(item: item, status: .skipped, message: reason))
+            case .userAgent(let path):
+                results.append(await deleteUserAgentItem(item, path: path))
+            case .privileged(let path):
+                privilegedJobs.append((item: item, path: path, destination: trashDestination(for: path)))
+            }
+        }
+        if !privilegedJobs.isEmpty {
+            results.append(contentsOf: await deletePrivilegedItems(privilegedJobs))
+        }
+        return BatchActionResult(items: results.sorted { (order[$0.id] ?? 0) < (order[$1.id] ?? 0) })
+    }
+
+    /// 删除规划（纯校验，可单测）：不合规项一律 skipped 并给出原因，不做任何系统写入。
+    public static func deletionPlan(for item: LaunchItem, directories: LaunchItemDirectories = .system) -> LaunchItemDeletionPlan {
+        guard !item.scope.isSystemProtected else {
+            return .skipped(reason: "系统启动项目录（/System/Library）受 SIP 保护，只读")
+        }
+        guard !item.label.hasPrefix("com.apple.") else {
+            return .skipped(reason: "Apple 系统启动项（com.apple.*）不提供删除")
+        }
+        guard InputValidator.isValidLaunchLabel(item.label) else {
+            return .skipped(reason: "Label 不合法：\(InputValidator.sanitizeForLog(item.label, maxLength: 80))")
+        }
+        guard let directory = directories.deletableDirectory(for: item.scope) else {
+            return .skipped(reason: "该来源不支持删除")
+        }
+        do {
+            let path = try validatedDeletablePlistPath(item.plistPath, directory: directory)
+            switch item.scope {
+            case .userAgent: return .userAgent(path: path)
+            case .globalAgent, .globalDaemon: return .privileged(path: path)
+            case .systemAgent, .systemDaemon: return .skipped(reason: "系统启动项目录受 SIP 保护，只读")
+            }
+        } catch {
+            return .skipped(reason: error.localizedDescription)
+        }
+    }
+
+    private func deleteUserAgentItem(_ item: LaunchItem, path: String) async -> LaunchItemDeletion {
+        _ = try? await executor.run(.launchctl, ["bootout", "\(guiDomain)/\(item.label)"], timeout: 8)
+        var resulting: NSURL?
+        do {
+            try fileManager.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: &resulting)
+            let trashPath = (resulting as URL?)?.path ?? path
+            return LaunchItemDeletion(item: item, status: .deleted, message: "已移入废纸篓", trashPath: trashPath)
+        } catch {
+            return LaunchItemDeletion(item: item, status: .failed, message: "移入废纸篓失败：\(error.localizedDescription)")
+        }
+    }
+
+    private func deletePrivilegedItems(_ jobs: [(item: LaunchItem, path: String, destination: String)]) async -> [LaunchItemDeletion] {
+        var commands: [PrivilegedCommand] = []
+        for job in jobs {
+            let domain = job.item.scope == .globalDaemon ? "system" : guiDomain
+            commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["bootout", "\(domain)/\(job.item.label)"], allowsFailure: true))
+            commands.append(PrivilegedCommand(tool: .mv, arguments: ["-n", job.path, job.destination], allowsFailure: true))
+        }
+        var authorizationFailure: String?
+        do {
+            let result = try await executor.runPrivilegedBatch(commands, timeout: 60)
+            if result.timedOut { authorizationFailure = "管理员授权超时（60 秒）" }
+        } catch {
+            authorizationFailure = error.localizedDescription
+        }
+        return jobs.map { job in
+            if !fileManager.fileExists(atPath: job.path) {
+                return LaunchItemDeletion(item: job.item, status: .deleted, message: "已移入废纸篓", trashPath: job.destination)
+            }
+            if let authorizationFailure {
+                return LaunchItemDeletion(item: job.item, status: .failed, message: authorizationFailure)
+            }
+            return LaunchItemDeletion(item: job.item, status: .failed, message: "管理员授权已通过，但文件仍在原处（目标冲突或权限不足）")
+        }
+    }
+
+    /// 废纸篓目标路径：带时间戳避免覆盖同名 plist（`mv -n` 兜底，冲突时保留源文件）。
+    private func trashDestination(for path: String) -> String {
+        let name = (path as NSString).lastPathComponent
+        let base = name.hasSuffix(".plist") ? String(name.dropLast(6)) : name
+        let stamp = Self.trashStampFormatter.string(from: Date())
+        return NSHomeDirectory() + "/.Trash/" + base + " " + stamp + ".plist"
+    }
+
+    private static let trashStampFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HHmmss"
+        return formatter
+    }()
+
+    // MARK: 删除路径护栏
+
+    /// 批量删除/系统级移入废纸篓前必须通过的路径校验：
+    /// 1. 绝对路径、无 `..` 与控制字符；
+    /// 2. 扩展名为 `.plist`；
+    /// 3. 父目录严格等于目标目录（不是 `hasPrefix`）；
+    /// 4. `lstat` 判定为常规文件（拒绝符号链接、FIFO、目录与缺失文件）；
+    /// 5. 不带 SIP `restricted` 标记（`/System` 与受保护项）。
+    public static func validatedDeletablePlistPath(_ path: String, directory: String) throws -> String {
+        guard InputValidator.isValidAbsolutePath(path) else {
+            throw LaunchItemError.invalidPath(path)
+        }
+        let dirURL = URL(fileURLWithPath: directory).standardizedFileURL
+        let fileURL = URL(fileURLWithPath: path).standardizedFileURL
+        guard fileURL.pathExtension.lowercased() == "plist" else {
+            throw LaunchItemError.unsafePrivilegedPath(path: path, reason: "扩展名不是 .plist")
+        }
+        guard fileURL.deletingLastPathComponent().path == dirURL.path else {
+            throw LaunchItemError.unsafePrivilegedPath(path: path, reason: "父目录不是 \(directory)")
+        }
+        var info = stat()
+        guard lstat(fileURL.path, &info) == 0 else {
+            throw LaunchItemError.unsafePrivilegedPath(path: path, reason: "无法读取文件属性（lstat 失败）")
+        }
+        guard (info.st_mode & S_IFMT) == S_IFREG else {
+            throw LaunchItemError.unsafePrivilegedPath(path: path, reason: "不是常规文件（符号链接或特殊文件）")
+        }
+        guard (info.st_flags & Self.sipRestrictedFlag) == 0 else {
+            throw LaunchItemError.unsafePrivilegedPath(path: path, reason: "文件带 SIP restricted 标记")
+        }
+        return fileURL.path
+    }
+
+    /// `SF_RESTRICTED`（sys/stat.h）：SIP 给受保护文件打的标记。
+    private static let sipRestrictedFlag: UInt32 = 0x0008_0000
 
     // MARK: 签名核验（仅按需调用，不在列表刷新中执行）
 

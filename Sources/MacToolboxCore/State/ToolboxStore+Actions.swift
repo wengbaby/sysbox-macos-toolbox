@@ -234,6 +234,59 @@ extension ToolboxStore {
         }
     }
 
+    /// 批量删除启动项：用户级移入废纸篓；`/Library` 系统级项合并为**一次**管理员授权后移入废纸篓；
+    /// `/System/Library`、`com.apple.*`、SIP 保护项一律跳过（结果里带原因）。每项都写审计。
+    @discardableResult
+    public func deleteLaunchItems(_ items: [LaunchItem], confirmed: Bool) async -> BatchActionResult {
+        guard !isDemoMode else {
+            _ = demoBlocked()
+            return .blocked("演示模式仅展示示例数据，未执行任何真实操作")
+        }
+        guard confirmed else {
+            let message = "请先在预确认面板中确认删除操作"
+            showToast(.warning, "需要确认", detail: message)
+            return .blocked(message)
+        }
+        guard !items.isEmpty else { return .empty }
+        let result = await launchService.deleteItems(items)
+        await refreshLaunchItems()
+        for outcome in result.items {
+            let requiresAdmin = outcome.plistPath.hasPrefix("/Library/")
+            let auditResult: AuditResult
+            switch outcome.status {
+            case .deleted: auditResult = .success
+            case .failed: auditResult = .failure
+            case .skipped: auditResult = .degraded
+            }
+            recordAudit(
+                module: "D1 启动项",
+                action: "批量删除启动项",
+                target: "\(outcome.label) · \(outcome.plistPath)",
+                result: auditResult,
+                rollback: outcome.status == .deleted ? .rollbackAvailable : .notApplicable,
+                privilege: requiresAdmin ? .L2 : .L1,
+                authorization: requiresAdmin ? .systemAuthorizationDialog : .userPreconfirmation,
+                detail: outcome.message
+            )
+        }
+        if result.failed.isEmpty {
+            showToast(.success, result.summary, detail: "可在废纸篓中恢复 plist。")
+        } else {
+            showToast(.warning, result.summary, detail: result.failed.first?.message)
+        }
+        return result
+    }
+
+    /// 删除全部失效（孤儿）启动项。系统保护项由批量删除自动跳过。
+    @discardableResult
+    public func deleteAllOrphaned(confirmed: Bool) async -> BatchActionResult {
+        let orphans = launchItems.filter { $0.isOrphaned }
+        guard !orphans.isEmpty else {
+            return .blocked("没有可删除的失效启动项")
+        }
+        return await deleteLaunchItems(orphans, confirmed: confirmed)
+    }
+
     /// 添加用户级 LaunchAgent：写入 `~/Library/LaunchAgents/<label>.plist` → plutil 校验 → bootstrap → 回读。
     @discardableResult
     public func addUserLaunchAgent(_ draft: LaunchAgentDraft, confirmed: Bool) async -> ActionResult {

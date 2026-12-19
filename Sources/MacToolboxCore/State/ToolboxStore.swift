@@ -22,6 +22,9 @@ public final class ToolboxStore: ObservableObject {
     let connectivityService: ConnectivityService
     let systemToolsService: SystemToolsService
     let quickActionService: QuickActionService
+    let systemCPUReader: SystemCPUReader
+    let systemMemoryReader: SystemMemoryReader
+    let sensorService: SensorService
     let executor: any SystemCommandExecuting
     private var proxyMonitor: ProxyChangeMonitor?
     private var refreshTask: Task<Void, Never>?
@@ -32,6 +35,9 @@ public final class ToolboxStore: ObservableObject {
     private var throughputRefreshInFlight = false
     private var wifiRefreshInFlight = false
     private var periodicTick = 0
+    private var lastSensorRefreshAt: Date?
+    /// 传感器采样间隔（HID 读取约 30–90 ms，放在后台任务里，5 s 一次足够）。
+    static let sensorRefreshInterval: TimeInterval = 5
     var lastKnownProxyConfigurations: [String: ProxyConfiguration] = [:]
     /// 代理变更嵌套计数：Bool 在并发写入时会被提前清掉，导致 ProxyChangeMonitor 把自家写入
     /// 误报为「外部变更」并触发并发写。计数保证只有最外层结束才算真正结束。
@@ -151,6 +157,21 @@ public final class ToolboxStore: ObservableObject {
     @Published public internal(set) var permissions: PermissionSnapshot = PermissionSnapshot()
     @Published public internal(set) var systemLoaded = false
 
+    // MARK: 系统级 CPU / 内存 / 传感器（总览与菜单栏的唯一数据源）
+
+    /// 整机 CPU 占用率（0–100，内核 tick 差分口径）。尚未完成两次采样时为 nil。
+    @Published public internal(set) var systemCPUPercent: Double?
+    @Published public internal(set) var systemCPUSampledAt: Date?
+    /// 系统物理内存（active + wired + compressor）。nil 表示尚未采样成功。
+    @Published public internal(set) var systemMemory: SystemMemorySample?
+    @Published public internal(set) var sensors: SensorSnapshot = .unavailable(reason: "尚未采样")
+
+    public var systemMemoryUsedBytes: Int64? { systemMemory?.usedBytes }
+
+    public var systemMemoryTotalBytes: Int64 {
+        systemMemory?.totalBytes ?? Int64(systemInfo?.memoryBytes ?? ProcessInfo.processInfo.physicalMemory)
+    }
+
     // MARK: 便捷只读
 
     public var settings: AppSettings { settingsStore.settings }
@@ -175,6 +196,9 @@ public final class ToolboxStore: ObservableObject {
         auditLogger: AuditLogger? = nil,
         executor: any SystemCommandExecuting = SafeProcessRunner.shared,
         proxyRepository: ProxyRepository = ProxyRepository(),
+        systemCPUReader: SystemCPUReader = SystemCPUReader(),
+        systemMemoryReader: SystemMemoryReader = SystemMemoryReader(),
+        sensorService: SensorService = SensorService(),
         startProxyMonitor: Bool = true
     ) {
         let resolvedSettings = settingsStore ?? SettingsStore.shared
@@ -194,6 +218,9 @@ public final class ToolboxStore: ObservableObject {
         self.connectivityService = ConnectivityService(networkInfoService: network)
         self.systemToolsService = SystemToolsService(executor: executor)
         self.quickActionService = QuickActionService(executor: executor, network: network)
+        self.systemCPUReader = systemCPUReader
+        self.systemMemoryReader = systemMemoryReader
+        self.sensorService = sensorService
         self.isDemoMode = resolvedSettings.settings.demoMode
         self.proxyProfiles = proxy.loadProfiles()
         self.proxySnapshots = proxy.loadSnapshots()
@@ -257,6 +284,13 @@ public final class ToolboxStore: ObservableObject {
         defer { refreshInFlight = false }
         await refreshProcesses()
         await refreshThroughput()
+        // 整机 CPU / 内存来自内核 syscall（无子进程），每周期都采；传感器按 5 s 节流。
+        refreshSystemCPU()
+        refreshSystemMemory()
+        if Date().timeIntervalSince(lastSensorRefreshAt ?? .distantPast) >= Self.sensorRefreshInterval {
+            lastSensorRefreshAt = Date()
+            await refreshSensors()
+        }
         periodicTick += 1
         // Wi-Fi 当前状态只在窗口可见时低频刷新（后台/暂停时不打扰）。
         if samplingMode == .foreground && periodicTick % 5 == 0 {
@@ -326,6 +360,9 @@ public final class ToolboxStore: ObservableObject {
         await refreshNetwork()
         await refreshSystem()
         await refreshPorts()
+        refreshSystemCPU()
+        refreshSystemMemory()
+        await refreshSensors()
     }
 
     // MARK: 各域刷新
@@ -517,6 +554,38 @@ public final class ToolboxStore: ObservableObject {
         portBindings = await systemToolsService.portBindings()
     }
 
+    /// 整机 CPU：内核 tick 差分。首次调用只建立基线（不发布「自开机平均」冒充瞬时值）。
+    public func refreshSystemCPU() {
+        if isDemoMode {
+            systemCPUPercent = 11.2
+            systemCPUSampledAt = Date()
+            return
+        }
+        guard let sample = systemCPUReader.sample() else { return }
+        systemCPUPercent = sample.busyPercent
+        systemCPUSampledAt = sample.sampledAt
+    }
+
+    /// 系统内存：used = active + wired + compressor。失败时保留上一次成功值（不发布 0）。
+    public func refreshSystemMemory() {
+        if isDemoMode {
+            systemMemory = DemoDataProvider.systemMemory()
+            return
+        }
+        guard let sample = systemMemoryReader.sample() else { return }
+        systemMemory = sample
+    }
+
+    /// 传感器采样（HID 温度 + SMC 风扇）。耗时几十毫秒，放后台任务避免阻塞主线程。
+    public func refreshSensors() async {
+        if isDemoMode {
+            sensors = DemoDataProvider.sensors()
+            return
+        }
+        let service = sensorService
+        sensors = await Task.detached(priority: .utility) { service.sample() }.value
+    }
+
     public func refreshPermissions() async {
         if isDemoMode {
             permissions = DemoDataProvider.permissions()
@@ -578,6 +647,10 @@ public final class ToolboxStore: ObservableObject {
         permissions = DemoDataProvider.permissions()
         networkLoaded = true
         systemLoaded = true
+        systemCPUPercent = 11.2
+        systemCPUSampledAt = Date()
+        systemMemory = DemoDataProvider.systemMemory()
+        sensors = DemoDataProvider.sensors()
         errorMessage = nil
         lastRefreshAt = Date()
     }
@@ -609,6 +682,10 @@ public final class ToolboxStore: ObservableObject {
         memoryPressure = nil
         networkLoaded = false
         systemLoaded = false
+        systemCPUPercent = nil
+        systemCPUSampledAt = nil
+        systemMemory = nil
+        sensors = .unavailable(reason: "尚未采样")
     }
 
     // MARK: 公共辅助（扩展文件使用）

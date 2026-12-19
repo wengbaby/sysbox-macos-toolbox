@@ -182,6 +182,40 @@ public enum DemoDataProvider {
         MemoryPressureInfo(pageSize: 16_384, freePages: 180_000, activePages: 2_200_000, inactivePages: 900_000, wiredPages: 320_000, compressedPages: 410_000, swapUsedBytes: 512 * 1024 * 1024, sampledAt: now)
     }
 
+    /// 演示用系统内存（与 `systemInfo().memoryBytes` 的 96 GB 口径一致）。
+    public static func systemMemory() -> SystemMemorySample {
+        let gib: Int64 = 1024 * 1024 * 1024
+        let active = 52 * gib
+        let wired = 20 * gib
+        let compressed = 14 * gib
+        return SystemMemorySample(
+            usedBytes: active + wired + compressed,
+            totalBytes: 96 * gib,
+            activeBytes: active,
+            wiredBytes: wired,
+            compressedBytes: compressed,
+            freeBytes: 4 * gib,
+            inactiveBytes: 6 * gib,
+            swapUsedBytes: 512 * 1024 * 1024,
+            pageSize: 16_384,
+            sampledAt: now
+        )
+    }
+
+    /// 演示用传感器读数（真实模式不会用这些值；不可用的通道仍会显示 `—`）。
+    public static func sensors() -> SensorSnapshot {
+        SensorSnapshot(
+            cpuTemperature: .available(48.2, unit: .celsius, sourceCount: 11),
+            gpuTemperature: .available(46.5, unit: .celsius, sourceCount: 4),
+            batteryTemperature: .available(31.0, unit: .celsius),
+            fanRPM: .available(1_500, unit: .rpm),
+            fanMinimumRPM: 1_350,
+            fanMaximumRPM: 5_349,
+            fanCount: 2,
+            sampledAt: now
+        )
+    }
+
     public static func permissions() -> PermissionSnapshot {
         PermissionSnapshot(isAdminUser: true, adminHelperStatus: "未安装（过渡态：使用系统授权对话框）", locationAuthorization: .authorized, fullDiskAccess: .likelyGranted, updatedAt: now)
     }

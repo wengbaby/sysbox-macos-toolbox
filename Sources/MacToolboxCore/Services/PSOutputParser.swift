@@ -82,6 +82,7 @@ public enum PSOutputParser {
             let start = Date(timeIntervalSince1970: nowInterval - row.elapsedSeconds)
             let name = displayName(forCommand: row.commandPath, pid: row.pid)
             let reason = ProcessGuard.protectionReason(pid: row.pid, name: name, ownPID: ownPID)
+            let app = ProcessAppIdentifier.extract(from: row.commandPath)
             return ProcessSample(
                 pid: row.pid,
                 parentPID: row.ppid,
@@ -96,7 +97,9 @@ public enum PSOutputParser {
                 startTime: start,
                 isOwnedByCurrentUser: row.uid == ownUID,
                 isProtected: reason != nil,
-                protectionReason: reason
+                protectionReason: reason,
+                appName: app?.name,
+                appBundlePath: app?.bundlePath
             )
         }
     }

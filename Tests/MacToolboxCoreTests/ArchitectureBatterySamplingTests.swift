@@ -186,7 +186,8 @@ final class ProcessSummaryAndSamplingTests: XCTestCase {
         XCTAssertEqual(summary.currentUserCount, 2)
         XCTAssertEqual(summary.protectedCount, 1)
         XCTAssertEqual(summary.totalCPUPercent, 215, accuracy: 0.001)
-        XCTAssertEqual(summary.totalMemoryBytes, 6_000)
+        // 口径：footprint ?? RSS；pid1 有 footprint 4_000，pid2/pid3 回落 RSS。
+        XCTAssertEqual(summary.totalMemoryBytes, 7_000)
         XCTAssertEqual(summary.totalFootprintBytes, 4_000)
         XCTAssertEqual(summary.architectureCounts["arm64"], 1)
         XCTAssertEqual(summary.architectureCounts["x86_64"], 1)

@@ -25,13 +25,14 @@ public enum SystemTool: String, Sendable, CaseIterable, Hashable {
     case vmStat = "/usr/bin/vm_stat"
     case route = "/sbin/route"
     case netstat = "/usr/sbin/netstat"
+    case mv = "/bin/mv"
     /// 仅用于命令执行器的超时回归测试，不参与任何业务逻辑。
     case sleep = "/bin/sleep"
 
     /// 允许通过管理员授权（osascript 提权路径）执行的工具子集。
     /// 注意：`.pmset` 只有只读调用方（`pmset -g batt` 走非提权路径），不进提权白名单。
     public static let privilegedAllowed: Set<SystemTool> = [
-        .networksetup, .launchctl, .dscacheutil, .killall, .kill
+        .networksetup, .launchctl, .dscacheutil, .killall, .kill, .mv
     ]
 }
 
@@ -335,6 +336,26 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
         case .dscacheutil:
             guard command.arguments == ["-flushcache"] else {
                 throw CommandError.invalidArgument("dscacheutil 仅允许 -flushcache")
+            }
+        case .mv:
+            // 仅用于「把 /Library 下已校验的启动项 plist 移入当前用户废纸篓」，不开放任意移动能力。
+            guard command.arguments.count == 3, command.arguments[0] == "-n" else {
+                throw CommandError.invalidArgument("mv 仅允许 `-n <源> <目标>` 形式")
+            }
+            let source = command.arguments[1]
+            let destination = command.arguments[2]
+            guard InputValidator.isValidAbsolutePath(source), InputValidator.isValidAbsolutePath(destination) else {
+                throw CommandError.invalidArgument("mv 源/目标必须是绝对路径且不含 `..`")
+            }
+            let sourceURL = URL(fileURLWithPath: source).standardizedFileURL
+            let allowedParents: Set<String> = ["/Library/LaunchAgents", "/Library/LaunchDaemons"]
+            guard allowedParents.contains(sourceURL.deletingLastPathComponent().path),
+                  sourceURL.pathExtension.lowercased() == "plist" else {
+                throw CommandError.invalidArgument("mv 源必须是 /Library LaunchAgents|LaunchDaemons 下的 .plist")
+            }
+            let destinationURL = URL(fileURLWithPath: destination).standardizedFileURL
+            guard destinationURL.path.hasPrefix("/Users/"), destinationURL.path.contains("/.Trash/") else {
+                throw CommandError.invalidArgument("mv 目标必须是当前用户废纸篓")
             }
         default:
             break
