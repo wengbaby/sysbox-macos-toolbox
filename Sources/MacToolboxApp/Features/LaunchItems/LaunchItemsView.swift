@@ -64,6 +64,8 @@ struct LaunchItemsView: View {
     @State private var focusSearchFlag = false
     @State private var didLoad = false
     @State private var didRestorePageState = false
+    /// 搜索防抖：输入停止 150 ms 后才重排 950 行（排序 + 筛选仍立即作用于其余筛选条件）。
+    @State private var searchDebounce: Task<Void, Never>?
 
     private static let topID = "launch-table-top"
 
@@ -177,7 +179,7 @@ struct LaunchItemsView: View {
         }
         .onChange(of: app.searchFocusToken) { _, _ in focusSearchFlag = true }
         .onChange(of: app.refreshToken) { _, _ in sbRun { await store.refreshLaunchItems() } }
-        .onChange(of: searchText) { _, _ in refreshRows(); resetPaging() }
+        .onChange(of: searchText) { _, _ in scheduleSearchRefresh() }
         .onChange(of: scopeFilter) { _, _ in refreshRows(); resetPaging() }
         .onChange(of: thirdPartyOnly) { _, _ in refreshRows(); resetPaging() }
         .onChange(of: orphanedOnly) { _, _ in refreshRows(); resetPaging() }
@@ -185,7 +187,7 @@ struct LaunchItemsView: View {
         .onChange(of: recentOnly) { _, _ in refreshRows(); resetPaging() }
         .onChange(of: pager.page) { _, _ in
             scrollTopToken &+= 1
-            SBPagerSignpost.pageChange(pager, total: rows.count)
+            SBPagerSignpost.pageChangeBegin(pager, total: rows.count)
         }
         .onReceive(NotificationCenter.default.publisher(for: .sbPagerPrev)) { _ in goPage(pager.page - 1) }
         .onReceive(NotificationCenter.default.publisher(for: .sbPagerNext)) { _ in goPage(pager.page + 1) }
@@ -243,6 +245,16 @@ struct LaunchItemsView: View {
 
     private func goPage(_ target: Int) {
         pager = SBPager(pageSize: pager.pageSize, page: target).clamped(total: rows.count)
+    }
+
+    private func scheduleSearchRefresh() {
+        searchDebounce?.cancel()
+        searchDebounce = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            refreshRows()
+            resetPaging()
+        }
     }
 
     private func closeDrawer() {
@@ -469,23 +481,25 @@ struct LaunchItemsView: View {
         } else if store.launchItems.isEmpty {
             emptyState
         } else if rows.isEmpty {
-            emptyState
+            emptyState.onAppear { SBPagerSignpost.pageChangeEnd() }
         } else {
+            let items = pageItems
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         Color.clear.frame(height: 0).id(Self.topID)
-                        ForEach(Array(pageItems.enumerated()), id: \.element.id) { index, item in
+                        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                             LaunchItemTableRow(
                                 item: item,
                                 isChecked: selectedIDs.contains(item.id),
                                 isFocused: drawerShown && drawerID == item.id,
-                                showsDivider: index < pageItems.count - 1,
+                                showsDivider: index < items.count - 1,
                                 onCheck: { isOn in
                                     if isOn { selectedIDs.insert(item.id) } else { selectedIDs.remove(item.id) }
                                 },
                                 onAction: { action in handle(action, item: item) }
                             )
+                            .onAppear { if index == 0 { SBPagerSignpost.pageChangeEnd() } }
                         }
                     }
                 }

@@ -7,6 +7,7 @@
 
 import SwiftUI
 import AppKit
+import ImageIO
 
 @MainActor
 final class SBAppIconStore {
@@ -46,18 +47,49 @@ final class SBAppIconStore {
     }
 
     /// 后台取图标字节：先读包内 `.icns`（纯文件 I/O），再回退 LaunchServices（Assets.car 类应用）。
-    /// 统一返回 Data，避免把 NSImage 跨线程传。
+    /// 无论来源多大，都先用 ImageIO 缩成 72×72（18 pt @4x）再返回：缓存的是小图，
+    /// 否则 512 个全尺寸位图会让 footprint 涨到 GB 级（实测 10 页翻页 445 MB → 1.9 GB）。
     nonisolated private static func iconData(_ bundlePath: String) async -> Data? {
         await Task.detached(priority: .utility) { () -> Data? in
-            if let data = icnsData(bundlePath) { return data }
+            // 直接给 ImageIO 文件 URL，不再整包读成 Data：只解码 72 px 缩略图，避免大块瞬时分配。
+            if let url = icnsURL(bundlePath), let thumbnail = thumbnailPNG(url: url) {
+                return thumbnail
+            }
             // shortcut: Assets.car 图标只能经 LaunchServices 取；单次后台调用，命中后走缓存
             let image = NSWorkspace.shared.icon(forFile: bundlePath)
-            image.size = NSSize(width: 64, height: 64)
-            return image.tiffRepresentation
+            return drawPNG(image)
         }.value
     }
 
-    nonisolated private static func icnsData(_ bundlePath: String) -> Data? {
+    /// ImageIO 缩略图：按 URL 惰性解码并编码成 PNG，主线程只解码 72 px 小图。
+    nonisolated private static func thumbnailPNG(url: URL, maxPixel: Int = 72) -> Data? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL,
+                                                      [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixel,
+            kCGImageSourceShouldCacheImmediately: true
+        ]
+        guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return NSBitmapImageRep(cgImage: thumbnail).representation(using: .png, properties: [:])
+    }
+
+    /// 无 `.icns` 时（Assets.car 类应用）：把 LaunchServices 图标直接画进 72×72 位图，
+    /// 而不是先 `tiffRepresentation`（后者会物化全尺寸位图，翻页时造成 GB 级瞬时内存）。
+    nonisolated private static func drawPNG(_ image: NSImage, pixels: Int = 72) -> Data? {
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels,
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        image.draw(in: NSRect(x: 0, y: 0, width: pixels, height: pixels),
+                   from: .zero, operation: .copy, fraction: 1)
+        NSGraphicsContext.restoreGraphicsState()
+        return rep.representation(using: .png, properties: [:])
+    }
+
+    nonisolated private static func icnsURL(_ bundlePath: String) -> URL? {
         guard let bundle = Bundle(path: bundlePath) else { return nil }
         var names: [String] = []
         if let icon = bundle.infoDictionary?["CFBundleIconFile"] as? String, !icon.isEmpty {
@@ -68,10 +100,7 @@ final class SBAppIconStore {
         }
         names.append(contentsOf: ["AppIcon", "app", "icon"])
         for name in names {
-            if let url = bundle.url(forResource: name, withExtension: "icns"),
-               let data = try? Data(contentsOf: url) {
-                return data
-            }
+            if let url = bundle.url(forResource: name, withExtension: "icns") { return url }
         }
         return nil
     }

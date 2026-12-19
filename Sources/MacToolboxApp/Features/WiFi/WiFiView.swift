@@ -74,12 +74,14 @@ struct WiFiView: View {
             }
         }
         .onAppear {
+            store.setWiFiRefreshEnabled(true)
             guard !didRestorePageState else { return }
             didRestorePageState = true
             band = app.wifiBand
             searchText = app.wifiSearchText
         }
         .onDisappear {
+            store.setWiFiRefreshEnabled(false)
             app.wifiBand = band
             app.wifiSearchText = searchText
         }

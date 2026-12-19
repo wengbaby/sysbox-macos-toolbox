@@ -98,18 +98,20 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
     private let locationManager = CLLocationManager()
     private var scannedNetworks: [String: CWNetwork] = [:]
     private var didRequestAuthorization = false
+    /// 定位授权缓存：`CLLocationManager.authorizationStatus` 也是同步 XPC（实测主线程 ~109ms），
+    /// 只在 init 与 delegate 回调时刷新；读取路径不再触发 XPC。
+    private var cachedAuthorization: LocationAuthorizationState = .unknown
 
     public override init() {
         super.init()
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyThreeKilometers
+        cachedAuthorization = Self.map(locationManager.authorizationStatus)
     }
 
-    public var authorizationStatus: LocationAuthorizationState {
-        Self.map(locationManager.authorizationStatus)
-    }
+    public var authorizationStatus: LocationAuthorizationState { cachedAuthorization }
 
-    public static func map(_ status: CLAuthorizationStatus) -> LocationAuthorizationState {
+    nonisolated public static func map(_ status: CLAuthorizationStatus) -> LocationAuthorizationState {
         switch status {
         case .notDetermined: return .notDetermined
         case .restricted: return .restricted
@@ -133,8 +135,10 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
     }
 
     nonisolated public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let status = Self.map(manager.authorizationStatus)
         Task { @MainActor [weak self] in
             guard let self else { return }
+            self.cachedAuthorization = status
             self.objectWillChange.send()
         }
     }
@@ -143,28 +147,43 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
         CWWiFiClient.shared().interface()
     }
 
-    private static let noHardwareMessage = "未检测到活跃 Wi-Fi 接口（可能无 Wi-Fi 硬件或接口已停用）"
-    private static let redactedMessage = "未授予定位权限：SSID/BSSID 已被系统隐藏（RSSI、信道、速率等指标仍可读）。前往 系统设置 → 隐私与安全性 → 定位服务 授权后恢复显示。"
-    private static let deniedMessage = "定位服务被拒绝：SSID/BSSID 已被系统隐藏（RSSI、信道、速率等指标仍可读）。请在 系统设置 → 隐私与安全性 → 定位服务 中为 SysBox 开启定位。"
-    private static let restrictedMessage = "定位服务受系统限制（可能由屏幕使用时间或 MDM 策略管控），SSID/BSSID 不可读。"
+    nonisolated private static let noHardwareMessage = "未检测到活跃 Wi-Fi 接口（可能无 Wi-Fi 硬件或接口已停用）"
+    nonisolated private static let redactedMessage = "未授予定位权限：SSID/BSSID 已被系统隐藏（RSSI、信道、速率等指标仍可读）。前往 系统设置 → 隐私与安全性 → 定位服务 授权后恢复显示。"
+    nonisolated private static let deniedMessage = "定位服务被拒绝：SSID/BSSID 已被系统隐藏（RSSI、信道、速率等指标仍可读）。请在 系统设置 → 隐私与安全性 → 定位服务 中为 SysBox 开启定位。"
+    nonisolated private static let restrictedMessage = "定位服务受系统限制（可能由屏幕使用时间或 MDM 策略管控），SSID/BSSID 不可读。"
 
     /// CoreWLAN 硬件会话：所有阻塞调用排在同一条串行队列上，避免并发访问 `CWInterface`。
     private let hardware = CoreWLANSession.shared
 
     /// 读取当前 Wi-Fi 状态（不主动扫描）。Power off 或无硬件时给出明确说明。
-    public func readCurrent(previous: WiFiSnapshot? = nil) -> WiFiSnapshot {
+    /// CoreWLAN 属性调用是同步 XPC（本机实测单次 refresh 可阻塞主线程 140–570ms），
+    /// 因此整段读取放进 `CoreWLANSession` 的串行后台队列；主线程只等 `await`。
+    public func readCurrent(previous: WiFiSnapshot? = nil) async -> WiFiSnapshot {
         let auth = authorizationStatus
-        var snapshot = previous ?? WiFiSnapshot()
-        snapshot.locationAuthorization = auth
-        snapshot.isScanning = false
-        snapshot.isAvailable = true
-        guard let iface = interface else {
+        do {
+            return try await hardware.perform { iface in
+                Self.snapshot(using: iface, previous: previous, auth: auth)
+            }
+        } catch {
+            var snapshot = previous ?? WiFiSnapshot()
+            snapshot.locationAuthorization = auth
+            snapshot.isScanning = false
             snapshot.isAvailable = false
             snapshot.current = nil
             snapshot.networks = []
             snapshot.message = Self.noHardwareMessage
             return snapshot
         }
+    }
+
+    /// 纯映射（非 MainActor）：只读传入的 `CWInterface`，不触碰位置授权等主线程状态。
+    nonisolated private static func snapshot(using iface: CWInterface,
+                                             previous: WiFiSnapshot?,
+                                             auth: LocationAuthorizationState) -> WiFiSnapshot {
+        var snapshot = previous ?? WiFiSnapshot()
+        snapshot.locationAuthorization = auth
+        snapshot.isScanning = false
+        snapshot.isAvailable = true
         let powerOn = iface.powerOn()
         if !powerOn {
             snapshot.current = WiFiCurrentInfo(interfaceName: iface.interfaceName ?? "en0", powerOn: false, isAssociated: false, note: "Wi-Fi 电源已关闭")
@@ -223,7 +242,7 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
 
     /// 主动扫描周边网络。未授权定位时仍返回扫描结果（SSID 为 nil）并标注信息受限。
     public func scan(previous: WiFiSnapshot? = nil) async -> WiFiSnapshot {
-        var snapshot = readCurrent(previous: previous)
+        var snapshot = await readCurrent(previous: previous)
         guard snapshot.isAvailable, let iface = interface, iface.powerOn() else {
             return snapshot
         }

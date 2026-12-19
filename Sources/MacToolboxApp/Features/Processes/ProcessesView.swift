@@ -30,6 +30,12 @@ struct ProcessesView: View {
     @State private var pageFocusToken = 0
     /// 跨页跳转（命令面板 / 端口详情）时把页码跟到目标进程所在页。
     @State private var pendingRevealPID: Int32?
+    /// 搜索草稿：输入只改本地草稿，150 ms 后才写 store 触发筛选（避免每个按键全量 filter/sort + 整表重建）。
+    @State private var searchDraft = ""
+    @State private var searchDebounce: Task<Void, Never>?
+    /// 后台筛选代次：晚到的旧结果不得覆盖新结果。
+    @State private var refreshGeneration = 0
+    @State private var filterTask: Task<Void, Never>?
 
     private static let tableTopID = "process-table-top"
 
@@ -52,21 +58,60 @@ struct ProcessesView: View {
 
     /// 缓存过滤/排序结果：仅在进程数组或筛选条件变化时求值一次，避免同一采样周期内多次 body 反复排序 1000+ 行。
     /// 传入回调参数：`@Published` 在 willSet 阶段发通知，此时直接读 store.processes 会落后一拍（Ponytail P1-5）。
-    private func refreshRows(from samples: [ProcessSample]? = nil) {
+    /// 除首帧外都放到后台线程求值（1,200 行 CPU 排序 ~2ms / 名称 ~4ms，主线程只接收最终数组）。
+    private func refreshRows(from samples: [ProcessSample]? = nil, immediate: Bool = false) {
         let source = samples ?? store.processes
-        let base = ProcessFilter(
+        let filter = ProcessFilter(
             searchText: store.processSearchText,
             sortKey: store.processSort,
             ascending: store.processSortAscending,
             user: store.processUserFilter,
             onlyOwnedByCurrentUser: store.processOnlyOwned,
             architecture: store.processArchitectureFilter
-        ).apply(to: source)
+        )
+        let basis = store.cpuBasis
+        let cores = store.logicalCPUCount
         let threshold = highCPUThreshold
-        highCPUCount = base.reduce(0) { $0 + (displayedCPU($1) >= threshold ? 1 : 0) }
-        rows = highCPUOnly ? base.filter { displayedCPU($0) >= threshold } : base
+        let highOnly = highCPUOnly
+        let reveal = pendingRevealPID
+        refreshGeneration &+= 1
+        let generation = refreshGeneration
+        filterTask?.cancel()
+        if immediate {
+            let result = Self.filtered(source, filter: filter, basis: basis,
+                                       cores: cores, threshold: threshold, highOnly: highOnly)
+            apply(result.rows, highCount: result.highCount, reveal: reveal)
+            return
+        }
+        // shortcut: 取消不能中断已开始的同步排序（单轮 ≤4ms，连续切筛选最多浪费几毫秒），结果由代次校验丢弃。
+        filterTask = Task { @MainActor in
+            let result = await Task.detached(priority: .userInitiated) {
+                Self.filtered(source, filter: filter, basis: basis,
+                              cores: cores, threshold: threshold, highOnly: highOnly)
+            }.value
+            guard generation == refreshGeneration else { return }
+            apply(result.rows, highCount: result.highCount, reveal: reveal)
+        }
+    }
+
+    /// 纯计算（可在后台线程）：过滤 + 排序 + 高 CPU 计数。`displayedCPU` 的口径由参数传入，不读 store。
+    nonisolated private static func filtered(_ source: [ProcessSample], filter: ProcessFilter,
+                                             basis: CPUBasis, cores: Int,
+                                             threshold: Double, highOnly: Bool) -> (rows: [ProcessSample], highCount: Int) {
+        let base = filter.apply(to: source)
+        var highCount = 0
+        for sample in base where sample.cpuPercent(basis: basis, logicalCPUCount: cores) >= threshold {
+            highCount += 1
+        }
+        let rows = highOnly ? base.filter { $0.cpuPercent(basis: basis, logicalCPUCount: cores) >= threshold } : base
+        return (rows, highCount)
+    }
+
+    private func apply(_ newRows: [ProcessSample], highCount: Int, reveal: Int32?) {
+        highCPUCount = highCount
+        rows = newRows
         pager = pager.clamped(total: rows.count)
-        if let reveal = pendingRevealPID, let index = rows.firstIndex(where: { $0.pid == reveal }) {
+        if let reveal, let index = rows.firstIndex(where: { $0.pid == reveal }) {
             pendingRevealPID = nil
             pager.page = index / max(1, pager.pageSize) + 1
         }
@@ -92,13 +137,21 @@ struct ProcessesView: View {
 
 
     private var searchBinding: Binding<String> {
-        Binding(get: { store.processSearchText }, set: { store.processSearchText = $0 })
+        Binding(get: { searchDraft }, set: { newValue in
+            searchDraft = newValue
+            searchDebounce?.cancel()
+            searchDebounce = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(150))
+                guard !Task.isCancelled, searchDraft != store.processSearchText else { return }
+                store.processSearchText = searchDraft
+            }
+        })
     }
 
     var body: some View {
         let owned = store.processSummary.currentUserCount
         return VStack(spacing: 0) {
-            subheader(rows: rows, ownedCount: owned, highCount: highCPUCount)
+            subheader(ownedCount: owned, highCount: highCPUCount)
             // 抽屉是覆盖层：不参与宽度分配、不挤压主表（UI-REDESIGN §4 / 设计复核 P1-01）。
             ZStack(alignment: .topTrailing) {
                 tableContainer(rows: pageRows)
@@ -136,8 +189,11 @@ struct ProcessesView: View {
             recordHistory(samples)
             // 进程退出后不自动收起检查器：selected 会变为 nil，检查器显示已退出提示
         }
-        .onReceive(store.$processSummary) { _ in refreshRows() }
-        .onChange(of: store.processSearchText) { _, _ in refreshRows(); resetPaging() }
+        // 摘要只更新 chip 计数（body 直接读 store.processSummary）；不再重复触发一次全量 filter/sort。
+        .onChange(of: store.processSearchText) { _, newValue in
+            if searchDraft != newValue { searchDraft = newValue }
+            refreshRows(); resetPaging()
+        }
         .onChange(of: store.processSort) { _, _ in refreshRows(); resetPaging() }
         .onChange(of: store.processSortAscending) { _, _ in refreshRows(); resetPaging() }
         .onChange(of: store.processOnlyOwned) { _, _ in refreshRows(); resetPaging() }
@@ -146,7 +202,7 @@ struct ProcessesView: View {
         .onChange(of: highCPUOnly) { _, _ in refreshRows(); resetPaging() }
         .onChange(of: pager.page) { _, _ in
             scrollTopToken &+= 1
-            SBPagerSignpost.pageChange(pager, total: rows.count)
+            SBPagerSignpost.pageChangeBegin(pager, total: rows.count)
         }
         .onChange(of: app.searchFocusToken) { _, _ in focusSearchFlag = true }
         .onChange(of: app.pendingProcessPID) { _, _ in handlePendingPID() }
@@ -171,8 +227,10 @@ struct ProcessesView: View {
             selectedPID = app.processSelectedPID
             inspectorShown = app.processInspectorShown
         }
+        searchDraft = store.processSearchText
         store.setProcessListPublishingEnabled(true)
-        refreshRows()
+        // 首帧同步出表，避免异步结果到达前闪一帧空态；之后走后台。
+        refreshRows(immediate: true)
         Task { await store.refreshProcesses() }
         handlePendingPID()
         if !didInitialNetworkSample {
@@ -191,7 +249,7 @@ struct ProcessesView: View {
     // MARK: - 筛选条
 
     /// 二级头（44 pt）：左侧筛选 chips，右侧 CPU 口径 + 搜索 + 刷新（统一组件 SBPageSubheader）。
-    private func subheader(rows: [ProcessSample], ownedCount: Int, highCount: Int) -> some View {
+    private func subheader(ownedCount: Int, highCount: Int) -> some View {
         SBPageSubheader {
             SBChip(title: "全部", count: store.processSummary.totalCount, isSelected: !store.processOnlyOwned && !highCPUOnly && store.processArchitectureFilter == nil) {
                 store.processOnlyOwned = false
@@ -257,9 +315,12 @@ struct ProcessesView: View {
                                 select(sample, showInspector: true)
                             }
                             .id(sample.pid)
+                            // 翻页打点结束点：新页首行入场（空页见 emptyState）。
+                            .onAppear { if index == 0 { SBPagerSignpost.pageChangeEnd() } }
                         }
                         if pageRows.isEmpty {
                             emptyState
+                                .onAppear { SBPagerSignpost.pageChangeEnd() }
                         }
                     }
                     .padding(.vertical, 2)

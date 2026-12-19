@@ -150,13 +150,28 @@ extension Notification.Name {
     static let sbPagerFocus = Notification.Name("sb.pager.focus")
 }
 
-/// 翻页打点（验收矩阵 R3.5：翻页 → 新页首帧 P95 ≤100ms 的测量锚点）。
-/// 单一 `.event` 带页码 / 每页条数 / 总条数；QA 在 Instruments 里以该事件到下一帧渲染的间隔取 P95。
+/// 翻页打点（验收矩阵 R3.5）：成对 `begin`（页码提交）→ `end`（新页首行出现）。
+///
+/// 口径：只覆盖 App 侧「换页 → 新内容入场」，不含 AX 焦点更新（`AXPress` 的上界由 timedpress 另记）。
+/// 页码统一按 `clamped` 后的值打点，避免出现「page=24 / 共 23 页」这类越界读数。
+@MainActor
 enum SBPagerSignpost {
     static let log = OSLog(subsystem: "com.sysbox.sysbox", category: .pointsOfInterest)
 
-    static func pageChange(_ pager: SBPager, total: Int) {
-        os_signpost(.event, log: log, name: "PageChange",
-                    "page=%d size=%d total=%d", pager.page, pager.pageSize, total)
+    private static var pending = false
+
+    static func pageChangeBegin(_ pager: SBPager, total: Int) {
+        if pending { pageChangeEnd() }
+        let clamped = pager.clamped(total: total)
+        pending = true
+        os_signpost(.begin, log: log, name: "PageChange",
+                    "page=%d size=%d pages=%d total=%d",
+                    clamped.page, clamped.pageSize, clamped.pageCount(total: total), total)
+    }
+
+    static func pageChangeEnd() {
+        guard pending else { return }
+        pending = false
+        os_signpost(.end, log: log, name: "PageChange")
     }
 }

@@ -34,6 +34,8 @@ public final class ToolboxStore: ObservableObject {
     private var processRefreshInFlight = false
     private var throughputRefreshInFlight = false
     private var wifiRefreshInFlight = false
+    /// Wi-Fi 页可见时才做周期刷新：CoreWLAN 读取是同步 XPC，隐藏页时不打扰（其余页面 8s 采样应 0 次）。
+    private var wifiRefreshEnabled = false
     private var periodicTick = 0
     private var lastSensorRefreshAt: Date?
     /// 传感器采样间隔（HID 读取约 30–90 ms，放在后台任务里，5 s 一次足够）。
@@ -292,8 +294,8 @@ public final class ToolboxStore: ObservableObject {
             await refreshSensors()
         }
         periodicTick += 1
-        // Wi-Fi 当前状态只在窗口可见时低频刷新（后台/暂停时不打扰）。
-        if samplingMode == .foreground && periodicTick % 5 == 0 {
+        // Wi-Fi 当前状态只在 Wi-Fi 页可见时低频刷新（隐藏页不发起 CoreWLAN XPC）。
+        if samplingMode == .foreground && wifiRefreshEnabled && periodicTick % 5 == 0 {
             await refreshWiFi()
         }
         lastRefreshAt = Date()
@@ -332,6 +334,16 @@ public final class ToolboxStore: ObservableObject {
         isProcessListPublishingEnabled = enabled
         if enabled, !latestProcesses.isEmpty {
             processes = latestProcesses
+        }
+    }
+
+    /// Wi-Fi 页可见性驱动：隐藏时停止周期读取（CoreWLAN 同步 XPC 会拖慢整窗）。
+    /// 进入页面立即补一次读数，避免最多 10 s 的陈旧窗口。
+    public func setWiFiRefreshEnabled(_ enabled: Bool) {
+        guard wifiRefreshEnabled != enabled else { return }
+        wifiRefreshEnabled = enabled
+        if enabled && !isDemoMode {
+            Task { await refreshWiFi() }
         }
     }
 
@@ -471,7 +483,7 @@ public final class ToolboxStore: ObservableObject {
         guard !wifiRefreshInFlight else { return }
         wifiRefreshInFlight = true
         defer { wifiRefreshInFlight = false }
-        wifi = wifiService.readCurrent(previous: wifi)
+        wifi = await wifiService.readCurrent(previous: wifi)
         permissions.locationAuthorization = wifi.locationAuthorization
     }
 
