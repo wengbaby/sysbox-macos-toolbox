@@ -29,6 +29,8 @@
 | [docs/2026-12-19-sysbox-gemini-visual-review-2.md](docs/2026-12-19-sysbox-gemini-visual-review-2.md) | Gemini 第二轮视觉评审：设置页内部说明泄漏、菜单栏单位换行、Toast 堆叠重叠、命令面板占位/分组、确认 Sheet 与深色证据缺口 |
 | [docs/2026-12-19-sysbox-ponytail-audit.md](docs/2026-12-19-sysbox-ponytail-audit.md) | Gemini 使用 Ponytail 口径的全仓审计：UI 层 P1/P2、核心层安全/并发/PID 复用/代理回滚/文件权限；P0 已接通路径 0，列最该先修 10 项与 Not checked |
 | [docs/2026-12-19-sysbox-ui-redesign-spec.md](docs/2026-12-19-sysbox-ui-redesign-spec.md) | Gemini 顶栏/分页/启动项表格/浮层抽屉/进程应用列/数据展示重构规范：去 Liquid Glass、50 条分页、批量删除、overlay inspector |
+| [docs/design-review-v06.md](docs/design-review-v06.md) | v0.6 设计复核：顶栏无横线/玻璃胶囊、分页、启动项表格/批量/抽屉、应用列、传感器、系统 CPU/内存；有条件通过，P1=1（进程抽屉挤压主表） |
+| [docs/design-review-v06-checklist.md](docs/design-review-v06-checklist.md) | v0.6 设计复核 60+ 条判据与 15 张截图需求清单 |
 | [docs/qa-polish-report.md](docs/qa-polish-report.md) | 最终回归（Workbuddy QA Edward）：98/98 测试、总览 2.30%/进程 2.96%/遮挡 0.01%/footprint 98MB；8 项安全抽查通过；遗留 3 项 P2（PR-06、Toast 文案 6s、CIDR）与 3 项 P3 |
 | [docs/2026-12-19-sysbox-feature-refinement.md](docs/2026-12-19-sysbox-feature-refinement.md) | SysBox 功能细化增量 PRD（Gemini 四轮沟通）：45 条模块缺口清单、13 维交互规格框架与 6 个共性模式、自我批判 21 项与砍项、最终 14 条可落地改动（P0×4/P1×7/P2×3）含验收总表与 3 批实施顺序 |
 
