@@ -29,6 +29,7 @@
 | [docs/2026-12-19-sysbox-gemini-visual-review-2.md](docs/2026-12-19-sysbox-gemini-visual-review-2.md) | Gemini 第二轮视觉评审：设置页内部说明泄漏、菜单栏单位换行、Toast 堆叠重叠、命令面板占位/分组、确认 Sheet 与深色证据缺口 |
 | [docs/2026-12-19-sysbox-ponytail-audit.md](docs/2026-12-19-sysbox-ponytail-audit.md) | Gemini 使用 Ponytail 口径的全仓审计：UI 层 P1/P2、核心层安全/并发/PID 复用/代理回滚/文件权限；P0 已接通路径 0，列最该先修 10 项与 Not checked |
 | [docs/2026-12-19-sysbox-v06-ponytail-review.md](docs/2026-12-19-sysbox-v06-ponytail-review.md) | v0.6 Ponytail 增量审计：CPU/GPU 温度“峰值标成平均”已修；剩余进程页重复页脚、抽屉壳重复、私有传感器 API 版本风险等 P2/P3 |
+| [docs/2026-12-20-sysbox-v07-ponytail-perf-review.md](docs/2026-12-20-sysbox-v07-ponytail-perf-review.md) | v0.7 列表卡顿 Ponytail 深度分析：Wi-Fi 同步 XPC 570ms→0、图标缓存 1.7GB→50MB、双触发/每键排序→后台+防抖、翻页 P95 1ms |
 | [docs/2026-12-19-sysbox-v07-prd.md](docs/2026-12-19-sysbox-v07-prd.md) | SysBox v0.7 PRD：统一 52pt 顶栏/去标题高亮、总览四卡等宽与系统 CPU、1440×900 响应式窗口、进程/启动项 50 条分页、Wi-Fi 卡片等高、侧栏 64pt 图标 rail、应用图标 |
 | [docs/2026-12-19-sysbox-v07-acceptance.md](docs/2026-12-19-sysbox-v07-acceptance.md) | v0.7 验收矩阵与范围冻结：R1–R8 用户故事/判据/证据、窗口三档两态、断点 880/600、C1–C13 裁决 |
 | [docs/design-review-v07.md](docs/design-review-v07.md) | v0.7 设计复核：顶栏统一/无高亮、四卡等宽、响应式、Wi-Fi 等高、rail、图标、分页；通过（P0=0/P1=0），P2=10 |
