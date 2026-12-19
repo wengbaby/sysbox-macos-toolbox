@@ -25,6 +25,7 @@
 | [docs/design-review-rerun.md](docs/design-review-rerun.md) | 设计复核（Workbuddy UI Designer）：P1 全部关闭，设计验收通过；保留 6 项 P2（文案省略号、滚动位置表述、截图归档、深色重截等） |
 | [docs/visual-review-checklist.md](docs/visual-review-checklist.md) | Gemini 视觉评审清单：8 页 + 4 浮层 + 跨页一致性共 28 条逐项判据 |
 | [docs/visual-audit/MANIFEST.md](docs/visual-audit/MANIFEST.md) | 视觉评审证据包索引：20 张真实截图、尺寸/sha256/来源/构建标签、逐图 UX 观察点、5 类证据缺口 |
+| [docs/2026-12-19-sysbox-feature-refinement.md](docs/2026-12-19-sysbox-feature-refinement.md) | SysBox 功能细化增量 PRD（Gemini 四轮沟通）：45 条模块缺口清单、13 维交互规格框架与 6 个共性模式、自我批判 21 项与砍项、最终 14 条可落地改动（P0×4/P1×7/P2×3）含验收总表与 3 批实施顺序 |
 
 ## Gemini 对话索引
 | 日期(UTC+8) | 模式 | 档位 | 主题 | 会话链接 | 产出 |
@@ -32,3 +33,4 @@
 | 2026-12-19 02:01 | prd | Helium+高 | macOS 原生系统工具箱 PRD（SysBox） | [打开](https://gemini.google.com/app/5eb05d3eb5a33622) | [docs/2026-12-19-macos-toolbox-prd.md](docs/2026-12-19-macos-toolbox-prd.md) |
 | 2026-12-19 02:22 | ask | Helium+高 | SysBox 设计/动效/SwiftUI 技术方案评审 | [打开](https://gemini.google.com/app/8fcb4e6ae4ec11bd) | [docs/2026-12-19-sysbox-gemini-design-tech-review.md](docs/2026-12-19-sysbox-gemini-design-tech-review.md) |
 | 2026-12-19 03:36 | ask | Helium+高 | SysBox 前台 CPU/内存性能诊断与 SwiftUI 修复方案 | [打开](https://gemini.google.com/app/7f2ec62ebdf70922) | [docs/2026-12-19-sysbox-gemini-performance-review.md](docs/2026-12-19-sysbox-gemini-performance-review.md) |
+| 2026-12-19 16:57 | ask | Helium+高 | SysBox v0.5.0 功能细节细化（4 轮：缺口清单 → 交互规格 → 自我批判 → 增量 PRD） | [打开](https://gemini.google.com/app/ab1cc2e45348a6b4) | [docs/2026-12-19-sysbox-feature-refinement.md](docs/2026-12-19-sysbox-feature-refinement.md) |
