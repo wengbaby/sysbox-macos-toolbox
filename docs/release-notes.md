@@ -1,7 +1,7 @@
-# SysBox v0.5.0 发布说明
+# SysBox v0.6.0 发布说明
 
 - 发布日期：2026-12-19
-- 构建：`build/MacToolbox.app` / `dist/SysBox-0.5.0.dmg`
+- 构建：`build/MacToolbox.app` / `dist/SysBox-0.6.0.dmg`
 - 签名：ad-hoc（本地运行）；正式分发需 Developer ID + 公证
 - 最低系统：macOS 14.0
 
@@ -23,4 +23,4 @@
 
 ## 已知限制
 
-见 README「已知限制（v0.5.0）」与 `docs/qa-rerun-report.md` 遗留项。
+见 README「已知限制（v0.6.0）」与 `docs/qa-rerun-report.md` 遗留项。

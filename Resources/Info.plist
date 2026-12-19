@@ -19,25 +19,25 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.5.0</string>
+	<string>0.6.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>SysBox 仅在需要管理员权限的系统操作中通过系统授权对话框执行白名单命令（如修改代理/DNS、刷新 DNS 缓存）。</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>SysBox — 本地优先的 macOS 原生系统工具箱</string>
-	<key>NSPrincipalClass</key>
-	<string>NSApplication</string>
 	<key>NSLocationUsageDescription</key>
 	<string>SysBox 仅在您进入 Wi-Fi 模块时使用定位服务，用于读取 macOS 系统要求的 Wi-Fi 网络名称（SSID/BSSID）等无线信息；数据仅在本机处理，不会上传或用于定位追踪。</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>SysBox 仅在您进入 Wi-Fi 模块时使用定位服务，用于读取 macOS 系统要求的 Wi-Fi 网络名称（SSID/BSSID）等无线信息；数据仅在本机处理，不会上传或用于定位追踪。</string>
-	<key>NSAppleEventsUsageDescription</key>
-	<string>SysBox 仅在需要管理员权限的系统操作中通过系统授权对话框执行白名单命令（如修改代理/DNS、刷新 DNS 缓存）。</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
 	<key>NSSupportsAutomaticTermination</key>
 	<false/>
 	<key>NSSupportsSuddenTermination</key>

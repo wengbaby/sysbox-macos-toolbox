@@ -33,7 +33,7 @@
 
 ## 安装
 
-从 `dist/SysBox-0.5.0.dmg` 打开，把 **SysBox** 拖入「应用程序」。当前构建为本地 ad-hoc 签名；若 Gatekeeper 拦截，右键选择「打开」，或在终端执行：
+从 `dist/SysBox-0.6.0.dmg` 打开，把 **SysBox** 拖入「应用程序」。当前构建为本地 ad-hoc 签名；若 Gatekeeper 拦截，右键选择「打开」，或在终端执行：
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/SysBox.app
@@ -58,7 +58,7 @@ open build/MacToolbox.app
 打包 DMG：
 
 ```bash
-bash scripts/build_dmg.sh       # 生成 dist/SysBox-0.5.0.dmg
+bash scripts/build_dmg.sh       # 生成 dist/SysBox-0.6.0.dmg
 ```
 
 ## 权限说明
@@ -82,7 +82,7 @@ Release / Apple M2 Max / macOS 26.5.2 / 前台无交互：
 
 详细数据与复跑方法见 [docs/qa-polish-report.md](docs/qa-polish-report.md)。
 
-## 已知限制（v0.5.0）
+## 已知限制（v0.6.0）
 
 - 代理认证凭据（Keychain）未实现；当前版本不保存代理密码，界面会明确说明。
 - 历史趋势未落 SQLite 7 天归档；仅内存 120 点吞吐历史。

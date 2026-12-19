@@ -204,6 +204,117 @@ final class LaunchItemDisplayNameTests: XCTestCase {
         XCTAssertEqual(LaunchItemDisplayName.friendly(label: "", programPath: ""), "")
     }
 
+    // MARK: 解释器脚本（用户反馈：python/bash/osascript 只显示解释器名）
+
+    func testInterpreterNameNormalization() {
+        for name in ["python", "python3", "python3.11", "/usr/bin/python3", "bash", "sh", "zsh", "node", "node18", "ruby", "perl", "osascript"] {
+            XCTAssertTrue(LaunchItemDisplayName.isInterpreter((name as NSString).lastPathComponent), "\(name) 应识别为解释器")
+        }
+        for name in ["ssh", "fish", "shasum", "node_exporter", "pythonw3", "acme-agent"] {
+            XCTAssertFalse(LaunchItemDisplayName.isInterpreter(name), "\(name) 不应识别为解释器")
+        }
+    }
+
+    func testPythonScriptArgumentBecomesName() {
+        // 用户反馈的 bananafix.py：不能显示 python，要显示 Bananafix
+        XCTAssertEqual(
+            LaunchItemDisplayName.friendly(
+                label: "com.wpc.bananafix",
+                programPath: "/usr/bin/python3",
+                programArguments: ["/usr/bin/python3", "/Users/wpc/code/deepseek-harness/scripts/bananafix.py"]
+            ),
+            "Bananafix"
+        )
+        // Program 缺失、只有 ProgramArguments 的常见写法
+        XCTAssertEqual(
+            LaunchItemDisplayName.friendly(
+                label: "com.wpc.qilinrefresh",
+                programPath: nil,
+                programArguments: ["/opt/homebrew/bin/python3", "/Users/wpc/Library/bin/qilinrefresh"]
+            ),
+            "Qilinrefresh"
+        )
+        // 开关选项（-u）不能被当成「选项取值」，后面的脚本仍要认出来
+        XCTAssertEqual(
+            LaunchItemDisplayName.friendly(
+                label: "com.acme.task",
+                programPath: "/usr/bin/python3",
+                programArguments: ["/usr/bin/python3", "-u", "/opt/acme/clean_cache.py"]
+            ),
+            "Clean Cache"
+        )
+    }
+
+    func testBashAndOsascriptCases() {
+        // bash + 脚本路径（下划线转空格）
+        XCTAssertEqual(
+            LaunchItemDisplayName.friendly(
+                label: "com.wpc.xiyourefresh",
+                programPath: "/bin/sh",
+                programArguments: ["/bin/sh", "/Users/wpc/code/zcode/iPhone/西柚加速器/scripts/refresh_xiyou.sh"]
+            ),
+            "Refresh Xiyou"
+        )
+        // osascript + .scpt 文件
+        XCTAssertEqual(
+            LaunchItemDisplayName.friendly(
+                label: "ai.hermes.reporter",
+                programPath: "/usr/bin/osascript",
+                programArguments: ["/usr/bin/osascript", "/Users/wpc/Library/Scripts/hermes_report.scpt"]
+            ),
+            "Hermes Report"
+        )
+        // osascript -l JavaScript -e "<代码>"：JavaScript 是选项值、代码不是脚本 → 回退 Label
+        XCTAssertEqual(
+            LaunchItemDisplayName.friendly(
+                label: "ai.hermes.gateway",
+                programPath: "/usr/bin/osascript",
+                programArguments: ["/usr/bin/osascript", "-l", "JavaScript", "-e", "ObjC.import(\"stdlib\"); $.exit(0)"]
+            ),
+            "Hermes Gateway"
+        )
+        // sh -c "<命令串>" → 没有脚本参数 → Label
+        XCTAssertEqual(
+            LaunchItemDisplayName.friendly(
+                label: "v2rayN-LaunchAgent",
+                programPath: "/bin/sh",
+                programArguments: ["/bin/sh", "-c", "if ! pgrep -x v2rayN; then open -a v2rayN; fi"]
+            ),
+            "V2rayN LaunchAgent"
+        )
+    }
+
+    func testInterpreterWithoutScriptUsesLabelSegments() {
+        XCTAssertEqual(LaunchItemDisplayName.labelDerivedName("ai.pachat.listen"), "Pachat Listen")
+        XCTAssertEqual(LaunchItemDisplayName.labelDerivedName("com.wpc.qilinrefresh"), "Qilinrefresh")
+        XCTAssertEqual(LaunchItemDisplayName.labelDerivedName("com.tokless.headroom.proxy"), "Headroom Proxy")
+        XCTAssertEqual(LaunchItemDisplayName.labelDerivedName("ai.pachat.listen.workbuddy-token-93a0b87c"), "Workbuddy Token")
+        XCTAssertNil(LaunchItemDisplayName.labelDerivedName("com.20240101"))
+
+        // 解释器 + 无脚本参数，走 Label 语义段（而不是 python/node）
+        XCTAssertEqual(
+            LaunchItemDisplayName.friendly(
+                label: "ai.pachat.listen",
+                programPath: "/opt/homebrew/bin/node",
+                programArguments: ["/opt/homebrew/bin/node"]
+            ),
+            "Pachat Listen"
+        )
+    }
+
+    func testLabelFieldStaysRawWhileDisplayNameDerived() {
+        let item = LaunchItem(
+            id: "userAgent|/tmp/ai.hermes.gateway.plist",
+            label: "ai.hermes.gateway",
+            plistPath: "/tmp/ai.hermes.gateway.plist",
+            scope: .userAgent,
+            programPath: "/usr/bin/osascript",
+            programArguments: ["/usr/bin/osascript", "-l", "JavaScript", "-e", "0"]
+        )
+        XCTAssertEqual(item.label, "ai.hermes.gateway", "label 必须保持原样（表格 Label 列/launchctl 参数用）")
+        XCTAssertEqual(item.displayName, "Hermes Gateway")
+    }
+
     func testDemoItemsGetFriendlyNames() {
         let items = DemoDataProvider.launchItems()
         XCTAssertEqual(items.first(where: { $0.label == "com.demo.sync" })?.displayName, "demo-sync")

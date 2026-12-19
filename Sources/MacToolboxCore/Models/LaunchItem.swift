@@ -182,8 +182,24 @@ public struct LaunchItem: Identifiable, Codable, Sendable, Equatable, Hashable {
 // MARK: - 友好名（纯逻辑，可单测）
 
 public enum LaunchItemDisplayName {
-    /// 严格按优先级：`Program` / `ProgramArguments[0]` 的 `.app` 名 → 可执行文件 basename →
-    /// Label 可读化（去 `com.` 等前缀与末尾哈希段）→ 原始 Label。
+    /// 解释器名（比较前会去掉版本号后缀，如 `python3.11`）。
+    private static let interpreters: Set<String> = ["python", "bash", "sh", "zsh", "node", "ruby", "perl", "osascript"]
+
+    /// 脚本扩展名：命中则 basename 去掉该扩展名再 humanize。
+    private static let scriptExtensions: Set<String> = ["py", "pyw", "sh", "bash", "zsh", "js", "mjs", "cjs", "rb", "pl", "php", "scpt", "scptd", "command", "applescript", "lua", "ts"]
+
+    /// 需要读取下一个 token 作为取值的选项（`python3 -u x.py` 的 `-u` 是开关，不能一律跳过下一个 token）。
+    private static let valueTakingOptions: Set<String> = ["-m", "-c", "-e", "-l", "-p", "-r", "-w", "-x", "-o", "-s", "-t", "--eval", "--print", "--require", "--import", "--loader"]
+
+    /// Label 里没有信息量的反域名前缀（`com.` / `ai.` / 用户名段等）。
+    private static let genericLabelPrefixes: Set<String> = ["com", "org", "io", "ai", "net", "dev", "cn", "co", "uk", "de", "us", "me", "wpc", "app", "inc", "corp", "group", "local", "system"]
+
+    /// 严格按优先级：
+    /// 1. `Program` / `ProgramArguments[0]` 的 `.app` 名；
+    /// 2. Program 是解释器 → 脚本参数的 basename（去扩展名、humanize）；
+    /// 3. 解释器但没有脚本参数 → Label 最后 1–2 个语义 segment；
+    /// 4. 其他 Program → 可执行文件 basename；
+    /// 5. Label 可读化 → 原始 Label。
     public static func friendly(label: String, programPath: String?, programArguments: [String] = []) -> String {
         if let name = appBundleName(programPath) ?? appBundleName(programArguments.first) {
             return name
@@ -192,11 +208,25 @@ public enum LaunchItemDisplayName {
         let executable = (programPath?.isEmpty == false ? programPath : nil) ?? programArguments.first
         if let executable, !executable.isEmpty {
             let base = (executable as NSString).lastPathComponent
-            if !base.isEmpty {
+            if isInterpreter(base) {
+                if let script = firstScriptArgument(after: executable, in: programArguments, interpreter: base),
+                   let name = appBundleName(script) ?? scriptName(script) {
+                    return name
+                }
+                if let name = labelDerivedName(label) { return name }
+            } else if !base.isEmpty {
                 return base.hasSuffix(".app") ? String(base.dropLast(4)) : base
             }
         }
         return humanizedLabel(label) ?? label
+    }
+
+    /// 是否解释器（`/usr/bin/python3`、`python3.11`、`node18` 均归一为 `python` / `node`）。
+    public static func isInterpreter(_ executableBaseName: String) -> Bool {
+        var name = executableBaseName.lowercased()
+        if name.hasSuffix(".exe") { name.removeLast(4) }
+        while let last = name.last, last.isNumber || last == "." { name.removeLast() }
+        return interpreters.contains(name)
     }
 
     /// `.app/` 之后的部分属于包内部，因此取第一个 `.app/` 之前的最外层包名。
@@ -216,26 +246,105 @@ public enum LaunchItemDisplayName {
         return name.isEmpty ? nil : name
     }
 
-    /// Label 可读化：去反域名前缀与末尾哈希/版本段，`-`/`_` 转空格，首字母大写。
+    /// 解释器后面的脚本参数：跳过 `ProgramArguments[0]`（多数 plist 会重复可执行路径）、
+    /// 选项及其取值（`-l JavaScript`、`-c "cmd"`、`-m module`），返回第一个像脚本/文件的 token。
+    public static func firstScriptArgument(after executable: String, in arguments: [String], interpreter: String) -> String? {
+        var rest = arguments
+        if let first = rest.first,
+           first == executable || (first as NSString).lastPathComponent == (executable as NSString).lastPathComponent {
+            rest.removeFirst()
+        }
+        var skipNext = false
+        for argument in rest {
+            if skipNext {
+                skipNext = false
+                continue
+            }
+            if argument.hasPrefix("-") {
+                skipNext = valueTakingOptions.contains(argument.lowercased())
+                continue
+            }
+            guard isScriptCandidate(argument, interpreter: interpreter) else { continue }
+            return argument
+        }
+        return nil
+    }
+
+    /// 脚本参数 basename → 去扩展名 → humanize；`/x/bananafix.py` → `Bananafix`，`qilinrefresh` → `Qilinrefresh`。
+    public static func scriptName(_ scriptPath: String) -> String? {
+        var base = (scriptPath as NSString).lastPathComponent
+        let ext = (base as NSString).pathExtension.lowercased()
+        let dropExtension = scriptExtensions.contains(ext) || (!ext.isEmpty && ext.count <= 6 && ext.contains(where: { $0.isLetter }))
+        if dropExtension { base = (base as NSString).deletingPathExtension }
+        return humanize(base)
+    }
+
+    /// Label 派生：跳过反域名前缀与数字/哈希段，取最后 1–2 个语义 segment。
+    /// `ai.pachat.listen` → `Pachat Listen`；`com.wpc.qilinrefresh` → `Qilinrefresh`。
+    public static func labelDerivedName(_ label: String) -> String? {
+        var meaningful: [String] = []
+        for segment in label.split(separator: ".").map(String.init) {
+            if genericLabelPrefixes.contains(segment.lowercased()) { continue }
+            if isNoiseSegment(segment) { continue }
+            // 段内尾部哈希/数字 token 也去掉：workbuddy-token-93a0b87c → workbuddy token
+            var tokens = segment
+                .replacingOccurrences(of: "_", with: " ")
+                .replacingOccurrences(of: "-", with: " ")
+                .split(whereSeparator: { $0.isWhitespace })
+                .map(String.init)
+            while let last = tokens.last, isNoiseSegment(last) { tokens.removeLast() }
+            let cleaned = tokens.joined(separator: " ")
+            guard !cleaned.isEmpty, cleaned.contains(where: { $0.isLetter }) else { continue }
+            meaningful.append(cleaned)
+        }
+        guard !meaningful.isEmpty else { return nil }
+        let lastSegment = meaningful[meaningful.count - 1]
+        // 最后一段自身已经由多个词组成时就用它，否则拼上倒数第二段（1–2 个 segment）。
+        let picked = lastSegment.split(separator: " ").count >= 2
+            ? lastSegment
+            : meaningful.suffix(2).joined(separator: " ")
+        return humanize(picked)
+    }
+
+    /// Label 可读化：反复去掉反域名前缀与末尾哈希/版本段，再做 humanize。
     /// 读不出有意义文本（如只剩哈希）时返回 nil，由调用方回退到原始 Label。
     public static func humanizedLabel(_ label: String) -> String? {
-        var text = label
-        for prefix in ["com.", "org.", "io.", "ai.", "net.", "dev.", "cn."] where text.lowercased().hasPrefix(prefix) {
-            text.removeFirst(prefix.count)
-            break
+        let segments = label.split(separator: ".").map(String.init)
+        var start = 0
+        while start < segments.count - 1, genericLabelPrefixes.contains(segments[start].lowercased()) {
+            start += 1
         }
-        var segments = text.split(separator: ".").map(String.init)
-        while let last = segments.last, isNoiseSegment(last) {
-            segments.removeLast()
-        }
-        let words = segments.joined(separator: " ")
+        var kept = Array(segments[start...])
+        while let last = kept.last, isNoiseSegment(last) { kept.removeLast() }
+        guard !kept.isEmpty else { return nil }
+        return humanize(kept.joined(separator: " "))
+    }
+
+    /// `_` / `-` / `.` 转空格，逐词首字母大写；没有字母时返回 nil。
+    public static func humanize(_ text: String) -> String? {
+        let words = text
             .replacingOccurrences(of: "-", with: " ")
             .replacingOccurrences(of: "_", with: " ")
-            .split(whereSeparator: { $0 == " " || $0 == "\t" })
+            .replacingOccurrences(of: ".", with: " ")
+            .split(whereSeparator: { $0.isWhitespace })
+            .map(String.init)
+            .filter { $0.contains(where: { $0.isLetter }) }
         guard !words.isEmpty else { return nil }
-        let joined = words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
-        guard joined.contains(where: { $0.isLetter }) else { return nil }
-        return joined
+        return words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+    }
+
+    /// 像脚本/文件的 token：路径或已知脚本扩展名；裸名字只允许出现在非 `osascript` 解释器上
+    /// （`osascript -l JavaScript` 里的 `JavaScript` 是选项值，不是脚本）。
+    private static func isScriptCandidate(_ token: String, interpreter: String) -> Bool {
+        guard !token.isEmpty, !token.hasPrefix("-") else { return false }
+        guard token.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines) == nil else { return false }
+        guard token.rangeOfCharacter(from: CharacterSet(charactersIn: "\"'`;$(){}|&<>=")) == nil else { return false }
+        if token.contains("/") { return true }
+        let ext = (token as NSString).pathExtension.lowercased()
+        if !ext.isEmpty, scriptExtensions.contains(ext) { return true }
+        if isInterpreter(token.lowercased()) { return false }
+        guard !interpreter.lowercased().hasPrefix("osascript") else { return false }
+        return token.contains(where: { $0.isLetter })
     }
 
     /// 末尾的十六进制哈希 / 纯数字版本号（如 `.a1b2c3`、`.20240101`）对用户没有意义。
