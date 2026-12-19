@@ -28,6 +28,7 @@
 | [docs/2026-12-19-sysbox-gemini-visual-review.md](docs/2026-12-19-sysbox-gemini-visual-review.md) | Gemini 对 10 张 UI 截图的逐屏视觉/UX 评审：内部代号、PID 格式、磁盘/接口数据可信度、重复控件、检查器裁切等待复核项 |
 | [docs/2026-12-19-sysbox-gemini-visual-review-2.md](docs/2026-12-19-sysbox-gemini-visual-review-2.md) | Gemini 第二轮视觉评审：设置页内部说明泄漏、菜单栏单位换行、Toast 堆叠重叠、命令面板占位/分组、确认 Sheet 与深色证据缺口 |
 | [docs/2026-12-19-sysbox-ponytail-audit.md](docs/2026-12-19-sysbox-ponytail-audit.md) | Gemini 使用 Ponytail 口径的全仓审计：UI 层 P1/P2、核心层安全/并发/PID 复用/代理回滚/文件权限；P0 已接通路径 0，列最该先修 10 项与 Not checked |
+| [docs/2026-12-19-sysbox-ui-redesign-spec.md](docs/2026-12-19-sysbox-ui-redesign-spec.md) | Gemini 顶栏/分页/启动项表格/浮层抽屉/进程应用列/数据展示重构规范：去 Liquid Glass、50 条分页、批量删除、overlay inspector |
 | [docs/qa-polish-report.md](docs/qa-polish-report.md) | 最终回归（Workbuddy QA Edward）：98/98 测试、总览 2.30%/进程 2.96%/遮挡 0.01%/footprint 98MB；8 项安全抽查通过；遗留 3 项 P2（PR-06、Toast 文案 6s、CIDR）与 3 项 P3 |
 | [docs/2026-12-19-sysbox-feature-refinement.md](docs/2026-12-19-sysbox-feature-refinement.md) | SysBox 功能细化增量 PRD（Gemini 四轮沟通）：45 条模块缺口清单、13 维交互规格框架与 6 个共性模式、自我批判 21 项与砍项、最终 14 条可落地改动（P0×4/P1×7/P2×3）含验收总表与 3 批实施顺序 |
 
@@ -40,3 +41,4 @@
 | 2026-12-19 16:57 | ask | Helium+高 | SysBox v0.5.0 功能细节细化（4 轮：缺口清单 → 交互规格 → 自我批判 → 增量 PRD） | [打开](https://gemini.google.com/app/ab1cc2e45348a6b4) | [docs/2026-12-19-sysbox-feature-refinement.md](docs/2026-12-19-sysbox-feature-refinement.md) |
 | 2026-12-19 17:20 | ask | Helium+高 | SysBox 10 屏 UI/UX 逐屏视觉评审 | [打开](https://gemini.google.com/app/b6e164f6fab72c71) | [docs/2026-12-19-sysbox-gemini-visual-review.md](docs/2026-12-19-sysbox-gemini-visual-review.md) |
 | 2026-12-19 17:40 | ask | Helium+高 | SysBox GitHub 仓库 Ponytail 全仓质量体检（快照上传） | [打开](https://gemini.google.com/app/c8b47e3e00785922) | [docs/2026-12-19-sysbox-ponytail-audit.md](docs/2026-12-19-sysbox-ponytail-audit.md) |
+| 2026-12-19 20:52 | ask | Helium | SysBox 顶栏/分页/启动项/抽屉重构规范（3 张实机截图） | [打开](https://gemini.google.com/app/66e44b808f9d630b) | [docs/2026-12-19-sysbox-ui-redesign-spec.md](docs/2026-12-19-sysbox-ui-redesign-spec.md) |
