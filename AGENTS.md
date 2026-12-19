@@ -32,6 +32,7 @@
 | [docs/2026-12-20-sysbox-v07-ponytail-perf-review.md](docs/2026-12-20-sysbox-v07-ponytail-perf-review.md) | v0.7 列表卡顿 Ponytail 深度分析：Wi-Fi 同步 XPC 570ms→0、图标缓存 1.7GB→50MB、双触发/每键排序→后台+防抖、翻页 P95 1ms |
 | [docs/2026-12-19-sysbox-v07-prd.md](docs/2026-12-19-sysbox-v07-prd.md) | SysBox v0.7 PRD：统一 52pt 顶栏/去标题高亮、总览四卡等宽与系统 CPU、1440×900 响应式窗口、进程/启动项 50 条分页、Wi-Fi 卡片等高、侧栏 64pt 图标 rail、应用图标 |
 | [docs/2026-12-20-sysbox-v08-prd.md](docs/2026-12-20-sysbox-v08-prd.md) | SysBox v0.8 PRD（Gemini 详细版）：内存 App/Wired/Compressed 对齐活动监视器、进程点击不滚动、流量 hover、接口/审计分页、120Hz 门禁、代理响应式、命令面板禁滚轮、磁盘清理 v1、管理员助手状态中心、P2 清账 |
+| [docs/2026-12-20-sysbox-v08-acceptance.md](docs/2026-12-20-sysbox-v08-acceptance.md) | v0.8 验收矩阵与范围冻结：US-01–US-11 106 条判据、P2 清账、三条裁决（管理员仅状态中心/磁盘 4 类白名单/120Hz 4 页）、门禁 G1–G6 |
 | [docs/2026-12-19-sysbox-v07-acceptance.md](docs/2026-12-19-sysbox-v07-acceptance.md) | v0.7 验收矩阵与范围冻结：R1–R8 用户故事/判据/证据、窗口三档两态、断点 880/600、C1–C13 裁决 |
 | [docs/design-review-v07.md](docs/design-review-v07.md) | v0.7 设计复核：顶栏统一/无高亮、四卡等宽、响应式、Wi-Fi 等高、rail、图标、分页；通过（P0=0/P1=0），P2=10 |
 | [docs/qa-v07-report.md](docs/qa-v07-report.md) | v0.7 最终回归：144/144、DMG 5.3MB VALID、标题 x=46、四卡高差 0、翻页 P95 1ms、应用列默认 A→Z、Wi-Fi header Δ=0；通过（有条件） |
