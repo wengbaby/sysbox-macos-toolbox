@@ -139,7 +139,6 @@ struct LaunchItemsView: View {
         ZStack(alignment: .topTrailing) {
             VStack(spacing: 0) {
                 scopeSubheader
-                filterStrip
                 VStack(spacing: 0) {
                     loginItemStrip
                     tableArea
@@ -279,19 +278,6 @@ struct LaunchItemsView: View {
         }
     }
 
-    /// 筛选条（44 pt）：左侧 chips，右侧搜索；与二级头同高度、同左右内边距。
-    private var filterStrip: some View {
-        SBPageSubheader {
-            SBChip(title: "第三方", count: counts.thirdParty, isSelected: thirdPartyOnly) { thirdPartyOnly.toggle() }
-            SBChip(title: "失效项", count: counts.orphaned, isSelected: orphanedOnly) { orphanedOnly.toggle() }
-            SBChip(title: "运行中", count: counts.running, isSelected: runningOnly) { runningOnly.toggle() }
-            SBChip(title: "最近新增", count: counts.recent, isSelected: recentOnly) { recentOnly.toggle() }
-        } right: {
-            SBSearchField(placeholder: "搜索友好名 / label / 路径…", text: $searchText, width: 210,
-                          focusTrigger: focusSearchFlag) { focusSearchFlag = false }
-        }
-    }
-
     private var scopeOptions: [SBSegmentedOption<String>] {
         var options: [SBSegmentedOption<String>] = [SBSegmentedOption(id: "all", title: "全部")]
         for scope in LaunchItemScope.allCases {
@@ -362,6 +348,8 @@ struct LaunchItemsView: View {
 
     private var tableArea: some View {
         VStack(spacing: 0) {
+            cardFilterBar
+            Rectangle().fill(SBColor.border.hairline).frame(height: 1)
             batchBar
             Rectangle().fill(SBColor.border.hairline).frame(height: 1)
             tableHeader
@@ -383,6 +371,24 @@ struct LaunchItemsView: View {
         .overlay(RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous)
             .strokeBorder(SBColor.border.hairline, lineWidth: 1))
         .sbShadow(SBShadow.l1(colorScheme))
+    }
+
+    // MARK: 卡片筛选工具条（40 pt，chips + 搜索）
+
+    /// 页面顶区只保留一个 44 pt 二级头（六来源分段）；筛选 chips 与搜索下沉到表格卡片内，
+    /// 与批量栏同高（40 pt）、同左右内边距，只作用于本列表。
+    private var cardFilterBar: some View {
+        HStack(spacing: SBSpace.s2) {
+            SBChip(title: "第三方", count: counts.thirdParty, isSelected: thirdPartyOnly) { thirdPartyOnly.toggle() }
+            SBChip(title: "失效项", count: counts.orphaned, isSelected: orphanedOnly) { orphanedOnly.toggle() }
+            SBChip(title: "运行中", count: counts.running, isSelected: runningOnly) { runningOnly.toggle() }
+            SBChip(title: "最近新增", count: counts.recent, isSelected: recentOnly) { recentOnly.toggle() }
+            Spacer(minLength: SBSpace.s2)
+            SBSearchField(placeholder: "搜索友好名 / label / 路径…", text: $searchText, width: 210,
+                          focusTrigger: focusSearchFlag) { focusSearchFlag = false }
+        }
+        .padding(.horizontal, SBSpace.s3)
+        .frame(height: 40)
     }
 
     // MARK: 批量操作栏

@@ -160,3 +160,43 @@
 | `swift build -c release --product MacToolboxApp` | 0 warning |
 | `swift test` | 142 / 0 failures |
 | 改动范围 | `git status` 仅上述 3 个源文件（无其他页面、无 git commit） |
+
+---
+
+## 6. t10 追加：启动项顶区合并为单行 44 pt（设计复核 P1 收口）
+
+| 项 | 内容 |
+|---|---|
+| 任务 | t10 · attempt 1 |
+| 改动文件 | `Features/LaunchItems/LaunchItemsView.swift`（只此一个） |
+| 变化 | 页面顶区由「scopeSubheader + filterStrip」两条 44 pt 行 → **只保留一个 44 pt `SBPageSubheader`**（六来源分段 + 刷新）；chips（第三方/失效项/运行中/最近新增）与搜索下沉到表格卡片内的 `cardFilterBar`（40 pt，位于批量栏之上，左右 12 pt，与批量栏同高） |
+| 不变量 | 搜索仍可用（`focusSearchFlag`/⌘F 未变）、4 个 chip 计数、分页与跨页选择逻辑、批量删除入口、登录项条 |
+
+### 6.1 几何（AX，后台取证；窗口 20,40 · 侧栏 232 · 内容左缘 252）
+
+| 元素 | 坐标 | 推断 |
+|---|---|---|
+| 二级头说明「六类来源 · 共 913 项 · 失效 6」 | 276,107 147×14 | x = 252+**24** ✓；中心 y=114 → 相对 **74 = 52+22** → 行高 **44** ✓ |
+| 分段「全部」 | 433,101 50×26 | 容器 y=99 → 相对 59 = 52+(44−30)/2 ✓ |
+| 刷新 | 1148,100 28×28 | 右缘 1176 = 窗口右缘 1200 − **24** ✓ |
+| chip「第三方，26」 | 288,197 74×26 | 卡片内（卡片左 276 + 12）→ 页面顶区再无第二条 44 pt 行 |
+| 搜索框 | 984,202 170×16 | 同一卡片行 ✓ |
+| 批量栏文案 | 288,244 | 卡片第二行（40 pt）✓ |
+
+### 6.2 截图（后台，`open -g` + AXPress + kAXSizeAttribute + `screencapture -l`）
+
+| 文件 | 尺寸 | 备注 |
+|---|---|---|
+| `v07-launch-1440x900-expanded.png` | 1440×900 | 6 个分段全可读 |
+| `v07-launch-1180x760-expanded.png` | 1180×760 | 主档，6 个分段全可读 |
+| `v07-launch-960x700-expanded.png` | 960×700 | 最小窗：分段标题截断（「全…/用户 Ag…」），与系统工具页 960 行为一致，属窄宽既有降级 |
+
+> 截图里交通灯为灰、开关为「关」态外观：窗口处于**非 key**状态（后台取证）时 AppKit 的控件呈现，非状态异常；1180/1440 两张同理。
+
+### 6.3 门禁（t10 复跑）
+
+| 门禁 | 结果 |
+|---|---|
+| `swift build -c release --product MacToolboxApp` | 0 warning |
+| `swift test` | 142 / 0 failures |
+| 改动范围 | 仅 `LaunchItemsView.swift`（未碰其他页面、未 git commit） |

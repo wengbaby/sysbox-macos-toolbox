@@ -1,5 +1,5 @@
 file: v07-launch-960x700-expanded.png
-page: launch (⌘3) · sidebar=expanded（截图前已核验）
-window frame: 200,120 960x700（请求 960x700；960 档被最小窗 960×700 钳制）
+page: launch · sidebar=expanded · 取证方式=后台（AXPress + kAXSizeAttribute + screencapture -l，无前台激活）
+window frame: 20,40 960x700（请求 960x700；960 档被最小窗 960×700 钳制）
 pixels: w=960,h=700
-build: SysBox v0.7.0 · 2026-12-20 01:26:42
+build: SysBox v0.7.0 · t6 二级头统一 · 2026-12-20 03:38:12
