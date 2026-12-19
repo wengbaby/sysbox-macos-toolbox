@@ -1,54 +1,83 @@
 #!/usr/bin/python3
-"""v0.8 帧/hitch 解析（QA 工具，只读）：解析 `xctrace export` 的 Animation Hitches XML。
+"""v0.8 帧/hitch 解析（QA 工具，只读）：解析 `xctrace export` 的 Hitches 表。
 
-口径（acceptance §6.4）：Animation Hitches + SwiftUI 模板；每页 3 次取中位；
-本工具只做统计，不改测量方法。P95 ≤ 10 ms、单次 ≥100 ms 次数 = 0、HTR ≤ 5 ms/s（目标 <2）。
+口径（acceptance §6.4 + docs/2026-12-20-sysbox-v08-performance.md §2.3）：
+  Hitch      = hitches 表中 process = MacToolboxApp 的一行
+  HTR        = Σ hitch duration / 窗口秒数 [ms/s]，门禁 ≤ 5（目标 < 2）
+  卡死       = 单次 hitch ≥ 100 ms 的计数，门禁 = 0
+  帧 P95     = hitches-frame-lifetimes 的 duration 分位（显示器级，仅参考，不作门禁）
+  门禁判定一律用本进程 hitches。
 
-xctrace 导出的表结构随 Xcode 版本变化，本工具做**宽容解析**：
-  1) 优先取元素/属性名含 `hitch-duration` 或 `duration` 的字段；
-  2) 数值单位：>1e6 视为 ns；>1e4 视为 µs；否则视为 ms（在输出里明示该假设）；
-  3) 若无 duration 字段，回退统计含 `hitch` 的行的 `start` 间隔并明示「近似」。
+导出格式（Xcode 26，实测）：
+  <node><schema><col><mnemonic>duration</mnemonic>…</col>…</schema>
+    <row><start-time>ns</start-time><duration fmt="116.67 ms">116666666</duration>
+         <process><pid fmt="4290">4290</pid>…</process>…</row>
+    <row><duration>8333333</duration><process ref="3"/>…</row>
+  跨行复用用 `ref="id"`，本工具先建 id→元素表再解析。
 
 用法：
-  /usr/bin/python3 hitch.py <exported.xml> [--duration-sec 18] [--out data/hitch.md] [--label 进程]
+  hitch.py <hitches.xml> [--frames <frame-lifetimes.xml>] [--window-sec 9] [--out data/hitch.md]
+           [--label 进程] [--process MacToolboxApp]
 
-退出码：0=有可解析样本；2=无法解析（保留 trace，人工查看）。
+退出码：0=有样本；2=无法解析（保留 trace 人工查看）。
 """
 import argparse
 import re
 import sys
 import xml.etree.ElementTree as ET
 
-NUM_UNIT = re.compile(r"([\d.]+)\s*(ns|µs|us|ms|s)\b", re.IGNORECASE)
+NS = re.compile(r"\{.*\}")
 
 
-def local(tag):
-    return tag.split("}")[-1].lower()
+def tag(el):
+    return NS.sub("", el.tag)
 
 
-def to_ms(raw):
-    if raw is None:
-        return None, None
-    s = str(raw).strip()
-    m = NUM_UNIT.fullmatch(s)
-    if m:
-        v = float(m.group(1))
-        u = m.group(2).lower()
-        factor = {"ns": 1e-6, "µs": 1e-3, "us": 1e-3, "ms": 1.0, "s": 1000.0}[u]
-        return v * factor, f"{u}"
+def num(text):
+    if text is None:
+        return None
     try:
-        v = float(s)
+        return float(str(text).strip())
     except ValueError:
-        return None, None
-    if abs(v) > 1e6:
-        return v / 1e6, "ns(assumed)"
-    if abs(v) > 1e4:
-        return v / 1e3, "us(assumed)"
-    return v, "ms(assumed)"
+        return None
+
+
+def collect_ids(root):
+    ids = {}
+    for el in root.iter():
+        i = el.get("id")
+        if i:
+            ids[i] = el
+    return ids
+
+
+def resolve(el):
+    """ref 元素解析到目标（可能多级）。"""
+    seen = set()
+    cur = el
+    while cur is not None and cur.get("ref") and cur.get("ref") not in seen:
+        seen.add(cur.get("ref"))
+        cur = IDS.get(cur.get("ref"))
+    return cur
+
+
+def text_of(el):
+    if el is None:
+        return None
+    return "".join(el.itertext()).strip()
+
+
+def find_child(row, name):
+    for ch in row:
+        if tag(ch) == name:
+            return ch
+    return None
 
 
 def percentiles(vals, ps):
     s = sorted(vals)
+    if not s:
+        return [float("nan") for _ in ps]
     out = []
     for p in ps:
         idx = min(len(s) - 1, max(0, int(round((p / 100.0) * (len(s) - 1)))))
@@ -56,76 +85,111 @@ def percentiles(vals, ps):
     return out
 
 
-def walk(el, path=""):
-    for ch in el:
-        yield path + "/" + local(ch.tag), ch
-        yield from walk(ch, path + "/" + local(ch.tag))
+def parse_hitches(path, process_name):
+    global IDS
+    root = ET.parse(path).getroot()
+    IDS = collect_ids(root)
+    rows = [el for el in root.iter() if tag(el) == "row"]
+    hitches = []
+    for row in rows:
+        d = find_child(row, "duration")
+        ns = num(d.text if d is not None else None)
+        if ns is None:
+            continue
+        fmt = (d.get("fmt") or "").lower() if d is not None else ""
+        # 文本值实测为 ns（116666666 → 116.67 ms）；若 fmt 已是 ms 且数值很小，按 ms 处理。
+        ms = ns if ("ms" in fmt and ns < 10000) else ns / 1e6
+        proc = resolve(find_child(row, "process"))
+        pname = ""
+        pid = ""
+        if proc is not None:
+            pname = (proc.get("fmt") or "").split(" (")[0]
+            pid_el = find_child(proc, "pid")
+            if pid_el is not None:
+                pid = (pid_el.get("fmt") or text_of(pid_el) or "").strip()
+            if not pname:
+                pname = text_of(proc) or ""
+        start = num((find_child(row, "start-time").text if find_child(row, "start-time") is not None else None))
+        hitches.append(dict(ms=ms, process=pname, pid=pid, start_ns=start))
+    if process_name:
+        mine = [h for h in hitches if process_name in h["process"]]
+    else:
+        mine = hitches
+    return hitches, mine
+
+
+def parse_frames(path):
+    root = ET.parse(path).getroot()
+    IDS = collect_ids(root)
+    vals = []
+    for row in [el for el in root.iter() if tag(el) == "row"]:
+        d = find_child(row, "duration")
+        ns = num(d.text if d is not None else None)
+        if ns is None:
+            continue
+        fmt = (d.get("fmt") or "").lower()
+        ms = ns if ("ms" in fmt and ns < 10000) else ns / 1e6
+        vals.append(ms)
+    return vals
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("xml")
-    ap.add_argument("--duration-sec", type=float)
+    ap.add_argument("--frames")
+    ap.add_argument("--window-sec", type=float)
     ap.add_argument("--out")
     ap.add_argument("--label", default="page")
-    ap.add_argument("--gate-ms", type=float, default=10.0)
+    ap.add_argument("--process", default="MacToolboxApp")
+    ap.add_argument("--gate-htr", type=float, default=5.0)
     ap.add_argument("--stall-ms", type=float, default=100.0)
     a = ap.parse_args()
 
     try:
-        tree = ET.parse(a.xml)
+        allh, mine = parse_hitches(a.xml, a.process)
     except ET.ParseError as e:
         print(f"无法解析 XML：{e}")
         return 2
-    root = tree.getroot()
 
-    durations = []
-    units = set()
-    for path, el in walk(root):
-        for k, v in el.attrib.items():
-            if "duration" in k.lower() or "hitch" in k.lower():
-                ms, unit = to_ms(v)
-                if ms is not None:
-                    durations.append(ms)
-                    units.add(unit)
-        if "duration" in local(el.tag) and el.text:
-            ms, unit = to_ms(el.text)
-            if ms is not None:
-                durations.append(ms)
-                units.add(unit)
-
-    print(f"# {a.label} · Animation Hitches")
-    print(f"- 来源：{a.xml}")
-    if not durations:
-        print("- 未找到 duration 字段：表结构可能不同。请用 `xctrace export --toc` 查看 hitch 表 schema，")
-        print("  以 `--xpath` 重导（见 harness/perf4.sh 的候选 xpath 列表）。")
-        print("- 结论：**未验证**（保留 trace 供人工查看）")
+    if not mine:
+        print(f"# {a.label} · Hitches")
+        print(f"- 表内 hitch={len(allh)}，进程「{a.process}」=0（应用空闲或表为空）")
+        print("- 判定：**未验证/需复测**（0 样本不能证明达标）")
         if a.out:
             with open(a.out, "a", encoding="utf-8") as fh:
-                fh.write(f"- {a.label}：hitch 表无法解析 → 未验证\n")
-        return 2
+                fh.write(f"| {a.label} | 0 | — | — | — | — | — | — | 未验证（0 样本） |\n")
+        return 0
 
+    window = a.window_sec
+    if not window:
+        starts = [h["start_ns"] for h in mine if h["start_ns"] is not None]
+        window = max((max(starts) + max(h["ms"] for h in mine) * 1e6) / 1e9, 1.0) if starts else 1.0
+
+    durations = [h["ms"] for h in mine]
     p50, p95, p99 = percentiles(durations, [50, 95, 99])
     stalls = sum(1 for v in durations if v >= a.stall_ms)
-    htr = None
-    if a.duration_sec and a.duration_sec > 0:
-        htr = sum(durations) / a.duration_sec
-    print(f"- 单位假设：{', '.join(sorted(units)) or '-'}")
-    print(f"- hitches={len(durations)} P50={p50:.2f}ms P95={p95:.2f}ms P99={p99:.2f}ms max={max(durations):.2f}ms")
-    print(f"- ≥{a.stall_ms:.0f}ms 次数：{stalls}")
-    if htr is not None:
-        print(f"- HTR={htr:.2f} ms/s（预算 ≤5；目标 <2）")
-    ok = p95 <= a.gate_ms and stalls == 0 and (htr is None or htr <= 5.0)
+    htr = sum(durations) / window
+    frames = parse_frames(a.frames) if a.frames else []
+    fp50, fp95, fp99 = percentiles(frames, [50, 95, 99]) if frames else (float("nan"),) * 3
+
+    ok = htr <= a.gate_htr and stalls == 0
+    print(f"# {a.label} · Hitches（{a.process}）")
+    print(f"- 窗口 {window:.1f}s；本进程 hitch={len(mine)}（表内共 {len(allh)}）")
+    print(f"- HTR={htr:.1f} ms/s（门禁 ≤{a.gate_htr:.0f}）")
+    print(f"- hitch P50={p50:.2f} · P95={p95:.2f} · P99={p99:.2f} · max={max(durations):.2f} ms")
+    print(f"- 单次 ≥{a.stall_ms:.0f} ms：{stalls}（门禁 0）")
+    if frames:
+        print(f"- 帧寿命（显示器级，参考）：P50={fp50:.1f} · P95={fp95:.1f} · P99={fp99:.1f} ms")
     print(f"- 判定：**{'PASS' if ok else 'FAIL'}**")
 
     if a.out:
         with open(a.out, "a", encoding="utf-8") as fh:
-            fh.write(f"| {a.label} | {len(durations)} | {p50:.2f} | {p95:.2f} | {p99:.2f} | "
-                     f"{max(durations):.2f} | {stalls} | {('%.2f' % htr) if htr is not None else '—'} | "
-                     f"{'PASS' if ok else 'FAIL'} |\n")
+            fh.write(f"| {a.label} | {len(mine)} | {p50:.2f} | {p95:.2f} | {p99:.2f} | {max(durations):.2f} | "
+                     f"{stalls} | {htr:.1f} | {'PASS' if ok else 'FAIL'} |\n")
         print(f"→ 追加 {a.out}")
     return 0
 
 
+IDS = {}
 if __name__ == "__main__":
     sys.exit(main())

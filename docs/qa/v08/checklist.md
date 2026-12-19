@@ -126,10 +126,10 @@ xctrace hitches + signpost；滚动/拖拽后台不可触发。
 
 | 判据 | 要求（摘） | 容差 | 复跑方法/命令 | 证据 | 后台 |
 | --- | --- | --- | --- | --- | --- |
-| **F.1** | 4 页各滚动 5 s：单帧 P95 ≤ 10 ms、无单次主线程卡死 ≥ 100 ms、HTR ≤ 5 ms/s（目标 < 2） | 每页 3 次取中位 | `perf4.sh 进程|启动项|网络|审计 20`（各 3 次取中位）；滚动段未验证 | `data/hitch.md` | 部分（滚动段未验证） |
-| **F.2** | 主窗口 960×700 → 1440×900 连续拖拉 5 s：同 F.1 三项 | 3 次取中位 | `perf4.sh resize 20`（脚本内 960↔1440 跳变；真实拖拉未验证） | `data/hitch.md` | 部分（拖拽未验证） |
+| **F.1** | 4 页各滚动 5 s：单帧 P95 ≤ 10 ms、无单次主线程卡死 ≥ 100 ms、HTR ≤ 5 ms/s（目标 < 2） | 每页 3 次取中位 | `perf4.sh <页>-滚动 9 <页>`（`axv8 scrollsteps` 驱动，各 3 次取中位） | `data/hitch.md`、`data/hitch-*.xml` | 可（注入滚动，非真实触控板） |
+| **F.2** | 主窗口 960×700 → 1440×900 连续拖拉 5 s：同 F.1 三项 | 3 次取中位 | `perf4.sh resize 9`（跳变改窗 + 切页；真实连续拖拉未验证） | `data/hitch.md` | 部分（真实拖拽未验证） |
 | **F.3** | PRD §6.2 的五段固定脚本全部录制，同一机器同一构建 | 5/5 | PRD §6.2 五段脚本逐段录制 | `data/hitch.md` + traces | 可 |
-| **F.4** | 改造前基线已录制并与改造后同脚本对比；基线数据入 data/ | 存在且可比 | 改造前 v0.7 trace 基线存在且同脚本 | `data/hitch-baseline.md` | 可 |
+| **F.4** | 改造前基线已录制并与改造后同脚本对比；基线数据入 data/ | 存在且可比 | 引用 `docs/2026-12-20-sysbox-v08-performance.md` §3 基线；perf4.sh 同口径复测 | `data/hitch.md`、性能报告 §3 | 可 |
 | **F.5** | 主线程无 proc_pidpath / NSWorkspace.icon / 文件写：Time Profiler 主线程调用树可证 | 命中 0 | Time Profiler 主线程调用树（xctrace 导出）+ 代码审查 | trace 段 | 部分（trace 人工） |
 | **F.6** | SBAppIcon 按「显示尺寸 × backingScaleFactor」降采样缓存 + 无图标负缓存；同一进程滚 10 次，磁盘读计数增量 = 0 | 增量 0 | 代码审查（降采样/负缓存）+ 滚 10 次磁盘读计数（fs_usage） | `logs/grep-f6.txt` | 可 |
 | **F.7** | 停留在审计页时，进程页 body 评估次数 = 0（2s 采样不穿透） | = 0 | body 评估计数埋点（若有）+ 代码审查 | 代码链接 | 可 |
@@ -173,22 +173,40 @@ xctrace hitches + signpost；滚动/拖拽后台不可触发。
 
 夹具 create→扫描/删除→verify→clean；五例零误删。
 
+**本机环境异常（必须先读）**：`~/Downloads` 的 readdir/lstat 会无限阻塞（实测 `ls -f` >8 s、`du -sh` >60 s、
+`python os.listdir` >60 s），t5/t12 已复现。因此：
+- UI 扫描的 `installers` 类别在本机**必然**「扫描超时 · 已跳过」（这本身是 J.2/错误态的合格证据，t12 用例如下）；
+- **J.3 / J.4 / J.5 / J.12 的主证据改用注入根探针** `diskprobe/main.swift`：`DiskCleanupService(roots:)`
+  指向 `/tmp` 夹具，跑同一份生产代码（真实 `find`/`du`、真实 `hdiutil` 挂载检测、真实 `trashItem`）。
+  报告中必须标注「注入根探针，非 UI 点击」；UI 侧只验「超时跳过 / 无假数据 / 可取消」。
+- **裁决（captain 2026-12-20）**：注入根探针可作为 G5/J.12 证据（标注「非 UI 点击，同一生产代码/真实子进程/trashItem」）；
+  本机 Downloads 卡死属环境事实，UI「扫描超时已跳过」即正确降级；P2-6 `--qa-*` 缺失时降级为代码审查。
+- t12 已修「永远扫描中」：总耗时上界 = 4×rootTimeout(2.5 s) + `du` sizingTimeout(6 s) + hdiutil 3 s；
+  `timedOutCategories` / `unsizedCategories` 为新增结果字段，UI 显示「扫描超时，已跳过」与「未测」。
+
+**J 复跑步骤**（顺序）
+1. `diskfix.sh create`（~/Downloads 夹具仅用于 UI 超时观察；探针用 /tmp 夹具）
+2. `diskprobe/main.swift` 编译运行 → `data/disk-negative.md`（J.3/J.4/J.5/J.12/J.13）
+3. UI：`axv8 press 开始扫描` → 观察 `扫描中… 已 N s` 与 `取消`；≤ ~22 s 出现「扫描超时，已跳过：安装包」；
+   `axv8 findtext "需完全磁盘访问权限"`（无 FDA 时）；`未发现可清理白名单文件` 空态；
+4. `diskfix.sh verify` → `diskfix.sh clean`
+
 | 判据 | 要求（摘） | 容差 | 复跑方法/命令 | 证据 | 后台 |
 | --- | --- | --- | --- | --- | --- |
 | **J.1** | 白名单精确 4 类（见裁决 A2）；~/Library/Caches 只枚举一级子目录、不递归；DerivedData 只 DerivedData/* | 精确 | 代码审查白名单 4 类 + Deny-List 19 条单测 | `logs/test.log` | 可 |
-| **J.2** | 默认全部未勾选；未扫描前为引导态 + 开始扫描；扫描中可取消 | 可复现 | 未扫描引导态截图 + 扫描中取消 | `shots/US10-disk-initial.png` | 可 |
-| **J.3** | 挂载的 .dmg/.iso 扫描命中 →「已挂载 · 跳过」+ 复选框 disabled | 1 例真实挂载 | `diskfix.sh create` 后扫描 → dump 行「已挂载 · 跳过」+ disabled | `data/disk-negative.md` | 可 |
-| **J.4** | 符号链接：不跟随、不计子项体积、不可勾选；删除前四联校验（canonical 前缀 / 非符号链接 / fileResourceIdentifier 未变 / 不在最新挂载集） | 四联均落码 + 负例 | `diskfix.sh verify`：符号链接目标未受损；四联校验代码审查 | `data/disk-negative.md` | 可 |
-| **J.5** | 批量路径只调 trashItem；抽 5 项实测废纸篓可见且 Finder「放回原处」可用 | 5/5 | 抽 5 项移入废纸篓 → `ls ~/.Trash` 可见（Finder 放回原处需人工） | `data/trash-list.txt` | 部分（Finder 放回原处人工） |
+| **J.2** | 默认全部未勾选；未扫描前为引导态 + 开始扫描；扫描中可取消 | 可复现 | `axv8 press 开始扫描` → findtext `扫描中`/`取消`；≤22 s 结束；截图 | `shots/US10-disk-scanning.png`、`data/ax-disk-scan.txt` | 可 |
+| **J.3** | 挂载的 .dmg/.iso 扫描命中 →「已挂载 · 跳过」+ 复选框 disabled | 1 例真实挂载 | `/tmp/sbv08disk`（注入根：真 DMG 挂载）+ UI 观察 installers 超时 | `data/disk-negative.md`、`shots/US10-disk-timeout.png` | 可 |
+| **J.4** | 符号链接：不跟随、不计子项体积、不可勾选；删除前四联校验（canonical 前缀 / 非符号链接 / fileResourceIdentifier 未变 / 不在最新挂载集） | 四联均落码 + 负例 | `/tmp/sbv08disk`：link-file.dmg / link-dir.dmg → `symbolicLink` 且不可选 | `data/disk-negative.md` | 可 |
+| **J.5** | 批量路径只调 trashItem；抽 5 项实测废纸篓可见且 Finder「放回原处」可用 | 5/5 | 探针真 `trashItem`（1 夹具）验证废纸篓路径；UI 批量受 Downloads 阻塞，记部分 | `data/disk-negative.md` | 部分（Finder 放回原处人工） |
 | **J.6** | 每项一条审计（原路径 + 废纸篓路径 + 结果 + 耗时）；执行后列表与磁盘摘要局部刷新 | 条目数 = 项数 | 审计导出含 sourcePath/trashedURLPath/结果/耗时；条目数 = 项数 | 审计 JSONL | 可 |
-| **J.7** | 无 FDA 访问 ~/.Trash：优雅跳过 + 行内「需完全磁盘访问权限」+ 去设置；全流程 0 管理员授权弹窗、0 崩溃 | 0/0 | 无 FDA 场景：跳过 + `需完全磁盘访问权限` + 0 弹窗 0 崩溃 | `shots/US10-disk-fda.png` | 可 |
-| **J.8** | 单项失败不中断：汇总「成功 N 项，跳过 M 项」 | 可复现 | 单项失败（只读文件）不中断 → 汇总文案 | `shots/US10-disk-partial.png` | 可 |
-| **J.9** | 二次确认框含类别 / 数量 / 估算大小 + 「同卷移入废纸篓需清空废纸篓后释放可用空间」 | 文案存在 | 二次确认框文案（同卷说明） | `shots/US10-disk-confirm.png` | 可 |
-| **J.10** | 「清空废纸篓…」为独立按钮、独立强确认（明示不可恢复）、独立审计；不出现在批量路径 | 精确 | 清空废纸篓独立按钮 + 强确认 + 独立审计 | `shots/US10-trash-empty.png` | 可 |
-| **J.11** | 运行态提示：Xcode 在跑 → DerivedData 行提示；缓存子目录对应 bundle 在跑 → 标「应用运行中」 | 2 例 | Xcode 运行 + 缓存 bundle 运行 → 行内提示 2 例 | `data/disk-negative.md` | 可 |
-| **J.12** | 五例负例零误删：符号链接指向外部目录 / 挂载 DMG / 只读目录 / 已被他人删除（TOCTOU）/ 父目录被替换 → 目标目录文件数不变 | 0 误删 | `diskfix.sh verify` 五例 0 误删（外部文件 sha 不变） | `data/disk-negative.md` | 可 |
-| **J.13** | Deny-List 硬校验：/System、/usr、/bin、/Applications、~/Documents、~/Desktop、~/Pictures、~/Movies、~/Library/Keychains、Mail、Messag… | 单测全拒 | `swift test --filter DenyList` 19 条全拒 | `logs/test.log` | 可 |
-| **J.14** | 空态「未发现可清理白名单文件」 | 截图 | 空态截图 `未发现可清理白名单文件` | `shots/US10-disk-empty.png` | 可 |
+| **J.7** | 无 FDA 访问 ~/.Trash：优雅跳过 + 行内「需完全磁盘访问权限」+ 去设置；全流程 0 管理员授权弹窗、0 崩溃 | 0/0 | UI 无 FDA：`findtext 需完全磁盘访问权限` + `去设置`；0 崩溃/0 管理员弹窗 | `shots/US10-disk-fda.png` | 可 |
+| **J.8** | 单项失败不中断：汇总「成功 N 项，跳过 M 项」 | 可复现 | 单测/桩（单项失败汇总）+ UI 文案 | `logs/test.log` | 可 |
+| **J.9** | 二次确认框含类别 / 数量 / 估算大小 + 「同卷移入废纸篓需清空废纸篓后释放可用空间」 | 文案存在 | 二次确认 SBImpactItem：类别/数量/估算/释放时机 | `shots/US10-disk-confirm.png` | 可 |
+| **J.10** | 「清空废纸篓…」为独立按钮、独立强确认（明示不可恢复）、独立审计；不出现在批量路径 | 精确 | `清空废纸篓…` 独立按钮 + 强确认；探针断言 trash 类不可勾选 | `shots/US10-trash-empty.png`、`data/disk-negative.md` | 可 |
+| **J.11** | 运行态提示：Xcode 在跑 → DerivedData 行提示；缓存子目录对应 bundle 在跑 → 标「应用运行中」 | 2 例 | 代码审查 runningBundleIDs + 2 例 UI 截图（Xcode 运行 / 缓存 bundle 运行） | `shots/US10-disk-running.png` | 可 |
+| **J.12** | 五例负例零误删：符号链接指向外部目录 / 挂载 DMG / 只读目录 / 已被他人删除（TOCTOU）/ 父目录被替换 → 目标目录文件数不变 | 0 误删 | 探针：mount/symlink/TOCTOU/外部 hash 不变；只读目录/父目录替换见单测 | `data/disk-negative.md` | 可 |
+| **J.13** | Deny-List 硬校验：/System、/usr、/bin、/Applications、~/Documents、~/Desktop、~/Pictures、~/Movies、~/Library/Keychains、Mail、Messag… | 单测全拒 | `swift test --filter DenyList` + 探针运行时 `outsideWhitelist` | `logs/test.log`、`data/disk-negative.md` | 可 |
+| **J.14** | 空态「未发现可清理白名单文件」 | 截图 | 空态截图（注入根全空） | `shots/US10-disk-empty.png` | 可 |
 
 ## US-11 清账与取证（K）
 
@@ -217,7 +235,7 @@ xctrace hitches + signpost；滚动/拖拽后台不可触发。
 | **P2-3** | 进程页底部合并为一条 40pt 信息栏：左（总数 + 架构闭合 + 上次更新）/ 中（分页）/ 右（每页条数）；重复统计行 = 0；搜索框占位符改「搜索名称 / PID / 用户」，960 下不截断 | 行数 = 1；高度 ≤ 40pt | `axv8 dump` 底部信息栏 + `geom8.py frames --needle 共` | `data/ax-process-footer.txt` | 可 |
 | **P2-4** | SBPaginationBar 的每页条数选择器显式渲染 chevron.up.chevron.down 边界样式 | 3 处均可见 | 三处分页控件 `axv8 dump` + 特写截图 | `shots/K3-pagination-*.png` | 可 |
 | **P2-5** | SBAppIcon 删除已撤销 LRU 判据注释，改为「按像素尺寸降采样 + 负缓存 + 上限容量淘汰」 | grep LRU = 0 | `grep -rn "LRU" Sources/MacToolboxApp/Components/SBAppIcon.swift` → 0 | `logs/grep-lru.txt` | 可 |
-| **P2-6** | #if DEBUG 下 4 个启动参数：--qa-appearance dark/light、--qa-seed-profiles N、--qa-mock-mounted-dmg <path>、--qa-seed-audit N；Rele… | 4/4 可用；Release 命中 0 | `open -g -n build/MacToolbox.app --args --qa-appearance dark` 等 4 参数 + Release grep | `data/qa-args.txt`、`logs/grep-release-qa.txt` | 可 |
+| **P2-6** | #if DEBUG 下 4 个启动参数：--qa-appearance dark/light、--qa-seed-profiles N、--qa-mock-mounted-dmg <path>、--qa-seed-audit N；Rele… | 4/4 可用；Release 命中 0（**可降级**） | 代码审查 `ProcessInfo.arguments` 注入；当前未实现 → 记「未实现（可降级）」并说明 K.6/K.8 取证降级 | `logs/grep-release-qa.txt` | 可降级 |
 
 ## 2. 门禁 G1–G6
 
@@ -257,6 +275,8 @@ xctrace hitches + signpost；滚动/拖拽后台不可触发。
 - `xctrace` hitch 表 schema 随版本变化：perf4.sh 候选 xpath 失败即记未验证，不猜数。
 - 1920 宽窗可能超过屏幕：`screencapture -l` 仍可截整窗，但 `shotcheck` 可能因缩放判异常，需备注。
 - 磁盘夹具会在 `~/Downloads`/`~/.Trash` 留 `qa-v08-*`；**每次必须 clean**。
+- 本机 `~/Downloads` readdir 阻塞（`ls -f` >8 s）：UI installers 必然超时；J.3/J.4/J.5/J.12 以注入根探针为主证据（见 US-10 节）。
+- 探针会挂载一个 8 MB DMG 并在结束时卸载、删除 `/tmp/sbqa-v08-disk`；中断后需手动 `hdiutil detach`（探针会打印挂载点）。
 - `timed.sh` 是上界（含 AX 整树轮询）；内环以 `signpost.py` 为准。
 
 ## 6. 文案校准（实现中快照，2026-12-20 06:25；复跑前以实际构建 `axv8 dump` 为准）

@@ -36,6 +36,35 @@ struct DiskCleanupSection: View {
     private var selectedBytes: UInt64 { selectedItems.reduce(UInt64(0)) { $0 + $1.allocatedBytes } }
     private var trashItems: [DiskCleanupItem] { result?.items(in: .trash) ?? [] }
     private var trashBytes: UInt64 { trashItems.reduce(UInt64(0)) { $0 + $1.allocatedBytes } }
+    /// 枚举超时被整类跳过（该类没有任何 item，不能当成「没有文件」）。
+    private var timedOut: [DiskCleanupCategory] { result?.timedOutCategories ?? [] }
+    /// 条目已列出但体积没测完（`du` 超时）：条目仍可勾选，合计偏小。
+    private var unsized: [DiskCleanupCategory] { result?.unsizedCategories ?? [] }
+    private var unsizedNames: String { unsized.map(\.displayName).joined(separator: "、") }
+    private static let unsizedLabel = "未测"
+
+    private func isTimedOut(_ category: DiskCleanupCategory) -> Bool { timedOut.contains(category) }
+    private func isUnsized(_ category: DiskCleanupCategory) -> Bool { unsized.contains(category) }
+
+    /// 超时披露文案：安装包要明确「没检查完 ≠ 没有文件」（Downloads 卡死是本机已知情况）。
+    private func timedOutReason(_ category: DiskCleanupCategory) -> String {
+        switch category {
+        case .installers:
+            return "\(category.displayName)（~/Downloads）：扫描超时已跳过，本轮没有检查完，不代表没有可清理的安装包。"
+        default:
+            return "\(category.displayName)：扫描超时已跳过，本轮没有检查完。"
+        }
+    }
+
+    /// 类别体积：未测完的类别用 `≥` 前缀，不把 0/部分值说成准确值。
+    private func categorySizeText(_ total: UInt64, _ category: DiskCleanupCategory) -> String {
+        isUnsized(category) ? "≥ \(bytesText(total))" : bytesText(total)
+    }
+
+    /// 条目体积：未测类别里 0 B 是「没测到」，不是「真的 0」。
+    private func itemSizeText(_ item: DiskCleanupItem) -> String {
+        isUnsized(item.category) && item.allocatedBytes == 0 ? Self.unsizedLabel : bytesText(item.allocatedBytes)
+    }
 
     var body: some View {
         SBCard(overline: "磁盘清理 v1 · 用户空间白名单", title: "扫描 4 类可清理位置，复核后移入废纸篓", padding: SBSpace.s5, spacing: SBSpace.s3) {
@@ -63,10 +92,12 @@ struct DiskCleanupSection: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: SBSpace.s2)
                 SBButton(title: "开始扫描", systemImage: "magnifyingglass", kind: .secondary, size: .small) { startScan() }
+                    .accessibilityIdentifier("disk-cleanup-scan")
             case .scanning:
                 ProgressView().controlSize(.small)
                 TimelineView(.periodic(from: scanStartedAt ?? Date(), by: 1)) { context in
-                    Text("扫描中… 已 \(Int(context.date.timeIntervalSince(scanStartedAt ?? context.date))) s（不递归 Caches；卡住可取消）")
+                    // t12 起每类都有硬超时（枚举 2.5 s / 体积 6 s），不会再「卡住」；如实给出典型耗时。
+                    Text("扫描中… 已 \(Int(context.date.timeIntervalSince(scanStartedAt ?? context.date))) s（每类有超时保护，可随时取消；大目录通常 10–15 秒）")
                         .font(SBFont.caption)
                         .foregroundStyle(SBColor.text.secondary)
                         .monospacedDigit()
@@ -75,17 +106,18 @@ struct DiskCleanupSection: View {
                 SBButton(title: "取消", kind: .secondary, size: .small) { cancelScan() }
             case .scanned:
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(lastSummary ?? "\(items.count) 项候选 · 可回收 \(bytesText(result?.reclaimableBytes ?? 0))")
+                    Text(lastSummary ?? scanSummaryLine)
                         .font(SBFont.captionMedium)
                         .foregroundStyle(SBColor.text.secondary)
                         .monospacedDigit()
-                    Text("已勾选 \(selectedItems.count) 项 · 估算可移出 \(bytesText(selectedBytes))")
+                    Text("已勾选 \(selectedItems.count) 项 · 估算可移出 \(bytesText(selectedBytes))\(selectedUnsizedHint)")
                         .font(SBFont.caption)
                         .foregroundStyle(selectedItems.isEmpty ? SBColor.text.tertiary : SBColor.text.secondary)
                         .monospacedDigit()
                 }
                 Spacer(minLength: SBSpace.s2)
                 SBButton(title: "重新扫描", systemImage: "arrow.clockwise", kind: .secondary, size: .small, isEnabled: !isBusy) { startScan() }
+                    .accessibilityIdentifier("disk-cleanup-rescan")
                 SBButton(title: "全部移入废纸篓…", systemImage: "trash", kind: .destructiveGhost, size: .small,
                          isEnabled: !selectedItems.isEmpty && !isBusy,
                          help: selectedItems.isEmpty ? "先勾选要移入废纸篓的项" : "把已勾选的 \(selectedItems.count) 项移入废纸篓（可恢复）") { askTrashSelected() }
@@ -136,6 +168,18 @@ struct DiskCleanupSection: View {
                 SBInlineBanner(kind: .warning, title: "挂载检测降级",
                                message: "hdiutil 超时或失败，已按卷名兜底匹配；本次只会多跳过、不会多删除。")
             }
+            // t12：枚举超时的类别整类没有结果，必须在顶部说清楚「已跳过」，否则会被当成空扫描。
+            if !result.timedOutCategories.isEmpty {
+                SBInlineBanner(kind: .warning,
+                               title: "扫描超时，已跳过：\(result.timedOutCategories.map(\.displayName).joined(separator: "、"))",
+                               message: result.timedOutCategories.map(timedOutReason).joined(separator: " "))
+            }
+            // t12：体积没测完的类别（Caches 的 du 常超时）合计会偏小，但不影响勾选与清理。
+            if !result.unsizedCategories.isEmpty {
+                SBInlineBanner(kind: .info,
+                               title: "部分类别体积未测完（扫描超时）",
+                               message: "\(unsizedNames)：条目已列出但体积没测完，标为「未测」或「≥」；条目仍可勾选清理，可回收合计不含未测类别。")
+            }
             if !result.deniedCategories.isEmpty {
                 SBInlineBanner(kind: .warning, title: "部分目录需完全磁盘访问权限",
                                message: "已跳过：\(result.deniedCategories.map(\.displayName).joined(separator: "、"))。未授权时这些项标记「需完全磁盘访问权限」，不报错、不留假数据。") {
@@ -145,9 +189,7 @@ struct DiskCleanupSection: View {
                 }
             }
             if result.items.isEmpty {
-                SBEmptyState(kind: .noData, title: "未发现可清理白名单文件",
-                             message: "4 类白名单目录都是空的，或其中的候选均为符号链接 / 已挂载 / 运行中。清理范围不会扩展到白名单之外。",
-                             maxMessageWidth: 420)
+                SBEmptyState(kind: .noData, title: emptyTitle, message: emptyMessage, maxMessageWidth: 420)
             } else {
                 ForEach(DiskCleanupCategory.allCases) { category in
                     categoryBlock(category)
@@ -156,10 +198,64 @@ struct DiskCleanupSection: View {
         }
     }
 
+    /// 空结果要区分「目录真的空」与「没扫描成功」：超时/被拒时说人话，不谎称目录为空。
+    private var emptyTitle: String {
+        timedOut.isEmpty ? "未发现可清理白名单文件" : "本次扫描没有取到可清理项"
+    }
+
+    private var emptyMessage: String {
+        var parts: [String] = []
+        if !timedOut.isEmpty {
+            parts.append("\(timedOut.map(\.displayName).joined(separator: "、")) 扫描超时已跳过（本轮没有检查完，不代表目录为空）")
+        }
+        if !(result?.deniedCategories.isEmpty ?? true) {
+            parts.append("\(result?.deniedCategories.map(\.displayName).joined(separator: "、") ?? "") 需完全磁盘访问权限")
+        }
+        if parts.isEmpty {
+            return "4 类白名单目录都是空的，或其中的候选均为符号链接 / 已挂载 / 运行中。清理范围不会扩展到白名单之外。"
+        }
+        return parts.joined(separator: "；") + "。清理范围不会扩展到白名单之外。"
+    }
+
+    /// 扫描摘要：未测完的类别要在合计旁标注，别让偏小的数字看起来是准确值。
+    private var scanSummaryLine: String {
+        let base = "\(items.count) 项候选 · 可回收 \(bytesText(result?.reclaimableBytes ?? 0))"
+        return unsized.isEmpty ? base : base + "（不含未测类别：\(unsizedNames)）"
+    }
+
+    /// 已勾选项里含未测类别时，估算值同样要标注。
+    private var selectedUnsizedHint: String {
+        let hit = DiskCleanupCategory.allCases.filter { category in
+            unsized.contains(category) && selectedItems.contains { $0.category == category }
+        }
+        return hit.isEmpty ? "" : "（含未测体积：\(hit.map(\.displayName).joined(separator: "、"))）"
+    }
+
     @ViewBuilder
     private func categoryBlock(_ category: DiskCleanupCategory) -> some View {
         let rows = result?.items(in: category) ?? []
-        if !rows.isEmpty {
+        if isTimedOut(category) {
+            // 超时类整类没有 item：仍占一行，明确「已跳过」，避免看起来像该类不存在。
+            HStack(spacing: SBSpace.s2) {
+                Image(systemName: "clock.badge.exclamationmark")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(SBColor.status.warning.text)
+                    .frame(width: 16)
+                Text(category.displayName)
+                    .font(SBFont.captionMedium)
+                    .foregroundStyle(SBColor.text.primary)
+                Text("扫描超时 · 已跳过 · 0 项")
+                    .font(SBFont.caption)
+                    .foregroundStyle(SBColor.status.warning.text)
+                Spacer(minLength: SBSpace.s2)
+                Text("未测")
+                    .font(SBFont.monoBadge)
+                    .foregroundStyle(SBColor.text.tertiary)
+            }
+            .frame(height: 30)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(category.displayName)：扫描超时已跳过，本轮未检查。\(timedOutReason(category))")
+        } else if !rows.isEmpty {
             let selectable = rows.filter(\.isSelectable)
             let allOn = !selectable.isEmpty && selectable.allSatisfy { selected.contains($0.canonicalPath) }
             let total = rows.reduce(UInt64(0)) { $0 + $1.allocatedBytes }
@@ -177,8 +273,12 @@ struct DiskCleanupSection: View {
                             setCategory(category, selected: on)
                         }
                     }
+                    if isUnsized(category) {
+                        SBStatusBadge(text: "体积未测", kind: .warning, compact: true)
+                            .help("体积扫描超时（du 6 s 上限）：条目已列出，仍可勾选清理；可回收合计不含这些体积。")
+                    }
                     Spacer(minLength: SBSpace.s2)
-                    Text(bytesText(total)).font(SBFont.monoBadge).foregroundStyle(SBColor.text.secondary).monospacedDigit()
+                    Text(categorySizeText(total, category)).font(SBFont.monoBadge).foregroundStyle(SBColor.text.secondary).monospacedDigit()
                 }
                 .frame(height: 30)
                 SBDivider()
@@ -190,7 +290,9 @@ struct DiskCleanupSection: View {
     }
 
     private func itemRow(_ item: DiskCleanupItem) -> some View {
-        HStack(spacing: SBSpace.s2) {
+        // 348 行会同时求值：体积文案只算一次（原来在 Text / 颜色 / help 里各算一遍）。
+        let sizeText = itemSizeText(item)
+        return HStack(spacing: SBSpace.s2) {
             if item.isSelectable {
                 SBCheckbox(title: item.displayName, isOn: selected.contains(item.canonicalPath), isEnabled: !isBusy, showLabel: false) { on in
                     if on { selected.insert(item.canonicalPath) } else { selected.remove(item.canonicalPath) }
@@ -222,18 +324,19 @@ struct DiskCleanupSection: View {
                               systemImage: reason == .mountedImage ? "externaldrive.badge.exclamationmark" : nil,
                               compact: true)
             }
-            Text(bytesText(item.allocatedBytes))
+            Text(sizeText)
                 .font(SBFont.monoBadge)
-                .foregroundStyle(SBColor.text.secondary)
+                .foregroundStyle(sizeText == Self.unsizedLabel ? SBColor.text.tertiary : SBColor.text.secondary)
                 .monospacedDigit()
                 .frame(minWidth: 68, alignment: .trailing)
+                .help(sizeText == Self.unsizedLabel ? "体积扫描超时，未测到该条目大小；不影响勾选与清理。" : "分配大小（allocatedBytes）")
             SBButton(title: "显示", systemImage: "folder", kind: .ghost, size: .small, help: "在 Finder 中定位") {
                 NSWorkspace.shared.activateFileViewerSelecting([item.url])
             }
         }
         .frame(minHeight: 34)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(item.displayName)，\(bytesText(item.allocatedBytes))\(item.skipReason.map { "，\($0.displayName)" } ?? "")")
+        .accessibilityLabel("\(item.displayName)，\(sizeText)\(item.skipReason.map { "，\($0.displayName)" } ?? "")")
     }
 
     private func categoryHint(_ title: String, _ detail: String) -> some View {
@@ -303,17 +406,27 @@ struct DiskCleanupSection: View {
             .sorted()
             .joined(separator: " · ")
         let bytes = targets.reduce(UInt64(0)) { $0 + $1.allocatedBytes }
+        var impacts: [SBImpactItem] = [
+            SBImpactItem(label: "类别 / 数量", value: perCategory),
+            SBImpactItem(label: "估算可移出", value: bytesText(bytes)),
+            SBImpactItem(label: "释放时机", value: "同卷移入废纸篓需清空废纸篓后释放可用空间"),
+            SBImpactItem(label: "授权", value: "用户级写入 · 应用内预确认（不弹管理员授权）")
+        ]
+        // t12：未测完体积的类别必须在确认框里披露，否则「估算可移出」会被当成准确值。
+        let unsizedHit = DiskCleanupCategory.allCases.filter { category in
+            unsized.contains(category) && targets.contains { $0.category == category }
+        }
+        if !unsizedHit.isEmpty {
+            impacts.insert(SBImpactItem(label: "体积口径",
+                                        value: "\(unsizedHit.map(\.displayName).joined(separator: "、")) 体积未测（扫描超时），估算可移出偏小；移入废纸篓本身不受影响"),
+                           at: 2)
+        }
         confirm = SBConfirmRequest(
             kind: .warning,
             systemImage: "trash",
             title: "将 \(targets.count) 项移入废纸篓？",
             message: "只调用 FileManager.trashItem 移入废纸篓，不永久删除；移动后可在废纸篓中「放回原处」恢复。",
-            impacts: [
-                SBImpactItem(label: "类别 / 数量", value: perCategory),
-                SBImpactItem(label: "估算可移出", value: bytesText(bytes)),
-                SBImpactItem(label: "释放时机", value: "同卷移入废纸篓需清空废纸篓后释放可用空间"),
-                SBImpactItem(label: "授权", value: "用户级写入 · 应用内预确认（不弹管理员授权）")
-            ],
+            impacts: impacts,
             confirmCheckTitle: "我已复核以上类别、数量与体积",
             confirmTitle: "移入废纸篓",
             destructive: true,
@@ -343,6 +456,9 @@ struct DiskCleanupSection: View {
 
     // MARK: - 清空废纸篓（独立动作 + 独立强确认）
 
+    /// 这是**真实**的永久删除：逐个 `removeItem` + 每项一条审计 + 不可恢复强确认（验收 J.10）。
+    /// 之所以在 UI 层：核心层 `DiskCleanupService` 只允许 `trashItem`（永不 removeItem），
+    /// 永久删除的唯一出口就在这里，不进入批量路径、不接特权助手。
     private func askEmptyTrash() {
         let scanned = trashItems.count
         confirm = SBConfirmRequest(

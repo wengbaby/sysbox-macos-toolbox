@@ -39,9 +39,11 @@ docs/qa/v08/
     palettetest.sh          H.1/H.2/H.4：面板滚轮/键盘（含正负对照与截图像素差旁证）
     pixdiff.py              截图区域像素差（H.4 旁证）
     diskfix.sh              J.3/J.12：挂载 DMG、符号链接、废纸篓夹具 create/verify/clean
+    diskprobe/main.swift    J.3/J.4/J.5/J.12/J.13 **注入根探针**：`DiskCleanupService(roots:)` 指向 /tmp 夹具，
+                            跑同一份生产代码（真实 find/du、hdiutil、trashItem）；本机 ~/Downloads readdir 阻塞时的主证据
     smoke.sh                8 页冒烟 + 进程存活 + 崩溃报告扫描
-    perf4.sh                F.1/F.2：xctrace Animation Hitches + PageChange signpost
-    hitch.py                F：hitch 表 → P50/P95/P99/≥100ms/HTR（写 data/hitch.md）
+    perf4.sh                F.1/F.2：xctrace **Hitches 单仪器**（9 s）+ `axv8 scrollsteps` 滚动驱动 + PageChange signpost
+    hitch.py                F：导出 `hitches` 表 → 本进程 P50/P95/P99/≥100ms/HTR（frame-lifetimes 仅参考）
     signpost.py             F/E.2/E.3：os_signpost PageChange 区间 → P95
     icons.py / headerline.py / cardpix.py / cardedges.py   v0.7 像素工具原样复用（P2-2、页头、卡边）
     selfcheck.sh            工具链自检（编译 axv8 / bash -n / py_compile / 解析器夹具 / 依赖），不构建产品
@@ -57,6 +59,12 @@ docs/qa/v08/
 ```bash
 swiftc -O -o /tmp/sbaxv8 docs/qa/v08/harness/axv8/main.swift
 bash docs/qa/v08/harness/selfcheck.sh          # 工具自检（不构建/不运行产品）
+
+# J 注入根探针（编译需核心库；只构建库，不是发布门禁）
+swift build -c release --target MacToolboxCore
+swiftc -O -swift-version 5 -I .build/release/Modules -o /tmp/sbv08disk \
+  docs/qa/v08/harness/diskprobe/main.swift .build/release/MacToolboxCore.build/*.o
+/tmp/sbv08disk docs/qa/v08/data/disk-negative.md   # 夹具/挂载自动清理
 ```
 
 ## 工具自检记录
@@ -66,6 +74,21 @@ bash docs/qa/v08/harness/selfcheck.sh          # 工具自检（不构建/不运
 - `axv8` 只读冒烟（对当时运行中的 **v0.7 构建**，pid=16391）：`windows / getframe / offset / rows /
   findtext / scrollpos` 全部可用，`offset` 返回 `scroll_value=0` + 首行 `-zsh，PID 27378`。
   记录见 `data/tool-smoke.txt`（**非 v0.8 证据**）。
+- `hitch.py` 用真实 xctrace 导出验证（4 s 样本）：schema/`ref` 解析、ns→ms、本进程过滤、HTR/max/≥100ms 均正确。
+- `axv8 scrollsteps` 实机验证：40 步 80/80 成功；`scroll_value` 0→0.975，首行 y 位移 11k pt（可驱动 F.1）。
+- `diskprobe` 工具冒烟（输出到 /tmp，**非 v0.8 证据**）：对当前未提交实现 **18 条断言全 PASS**
+  （挂载 DMG 命中/不可选/强行删除仍跳过、符号链接文件+目录、TOCTOU、真实 `trashItem`、白名单外真实文件、
+  Deny-List 常量 8+16、不存在越界路径仍 outsideWhitelist、废纸篓不可勾选），扫描 0.84 s，夹具/挂载/废纸篓样本全部自动清理。
+
+## 本机环境异常（必须写进报告）
+
+- `~/Downloads` 的 **readdir 本身阻塞**：`ls -f` >8 s、`du -sh` >60 s、`python os.listdir` >60 s（2026-12-20 实测）。
+  这是系统/卷层问题，不是应用代码；t12 已用 `find`/`du` 子进程硬超时兜底。
+- 后果：UI 扫描的 `installers` 类别在本机**必然**「扫描超时 · 已跳过」（2.5 s 预算），
+  因此 J.3/J.4/J.5/J.12 的 UI 点击路径无法取证，主证据改用 `diskprobe` 注入根探针（见 checklist US-10）。
+- **裁决（captain 2026-12-20）**：接受注入根探针作为 G5/J.12 证据，报告须标注「非 UI 点击，同一生产代码 /
+  真实子进程 / 真实 trashItem」；UI 显示「扫描超时已跳过」即视为正确降级。
+  P2-6 四个 `--qa-*` 参数**可降级为代码审查**（未实现时按 acceptance §5 记录，K.6 矩阵以实机现状取证）。
 
 ## 复跑顺序（实现就绪后）
 
@@ -87,7 +110,7 @@ bash docs/qa/v08/harness/selfcheck.sh          # 工具自检（不构建/不运
 | B.1/B.2/B.4/B.7 真实鼠标悬停 | 后台不能移动系统光标；postToPid 无效（v0.7 实证） | 代码审查（overlay 独立层、`allowsHitTesting(false)`、边缘钳制）+ 设计走查；`hovercheck.py` 尝试注入并如实记未验证 |
 | A.5 键盘 ↑↓ 移动 | 同上（keypid 无效） | `scrollcheck.sh` 用 AXPress 覆盖点击路径；键盘逻辑代码审查（`onKeyPress` + 越界才滚动） |
 | A.3/A.4 跨页跳转 | 需要命令面板执行/总览点击；AXPress 可点，但“自动翻页 + 居中滚动”依赖真实选中路径 | AXPress 执行命令项 + `axv8 offset` 前后对比（能验多少验多少） |
-| F.1 滚动 hitch | 后台无滚动（AXScroll 无位移、postToPid 无效） | `perf4.sh` 录翻页/切页/缩放 hitch；滚动段记未验证 |
+| F.1 真实触控板滚动 | 后台不能产生真实触控板输入 | **可测替代**：`axv8 scrollsteps` 写 AXScrollBar AXValue 步进驱动滚动（性能基线同法），报告须标注「注入滚动，非真实触控板」 |
 | H.1/H.2 滚轮吞掉 | 注入无效 → 「位移=0」不可证伪 | 代码审查（NSEvent local monitor 仅面板可见时注册、`scrollIndicators(.hidden)`）+ 面板无 AXScrollBar 证据 |
 | H.4/H.6 IME 候选态 | 需真实输入法前台 | 代码审查 `hasMarkedText()` 防护；H.4 用截图像素差旁证 |
 | G.5 连续拖拉 | 无真实拖拽（AX 改尺寸只能跳变） | 三档 + 1920 静态几何 + 列数决策单测 |
@@ -102,7 +125,10 @@ bash docs/qa/v08/harness/selfcheck.sh          # 工具自检（不构建/不运
 
 ## 已知限制
 
-- `xctrace` 导出表 schema 随 Xcode 版本变化：`perf4.sh` 用候选 xpath，失败时保留 trace 并记「未验证」，不猜数。
+- `xctrace`：必须用 `--instrument 'Hitches'`（Blank 模板在本机 Xcode 不存在；`Animation Hitches` 模板 10 s 会写 ~10 GB）。
+  导出 `/trace-toc/run[@number="1"]/data/table[@schema="hitches"]`（本进程门禁）与 `hitches-frame-lifetimes`（参考）。
+- 滚动驱动实测：AXScrollBar AXValue 步进有效（`scroll_value` 0→0.975、首行 y 位移 ~11k pt）；
+  `AXScrollByPage` 与 `CGEvent.postToPid` 均无效（v0.7/v0.8 两次实测）。
 - 活动监视器文案随语言变化：`amcmp.py` 同时匹配中英文；仍缺项时以 `vm_stat`（同公式）为准并明示。
 - `timed.sh` 是「AXPress → AX 可见变化」**上界**（含整树轮询）；内环时延以 signpost 为准（acceptance §6.4）。
 - `pagecheck.sh` 的 needle 需在实现落地后按实际 AX 文案确定（首次用 `axv8 dump` 校准，见 checklist）。

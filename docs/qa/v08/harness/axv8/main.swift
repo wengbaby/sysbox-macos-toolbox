@@ -45,7 +45,7 @@ func walkAll(_ el: AXUIElement, _ depth: Int = 1, _ visit: (AXUIElement, Int) ->
 
 let args = CommandLine.arguments
 let pid = pid_t(args.count > 1 ? Int32(args[1]) ?? 0 : 0)
-guard pid > 0 else { print("usage: axv8 <pid> dump|press|frame|getframe|count|countmatch|windows|settext|rects|timedpress|timedsettext|confirmtext|axscroll|scrollto|scrollpid|keypid|clickpid|setfullscreen|attrs|move|rows|findtext|scrollpos|offset|hoverpid [args]"); exit(2) }
+guard pid > 0 else { print("usage: axv8 <pid> dump|press|frame|getframe|count|countmatch|windows|settext|rects|timedpress|timedsettext|confirmtext|axscroll|scrollto|scrollpid|keypid|clickpid|setfullscreen|attrs|move|rows|findtext|scrollpos|offset|hoverpid|scrollsteps [args]"); exit(2) }
 let appEl = AXUIElementCreateApplication(pid)
 let cmd = args.count > 2 ? args[2] : "dump"
 func windows() -> [AXUIElement] { (attr(appEl, kAXWindowsAttribute as String) as? [AXUIElement]) ?? [] }
@@ -578,6 +578,35 @@ case "hoverpid":
         usleep(stepUs)
     }
     print("hoverpid at=\(Int(hx)),\(Int(hy)) sent=\(sent) duration_ms=\(msH) hz=\(hzH)")
+
+case "scrollsteps":
+    // scrollsteps [steps=200] [delayUs=5000]：对内容区 AXScrollBar 连续写 AXValue（0→1→0）。
+    // 依据 docs/2026-12-20-sysbox-v08-performance.md §2.2：AXScrollByPage 与 CGEvent 均被拒，
+    // 写 AXScrollBar 的 AXValue 可稳定驱动滚动（≈200 次/秒，等效连续滚动），用于 F.1 取 hitch。
+    let steps = max(2, Int(args.count > 3 ? args[3] : "200") ?? 200)
+    let delayUs = max(0, Int(args.count > 4 ? args[4] : "5000") ?? 5000)
+    guard let w0 = windows().first else { print("no window"); exit(1) }
+    var bar: AXUIElement?
+    var bestX: CGFloat = -1
+    walkAll(w0, 1) { el, _ in
+        if str(el, kAXRoleAttribute as String) == "AXScrollBar" {
+            var pos = CGPoint.zero
+            if let pv = axValue(el, kAXPositionAttribute as String) { AXValueGetValue(pv, .cgPoint, &pos) }
+            if pos.x > bestX { bestX = pos.x; bar = el }
+        }
+        return true
+    }
+    guard let target = bar else { print("no scroll bar"); exit(3) }
+    let startVal = (attr(target, kAXValueAttribute as String) as? NSNumber)?.doubleValue ?? 0
+    var ok = 0
+    func set(_ v: Double) {
+        if AXUIElementSetAttributeValue(target, kAXValueAttribute as CFString, NSNumber(value: v)) == .success { ok += 1 }
+        if delayUs > 0 { usleep(useconds_t(delayUs)) }
+    }
+    for i in 1...steps { set(Double(i) / Double(steps)) }
+    for i in stride(from: steps - 1, through: 0, by: -1) { set(Double(i) / Double(steps)) }
+    let endVal = (attr(target, kAXValueAttribute as String) as? NSNumber)?.doubleValue ?? -1
+    print("scrollsteps steps=\(steps) delay_us=\(delayUs) set_ok=\(ok)/\(2 * steps) start=\(String(format: "%.3f", startVal)) end=\(String(format: "%.3f", endVal)) bar_x=\(Int(bestX))")
 
 default:
     print("unknown cmd")

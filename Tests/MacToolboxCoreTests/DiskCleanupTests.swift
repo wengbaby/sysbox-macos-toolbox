@@ -286,6 +286,37 @@ final class DiskCleanupTests: XCTestCase {
         XCTAssertTrue(fileManager.fileExists(atPath: outside.path))
     }
 
+    /// QA（t8）观察：不存在的越界路径曾返回 `.changedSinceScan`。越界是安全原因，必须先于存在性判定。
+    func testOutsideWhitelistWinsOverChangedSinceScan() async throws {
+        let fixture = try makeFixtures()
+        let outside = fixture.base.appendingPathComponent("elsewhere/Missing.dmg")
+        try fileManager.createDirectory(at: outside.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let item = DiskCleanupItem(
+            id: outside,
+            category: .installers,
+            canonicalPath: canonical(outside),
+            sizeBytes: 1_024,
+            allocatedBytes: 1_024
+        )
+
+        let summary = await service(fixture.roots).trash([item])
+        guard case .skipped(let reason) = try XCTUnwrap(summary.results.first?.outcome) else {
+            return XCTFail("应为 skipped")
+        }
+        XCTAssertEqual(reason, .outsideWhitelist, "不存在的越界路径也必须报「不在白名单内」，不能被「扫描后已变更」掩盖")
+
+        // 白名单内但已被删除 → 仍是 changedSinceScan（不是越界）。
+        let deleted = try writeFile(fixture.roots.downloads.appendingPathComponent("Gone.dmg"))
+        let scanned = await service(fixture.roots).scan().items
+        let deletedItem = try XCTUnwrap(scanned.first { canonical($0.url) == canonical(deleted) })
+        try fileManager.removeItem(at: deleted)
+        let second = await service(fixture.roots).trash([deletedItem])
+        guard case .skipped(let deletedReason) = try XCTUnwrap(second.results.first?.outcome) else {
+            return XCTFail("应为 skipped")
+        }
+        XCTAssertEqual(deletedReason, .changedSinceScan)
+    }
+
     func testServiceHandsOnlyTheURLToTrashImplementation() async throws {
         // 除注入的 trash 闭包外不存在第二条删除路径。
         let fixture = try makeFixtures()

@@ -565,15 +565,18 @@ public final class DiskCleanupService: @unchecked Sendable {
         // 废纸篓项与扫描期已判定的不可选项一律跳过。
         guard item.isSelectable else { return .skipped(item.skipReason ?? .inUse) }
         let url = item.url
-        // 扫描后被删除：不算失败，按「扫描后已变更」跳过（目标目录不会有任何变化）。
+        // ① canonical 前缀 / Deny-List 先于存在性判断：越界是安全原因，不该被「已变化」掩盖
+        //   （不存在的越界路径同样应报 outsideWhitelist，而不是 changedSinceScan）。
+        let canonical = Self.canonicalPath(of: url)
+        guard Self.isWithin(canonical, roots: canonicalRoots) else { return .skipped(.outsideWhitelist) }
+        guard !Self.isDenied(canonical) else { return .skipped(.outsideWhitelist) }
+        // ② 扫描后被删除：不算失败，按「扫描后已变更」跳过（目标目录不会有任何变化）。
         guard fileManager.fileExists(atPath: url.path) else { return .skipped(.changedSinceScan) }
         guard let values = try? url.resourceValues(forKeys: Set(Self.itemKeys)) else {
             return .failed(reason: "无法读取文件状态")
         }
+        // ③ 非符号链接
         if values.isSymbolicLink == true { return .skipped(.symbolicLink) }
-        let canonical = Self.canonicalPath(of: url)
-        guard Self.isWithin(canonical, roots: canonicalRoots) else { return .skipped(.outsideWhitelist) }
-        guard !Self.isDenied(canonical) else { return .skipped(.outsideWhitelist) }
         if let scannedID = item.fileResourceID,
            let currentID = Self.resourceIdentifierData(values.fileResourceIdentifier),
            currentID != scannedID {
