@@ -11,6 +11,10 @@ struct SBSparkline: View {
     var lineWidth: CGFloat = 1.6
     var accentPoint: Bool = true
     var isActive: Bool = true
+    /// 固定纵轴量程（RSSI / 内存 / CPU 等有物理范围的指标）；nil 时按样本 min-max。
+    var valueRange: ClosedRange<Double>? = nil
+    /// 固定采样槽位数：少量样本靠右排列，不再把 2–3 个点拉伸铺满整宽。
+    var capacity: Int? = nil
 
     @State private var progress: CGFloat = 0
     @State private var hasDrawn = false
@@ -18,9 +22,11 @@ struct SBSparkline: View {
     @Environment(\.colorScheme) private var scheme
 
     private var normalized: [Double] {
-        guard let minV = values.min(), let maxV = values.max() else { return [] }
+        guard !values.isEmpty else { return [] }
+        let minV = valueRange?.lowerBound ?? values.min()!
+        let maxV = valueRange?.upperBound ?? values.max()!
         guard maxV > minV else { return values.map { _ in 0.5 } }
-        return values.map { ($0 - minV) / (maxV - minV) }
+        return values.map { min(1, max(0, ($0 - minV) / (maxV - minV))) }
     }
 
     var body: some View {
@@ -73,9 +79,11 @@ struct SBSparkline: View {
 
     private func points(_ norm: [Double], size: CGSize) -> [CGPoint] {
         guard norm.count > 1 else { return [] }
-        let stepX = size.width / CGFloat(norm.count - 1)
+        let slots = max(norm.count, capacity ?? norm.count)
+        let stepX = size.width / CGFloat(max(1, slots - 1))
+        let startX = size.width - CGFloat(norm.count - 1) * stepX
         return norm.enumerated().map { i, v in
-            CGPoint(x: CGFloat(i) * stepX, y: size.height * (1 - CGFloat(max(0, min(1, v)))))
+            CGPoint(x: startX + CGFloat(i) * stepX, y: size.height * (1 - CGFloat(max(0, min(1, v)))))
         }
     }
 
@@ -379,6 +387,13 @@ struct SBStorageBar: View {
     var showHatch: Bool = true
     @Environment(\.colorScheme) private var scheme
 
+    /// 容量阈值：≥85% 琥珀、≥92% 朱砂红（亮/暗共用同一语义）。
+    private var barColor: Color {
+        if usedFraction >= 0.92 { return SBColor.status.danger.fill }
+        if usedFraction >= 0.85 { return SBColor.status.warning.fill }
+        return SBColor.trace.primary
+    }
+
     var body: some View {
         Canvas { context, size in
             guard size.width > 1, size.height > 1 else { return }
@@ -397,14 +412,14 @@ struct SBStorageBar: View {
 
             if usedW > 0.5 {
                 let rect = CGRect(x: 0, y: y, width: usedW, height: h)
-                context.fill(Path(roundedRect: rect, cornerRadius: radius, style: .continuous), with: .color(SBColor.trace.primary))
+                context.fill(Path(roundedRect: rect, cornerRadius: radius, style: .continuous), with: .color(barColor))
             }
             if purgeW > 0.5 {
                 let rect = CGRect(x: usedW + spacing, y: y, width: purgeW, height: h)
                 let clip = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
                 context.drawLayer { layer in
                     layer.clip(to: clip)
-                    layer.fill(clip, with: .color(SBColor.trace.primary.opacity(0.40)))
+                    layer.fill(clip, with: .color(barColor.opacity(0.40)))
                     if showHatch {
                         var x = rect.minX - h
                         while x < rect.maxX + h {
@@ -478,14 +493,15 @@ struct SBChannelChart: View {
                     .position(x: 18, y: 8)
                 // 信道刻度
                 ForEach(channelTicks, id: \.self) { ch in
-                    let x = xPos(Double(ch), plot: plot, widthMHz: 20)
-                    Text("\(ch)").font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
+                    let x = xPos(Double(ch), plot: plot)
+                    Text(verbatim: "\(ch)").font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
                         .position(x: x, y: plot.maxY + 12)
                 }
                 // AP 柱
                 ForEach(Array(aps.enumerated()), id: \.element.id) { index, ap in
-                    let rawCenterX = xPos(Double(ap.channel), plot: plot, widthMHz: Double(ap.widthMHz))
-                    let rawWidth = max(5, CGFloat(ap.widthMHz) / channelSpan * plot.width)
+                    let rawCenterX = xPos(Double(ap.channel), plot: plot)
+                    // MHz → 信道跨度：5 MHz / 信道，再除以当前频段轴跨度（Ponytail P1-3）。
+                    let rawWidth = max(5, CGFloat(ap.widthMHz) / 5 / channelSpan * plot.width)
                     // 频宽包络按 plot 左右边界裁剪，避免 80/160 MHz 柱越界到卡片内边距（QA D-05）
                     let rawLeft = rawCenterX - rawWidth / 2
                     let leftEdge = max(plot.minX, rawLeft)
@@ -520,7 +536,7 @@ struct SBChannelChart: View {
                 }
                 if let hovered = aps.first(where: { $0.id == hoveredID }) {
                     apTooltip(hovered)
-                        .position(x: min(max(xPos(Double(hovered.channel), plot: plot, widthMHz: Double(hovered.widthMHz)), plot.minX + 104), plot.maxX - 104),
+                        .position(x: min(max(xPos(Double(hovered.channel), plot: plot), plot.minX + 104), plot.maxX - 104),
                                   y: max(44, yPos(Double(hovered.rssi), plot: plot) - 46))
                         .zIndex(10)
                 }
@@ -544,9 +560,10 @@ struct SBChannelChart: View {
 
     private var channelSpan: CGFloat {
         switch band {
-        case .ghz2_4: return 15
-        case .ghz5: return 200
-        case .ghz6: return 240
+        // 与 xPos 的轴跨度一致：2.4G 1–15、5G 32–177、6G 1–233。
+        case .ghz2_4: return 14
+        case .ghz5: return 145
+        case .ghz6: return 232
         }
     }
 
@@ -558,7 +575,7 @@ struct SBChannelChart: View {
         }
     }
 
-    private func xPos(_ channel: Double, plot: CGRect, widthMHz: Double) -> CGFloat {
+    private func xPos(_ channel: Double, plot: CGRect) -> CGFloat {
         switch band {
         case .ghz2_4: return plot.minX + plot.width * CGFloat((channel - 1) / 14)
         case .ghz5: return plot.minX + plot.width * CGFloat((channel - 32) / 145)

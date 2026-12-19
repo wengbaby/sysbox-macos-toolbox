@@ -19,7 +19,7 @@ struct AccessAuditView: View {
     @State private var didRestorePageState = false
 
     private var moduleOptions: [String] {
-        ["全部模块"] + Array(Set(store.auditEntries.map(\.module))).sorted()
+        ["全部模块"] + Array(Set(store.auditEntries.map { sbDisplayModule($0.module) })).sorted()
     }
 
     private var resultOptions: [String] {
@@ -28,7 +28,7 @@ struct AccessAuditView: View {
 
     private var filtered: [AuditEntry] {
         var list = Array(store.auditEntries.reversed())
-        if moduleFilter != "全部模块" { list = list.filter { $0.module == moduleFilter } }
+        if moduleFilter != "全部模块" { list = list.filter { sbDisplayModule($0.module) == moduleFilter } }
         if resultFilter != "全部结果" { list = list.filter { $0.result.displayName == resultFilter } }
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if !q.isEmpty {
@@ -80,14 +80,15 @@ struct AccessAuditView: View {
         VStack(alignment: .leading, spacing: SBSpace.s3) {
             HStack(alignment: .firstTextBaseline) {
                 SBOverlineText(text: "权限中心")
-                Text("隐私授权独立于 L0–L3 权限等级；状态来自本机探测，打开系统设置后返回会自动刷新")
+                Text("隐私授权独立于写入权限分级；状态来自本机探测，打开系统设置后返回会自动刷新")
                     .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
                 Spacer()
                 SBButton(title: "重新检测", systemImage: "arrow.clockwise", kind: .ghost, size: .small) {
                     sbRun { await store.refreshPermissions() }
                 }
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
+            // 2×2 对称网格：避免 3+1 孤立行与长标题（管理员助手 / 过渡态）被裁切。
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: SBSpace.s4), GridItem(.flexible(), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
                 locationCard
                 fdaCard
                 administratorCard
@@ -104,7 +105,9 @@ struct AccessAuditView: View {
                     .foregroundStyle(statusKind == .success ? SBColor.status.success.text : (statusKind == .warning ? SBColor.status.warning.text : SBColor.text.secondary))
                     .frame(width: 30, height: 30)
                     .background(SBColor.bg.sunken, in: RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous))
-                Text(title).font(SBFont.bodyStrong).foregroundStyle(SBColor.text.primary).lineLimit(1)
+                Text(title).font(SBFont.bodyStrong).foregroundStyle(SBColor.text.primary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: SBSpace.s1)
                 SBStatusBadge(text: statusText, kind: statusKind, systemImage: statusSymbol, compact: true)
             }
@@ -141,12 +144,16 @@ struct AccessAuditView: View {
             SBButton(title: "打开定位设置", systemImage: "arrow.up.right.square", kind: .secondary, size: .small) {
                 store.openLocationSettings()
             }
-            if state == .notDetermined {
-                SBButton(title: "请求授权", systemImage: "location", kind: .ghost, size: .small) {
-                    store.requestLocationAuthorization()
-                    toasts.show(kind: .info, title: "已请求定位授权", message: "请在系统弹窗中允许；随后回到 Wi-Fi 页即可读取网络名称。", mergeKey: "loc-req")
+                if state == .notDetermined {
+                    SBButton(title: "请求授权", systemImage: "location", kind: .ghost, size: .small) {
+                        store.requestLocationAuthorization()
+                        toasts.show(kind: .info, title: "已请求定位授权",
+                                    message: "请在系统弹窗中允许；随后回到 Wi-Fi 页即可读取网络名称。",
+                                    actionTitle: "打开定位设置",
+                                    onAction: { store.openLocationSettings() },
+                                    mergeKey: "loc-req")
+                    }
                 }
-            }
         }
     }
 
@@ -176,7 +183,7 @@ struct AccessAuditView: View {
                 • Hardened Runtime + Developer ID 公证与 stapler staple。
 
                 过渡态（本机当前）
-                • 未安装特权助手：L2 操作调用 macOS 系统授权对话框（Touch ID / 管理员密码），每次认证、不缓存。
+                • 未安装特权助手：系统级操作调用 macOS 系统授权对话框（Touch ID / 管理员密码），每次认证、不缓存。
                 • 需要管理员动作以参数数组 + 单引号转义经白名单工具执行，不拼接交互式 Shell。
                 • 取消授权即视为未发生：不写系统配置、不写快照、审计记为「用户取消」。
                 • 无论目标态还是过渡态：不在应用内收集或记录管理员密码；不后台静默重试提权；不提供通用命令输入框。
@@ -188,10 +195,14 @@ struct AccessAuditView: View {
     private var privilegeModelCard: some View {
         let isAdmin = store.permissions.isAdminUser
         return permissionCard(icon: isAdmin ? "person.badge.key" : "person", title: "当前账户", statusText: isAdmin ? "管理员账户" : "标准账户", statusKind: isAdmin ? .success : .neutral, statusSymbol: isAdmin ? "checkmark.circle.fill" : "person.fill",
-                              purpose: "L0 只读默认可用；L1 用户级写入需应用内预确认；L2 系统级写入调用系统授权对话框（每次认证）；L3 禁止项（PID 0/1、kernel_task、WindowServer 等）不提供入口。",
-                              note: "标准账户下 L0/L1 完整可用；L2 操作仍会弹出系统管理员认证，不静默失败。") {
-            Text("L0 / L1 / L2 / L3")
-                .font(SBFont.monoS).foregroundStyle(SBColor.text.tertiary)
+                              purpose: "只读默认可用；用户级写入需应用内预确认；系统级写入调用系统授权对话框（每次认证）；禁止项（PID 0/1、kernel_task、WindowServer 等）不提供入口。",
+                              note: "标准账户下只读与用户级写入完整可用；系统级操作仍会弹出管理员认证，不静默失败。") {
+            HStack(spacing: 4) {
+                SBStatusBadge(text: "只读", kind: .neutral, compact: true)
+                SBStatusBadge(text: "用户写入", kind: .info, compact: true)
+                SBStatusBadge(text: "系统授权", kind: .warning, compact: true)
+                SBStatusBadge(text: "禁止项", kind: .danger, compact: true)
+            }
             Spacer(minLength: 0)
         }
     }
@@ -235,7 +246,7 @@ struct AccessAuditView: View {
                     .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary).monospacedDigit()
             }
             auditTable
-            Text("审计日志保存在 ~/Library/Application Support/SysBox/audit-log.jsonl（追加写入，最多 500 条，脱敏）；绝不记录管理员密码、代理密码、环境变量明文或完整敏感命令行。纯 L0 读取不记录。")
+            Text("审计日志保存在 ~/Library/Application Support/SysBox/audit-log.jsonl（追加写入，最多 500 条，脱敏）；绝不记录管理员密码、代理密码、环境变量明文或完整敏感命令行。纯只读读取不记录。")
                 .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -243,12 +254,12 @@ struct AccessAuditView: View {
     private var auditTable: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                Text("时间").frame(width: 64, alignment: .leading)
+                Text("时间").frame(width: 104, alignment: .leading)
                 Text("模块").frame(width: 88, alignment: .leading)
                 Text("操作").frame(maxWidth: .infinity, alignment: .leading)
                 Text("目标对象").frame(maxWidth: .infinity, alignment: .leading)
                 Text("结果").frame(width: 96, alignment: .leading)
-                Text("回滚").frame(width: 72, alignment: .leading)
+                Text("回滚").frame(width: 84, alignment: .leading)
                 Text("授权方式").frame(width: 100, alignment: .leading)
             }
             .font(SBFont.captionMedium)
@@ -259,7 +270,7 @@ struct AccessAuditView: View {
             if filtered.isEmpty {
                 if store.auditEntries.isEmpty {
                     SBEmptyState(kind: .noData, title: "还没有操作记录",
-                                 message: "所有 L1 / L2 写操作（代理、DNS、启动项、进程信号、快捷动作）都会留痕在本机；纯只读不记录。",
+                                 message: "所有写操作（代理、DNS、启动项、进程信号、快捷动作）都会留痕在本机；纯只读不记录。",
                                  maxMessageWidth: 380)
                 } else {
                     SBEmptyState(kind: .noResults, title: "没有符合条件的审计记录",
@@ -287,10 +298,10 @@ struct AccessAuditView: View {
 
     private func auditRow(_ entry: AuditEntry) -> some View {
         HStack(spacing: 0) {
-            Text(SBFormat.shortTime(entry.timestamp))
+            Text(SBFormat.dateTime(entry.timestamp))
                 .font(SBFont.monoS).foregroundStyle(SBColor.text.tertiary)
-                .frame(width: 64, alignment: .leading)
-            Text(entry.module)
+                .frame(width: 104, alignment: .leading)
+            Text(sbDisplayModule(entry.module))
                 .font(SBFont.caption).foregroundStyle(SBColor.text.secondary)
                 .lineLimit(1)
                 .padding(.horizontal, 6).frame(height: 18)
@@ -315,11 +326,26 @@ struct AccessAuditView: View {
                 }
             }
             .frame(width: 96, alignment: .leading)
-            Text(entry.rollbackState.displayName)
-                .font(SBFont.caption)
-                .foregroundStyle(entry.rollbackState == .rollbackAvailable ? SBColor.status.info.text : SBColor.text.tertiary)
-                .lineLimit(1)
-                .frame(width: 72, alignment: .leading)
+            Group {
+                if entry.rollbackState == .rollbackAvailable, let snapshot = snapshot(for: entry) {
+                    SBButton(title: "回滚", systemImage: "arrow.uturn.backward", kind: .ghost, size: .small,
+                             help: "回滚这条操作写入前的代理快照（需管理员授权）") {
+                        askRollback(snapshot)
+                    }
+                } else if entry.rollbackState == .rollbackAvailable {
+                    Label("可回滚", systemImage: "arrow.uturn.backward")
+                        .font(SBFont.caption)
+                        .foregroundStyle(SBColor.status.info.text)
+                        .lineLimit(1)
+                        .help("快照已出栈或不属于本机代理快照，仅保留状态记录")
+                } else {
+                    Text(entry.rollbackState.displayName)
+                        .font(SBFont.caption)
+                        .foregroundStyle(entry.rollbackState == .rollbackAvailable ? SBColor.status.info.text : SBColor.text.tertiary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(width: 84, alignment: .leading)
             Text(entry.authorizationMethod.displayName)
                 .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary).lineLimit(1)
                 .frame(width: 100, alignment: .leading)
@@ -327,7 +353,37 @@ struct AccessAuditView: View {
         .padding(.horizontal, SBSpace.s3)
         .frame(height: 36)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(SBFormat.dateTime(entry.timestamp))，\(entry.module)，\(entry.action)，目标 \(entry.target)，结果 \(entry.result.displayName)，回滚 \(entry.rollbackState.displayName)，授权方式 \(entry.authorizationMethod.displayName)")
+        .accessibilityLabel("\(SBFormat.dateTime(entry.timestamp))，\(sbDisplayModule(entry.module))，\(entry.action)，目标 \(entry.target)，结果 \(entry.result.displayName)，回滚 \(entry.rollbackState.displayName)，授权方式 \(entry.authorizationMethod.displayName)")
+    }
+
+    /// 从审计 detail 中解析「修改前快照：<UUID>」；解析不到或快照已出栈时返回 nil（不伪造按钮）。
+    private func snapshot(for entry: AuditEntry) -> ProxySnapshot? {
+        guard let detail = entry.detail, let range = detail.range(of: "快照：") else { return nil }
+        let token = detail[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        guard token.count >= 36, let uuid = UUID(uuidString: String(token.prefix(36))) else { return nil }
+        return store.proxySnapshots.first { $0.id == uuid }
+    }
+
+    private func askRollback(_ snapshot: ProxySnapshot) {
+        confirm = SBConfirmRequest(
+            kind: .warning,
+            systemImage: "arrow.uturn.backward",
+            title: "回滚到代理快照？",
+            message: "将把快照中记录的代理配置写回对应网络服务，并回读校验。修改前同样自动保存当前快照。",
+            impacts: [
+                SBImpactItem(label: "快照时间", value: SBFormat.dateTime(snapshot.createdAt)),
+                SBImpactItem(label: "快照原因", value: snapshot.reason),
+                SBImpactItem(label: "涉及服务", value: snapshot.services.joined(separator: "、")),
+                SBImpactItem(label: "恢复内容", value: snapshot.summary),
+                SBImpactItem(label: "可逆性", value: "回滚前自动保存当前快照；失败时保留原配置")
+            ],
+            requiresAdmin: true,
+            confirmTitle: "授权并回滚",
+            onConfirm: { [store] in
+                let result = await store.rollbackToSnapshot(snapshot, confirmed: true)
+                if result.success || result.message.contains("取消") { return nil }
+                return result.message
+            })
     }
 
     private func askClearLog() {

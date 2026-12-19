@@ -292,11 +292,7 @@ struct LaunchItemsView: View {
             sbCopyToPasteboard(item.plistPath)
             toasts.show(kind: .info, title: "已复制 plist 路径", message: item.plistPath, mergeKey: "copy")
         case .exportPlist:
-            if let text = sbReadTextFile(path: item.plistPath) {
-                preview = SBPreviewPayload(title: "导出 plist 备份 · \(item.label)", subtitle: item.plistPath, text: text)
-            } else {
-                toasts.show(kind: .error, title: "无法读取 plist", message: "文件不可读、不是文本 plist 或超过 512 KB：\(item.plistPath)", mergeKey: "plist-read")
-            }
+            exportPlist(item)
         case .stopTemporarily:
             toggle(item, enabled: false)
         case .enable:
@@ -312,9 +308,51 @@ struct LaunchItemsView: View {
             return
         }
         guard !item.isSystemLocked else { return }
+        // 应用内预确认（L1）：先展示影响清单，确认后再调 launchctl，并以回读结果为准。
+        let verb = enabled ? "启用" : "禁用并停止"
+        confirm = SBConfirmRequest(
+            kind: .warning,
+            systemImage: enabled ? "play.fill" : "stop.fill",
+            title: "\(verb) \(item.label)？",
+            message: enabled
+                ? "将执行 launchctl enable + bootstrap，重新加载该用户级 LaunchAgent；回读状态一致才算成功。"
+                : "将执行 launchctl disable + bootout：本次停止，且重启后不再自启动；可随时再次「启用」恢复。",
+            impacts: [
+                SBImpactItem(label: "目标启动项", value: item.label),
+                SBImpactItem(label: "plist", value: item.plistPath),
+                SBImpactItem(label: "当前状态", value: item.stateSummary),
+                SBImpactItem(label: "可逆性", value: enabled ? "可再次禁用" : "可再次启用并恢复自启动"),
+                SBImpactItem(label: "权限级别", value: "当前用户级（应用内预确认，不弹管理员授权）")
+            ],
+            requiresAdmin: false,
+            confirmTitle: verb,
+            onConfirm: { [store] in
+                let result = await store.setLaunchItemEnabled(item, enabled: enabled, confirmed: true)
+                return result.success ? nil : result.message
+            })
+    }
+
+    /// 后台读取 plist 文本（软链 / FIFO / 超限拒绝）；不在主线程做文件 I/O。
+    private func exportPlist(_ item: LaunchItem) {
         Task {
-            let result = await store.setLaunchItemEnabled(item, enabled: enabled, confirmed: true)
-            _ = result
+            if let text = await sbReadTextFileAsync(path: item.plistPath) {
+                preview = SBPreviewPayload(title: "导出 plist 备份 · \(item.label)", subtitle: item.plistPath, text: text)
+            } else {
+                toasts.show(kind: .error, title: "无法读取 plist",
+                            message: "文件不可读、不是普通文本 plist、为符号链接或超过 512 KB：\(item.plistPath)",
+                            mergeKey: "plist-read")
+            }
+        }
+    }
+
+    /// 后台读取日志末尾 200 行（仅普通文件）。
+    private func previewLogTail(_ item: LaunchItem, path: String) {
+        Task {
+            if let text = await sbReadLogTailAsync(path: path), !text.isEmpty {
+                preview = SBPreviewPayload(title: "日志末尾 · \(item.label)", subtitle: path, systemImage: "doc.text", text: text)
+            } else {
+                toasts.show(kind: .info, title: "日志不可读或为空", message: path, mergeKey: "log-tail")
+            }
         }
     }
 
@@ -504,11 +542,7 @@ struct LaunchItemsView: View {
             }
             if let logPath = item.standardOutPath ?? item.standardErrorPath, !logPath.isEmpty {
                 SBLinkButton(title: "查看日志末尾 200 行") {
-                    if let text = sbReadLogTail(path: logPath), !text.isEmpty {
-                        preview = SBPreviewPayload(title: "日志末尾 · \(item.label)", subtitle: logPath, systemImage: "doc.text", text: text)
-                    } else {
-                        toasts.show(kind: .info, title: "日志不可读或为空", message: logPath, mergeKey: "log-tail")
-                    }
+                    previewLogTail(item, path: logPath)
                 }
             }
         }
@@ -521,8 +555,8 @@ struct LaunchItemsView: View {
             HStack(spacing: SBSpace.s2) {
                 if userWritable {
                     if isActive {
-                        SBButton(title: "临时停止（bootout）", systemImage: "stop.fill", kind: .secondary, size: .small,
-                                 help: "仅本次会话停止；重启后恢复自启动") {
+                        SBButton(title: "禁用并停止", systemImage: "stop.fill", kind: .secondary, size: .small,
+                                 help: "执行 launchctl disable + bootout：本次停止且重启后不再自启动；可再次「启用」恢复") {
                             toggle(item, enabled: false)
                         }
                     } else {
@@ -651,7 +685,7 @@ struct LaunchItemRow: View {
 
             HStack(spacing: SBSpace.s2) {
                 if isUserWritable {
-                    SBToggle(title: item.label, isOn: isActive, help: "切换 \(item.label) 的加载与自启动状态（每次变更回读 launchctl 核对）", showLabel: false) { enabled in
+                    SBToggle(title: item.label, isOn: isActive, help: "启用 / 禁用 \(item.label)（launchctl enable/disable + bootstrap/bootout，跨重启生效，每次变更回读核对）", showLabel: false) { enabled in
                         onToggle(enabled)
                     }
                     .fixedSize()
@@ -671,7 +705,7 @@ struct LaunchItemRow: View {
                     if isUserWritable {
                         Divider()
                         if isActive {
-                            Button("临时停止（bootout）") { onAction(.stopTemporarily) }
+                            Button("禁用并停止（bootout）") { onAction(.stopTemporarily) }
                         } else {
                             Button("启用（bootstrap）") { onAction(.enable) }
                         }

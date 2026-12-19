@@ -47,7 +47,7 @@ final class SBToastCenter {
     private(set) var totals: [UUID: TimeInterval] = [:]
 
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
-    @ObservationIgnored private var remaining: [UUID: TimeInterval] = [:]
+    @ObservationIgnored private(set) var remaining: [UUID: TimeInterval] = [:]
 
     /// 展示 Toast；返回 id。duration 为 nil 时按类型取默认值（错误 = 持久）。
     @discardableResult
@@ -61,8 +61,8 @@ final class SBToastCenter {
         let resolvedDuration: TimeInterval?
         if let duration { resolvedDuration = duration }
         else if kind == .error { resolvedDuration = nil }
-        else if actionTitle != nil { resolvedDuration = 6 }
-        else if kind == .warning { resolvedDuration = 6 }
+        else if actionTitle != nil { resolvedDuration = 8 }
+        else if kind == .warning { resolvedDuration = 8 }
         else { resolvedDuration = 4 }
 
         if let mergeKey, let idx = toasts.firstIndex(where: { $0.mergeKey == mergeKey }) {
@@ -171,7 +171,7 @@ struct SBToastHost: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: SBSpace.s2) {
+        VStack(alignment: .trailing, spacing: SBSpace.s2_5) {
             ForEach(center.toasts) { toast in
                 SBToastView(toast: toast)
                     .transition(transition)
@@ -244,24 +244,37 @@ struct SBToastView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("关闭通知")
         }
-        .padding(.horizontal, 14)
+        .padding(.leading, 17)
+        .padding(.trailing, 14)
         .padding(.vertical, SBSpace.s3)
-        .frame(minWidth: 320, maxWidth: 420, alignment: .leading)
+        .frame(width: 340, alignment: .leading)
         .background {
-            if reduceTransparency {
-                RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous).fill(SBColor.bg.elevated)
-            } else {
-                ZStack {
-                    RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous).fill(.regularMaterial)
-                    RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous).fill(SBColor.bg.elevated.opacity(0.86))
+            ZStack {
+                if reduceTransparency {
+                    RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous).fill(SBColor.bg.elevated)
+                } else {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous).fill(.regularMaterial)
+                        RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous).fill(SBColor.bg.elevated.opacity(0.86))
+                    }
                 }
+                // 语义底色 4% 淡染，让绿 / 琥珀 / 红在余光里也能分辨。
+                RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous)
+                    .fill(toast.kind.iconColor.opacity(0.04))
             }
         }
         .overlay(RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous)
             .strokeBorder(SBColor.border.hairline, lineWidth: 1))
+        .overlay(alignment: .leading) {
+            // 3 pt 左侧语义条（成功 / 信息 / 警告 / 错误）
+            Rectangle()
+                .fill(toast.kind.iconColor)
+                .frame(width: 3)
+                .padding(.vertical, 6)
+        }
         .sbShadow(SBShadow.l3(scheme))
         .overlay(alignment: .bottomLeading) {
-            if toast.duration != nil, toast.actionTitle != nil {
+            if toast.duration != nil {
                 ToastProgressBar(toastID: toast.id)
             }
         }
@@ -284,7 +297,8 @@ private struct ToastProgressBar: View {
         TimelineView(.periodic(from: .now, by: 0.1)) { ctx in
             let total = center.totals[toastID] ?? 1
             let deadline = center.deadlines[toastID]
-            let remaining = deadline.map { max(0, $0.timeIntervalSince(ctx.date)) } ?? (center.totals[toastID] != nil ? 0 : total)
+            // 悬停暂停时 deadlines 为 nil，改用暂停时记录的剩余时间冻结进度，而不是归零。
+            let remaining = deadline.map { max(0, $0.timeIntervalSince(ctx.date)) } ?? (center.remaining[toastID] ?? 0)
             let fraction = max(0, min(1, remaining / total))
             GeometryReader { geo in
                 Rectangle()

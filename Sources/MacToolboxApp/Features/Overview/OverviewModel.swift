@@ -20,6 +20,8 @@ struct OverviewSnapshot {
     var memoryPressure: MemoryPressureInfo? = nil
     var latestThroughput: ThroughputSample = .zero
     var defaultRoute: DefaultRouteInfo? = nil
+    var interfaceCount = 0
+    var displayedInterfaceCount = 0
     var wifi: WiFiSnapshot = .placeholder
     var proxyServices: [NetworkService] = []
     var proxyConfigurations: [String: ProxyConfiguration] = [:]
@@ -115,6 +117,8 @@ final class OverviewModel: ObservableObject {
         s.memoryPressure = store.memoryPressure
         s.latestThroughput = store.latestThroughput
         s.defaultRoute = store.defaultRoute
+        s.interfaceCount = store.interfaces.count
+        s.displayedInterfaceCount = store.displayedInterfaces.count
         s.wifi = store.wifi
         s.proxyServices = store.proxyServices
         s.proxyConfigurations = store.proxyConfigurations

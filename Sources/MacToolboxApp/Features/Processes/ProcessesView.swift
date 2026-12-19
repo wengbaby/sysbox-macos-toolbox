@@ -7,6 +7,7 @@ import MacToolboxCore
 struct ProcessesView: View {
     @EnvironmentObject private var store: ToolboxStore
     @Environment(AppModel.self) private var app
+    @Environment(SBToastCenter.self) private var toasts
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var highCPUOnly = false
@@ -41,8 +42,17 @@ struct ProcessesView: View {
     }
 
     /// 缓存过滤/排序结果：仅在进程数组或筛选条件变化时求值一次，避免同一采样周期内多次 body 反复排序 1000+ 行。
-    private func refreshRows() {
-        let base = store.visibleProcesses
+    /// 传入回调参数：`@Published` 在 willSet 阶段发通知，此时直接读 store.processes 会落后一拍（Ponytail P1-5）。
+    private func refreshRows(from samples: [ProcessSample]? = nil) {
+        let source = samples ?? store.processes
+        let base = ProcessFilter(
+            searchText: store.processSearchText,
+            sortKey: store.processSort,
+            ascending: store.processSortAscending,
+            user: store.processUserFilter,
+            onlyOwnedByCurrentUser: store.processOnlyOwned,
+            architecture: store.processArchitectureFilter
+        ).apply(to: source)
         let threshold = highCPUThreshold
         highCPUCount = base.reduce(0) { $0 + (displayedCPU($1) >= threshold ? 1 : 0) }
         rows = highCPUOnly ? base.filter { displayedCPU($0) >= threshold } : base
@@ -62,10 +72,24 @@ struct ProcessesView: View {
         let owned = store.processSummary.currentUserCount
         return VStack(spacing: 0) {
             filterBar(rows: rows, ownedCount: owned, highCount: highCPUCount)
-            tableContainer(rows: rows)
+            // 检查器改为右侧浮层：不再让 `.inspector` 撑宽 NavigationSplitView，
+            // 避免 1180 / 960 下整窗横向溢出（Gemini P0 + Ponytail 复核）。
+            GeometryReader { geo in
+                let reserve: CGFloat = (inspectorShown && geo.size.width >= 860) ? 344 : 0
+                ZStack(alignment: .topTrailing) {
+                    tableContainer(rows: rows)
+                        .padding(.trailing, reserve)
+                    if inspectorShown {
+                        inspectorColumn
+                            .transition(reduceMotion ? .opacity : .move(edge: .trailing))
+                            .zIndex(5)
+                    }
+                }
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: inspectorShown)
+            }
                 .padding(.horizontal, SBSpace.s6)
                 .padding(.bottom, SBSpace.s3)
-            Text("应用组聚合（PR-05）为后续版本：当前为扁平进程列表，保留按 CPU / 内存 / 架构 / 用户排序与筛选。")
+            Text("当前为扁平进程列表；按应用分组聚合将在后续版本提供。")
                 .font(SBFont.caption)
                 .foregroundStyle(SBColor.text.tertiary)
                 .padding(.horizontal, SBSpace.s6)
@@ -73,10 +97,6 @@ struct ProcessesView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(SBColor.bg.canvas)
-        .inspector(isPresented: $inspectorShown) {
-            inspector
-                .inspectorColumnWidth(min: 320, ideal: 360, max: 380)
-        }
         .onAppear { handlePageAppear() }
         .onDisappear {
             savePageState()
@@ -84,7 +104,7 @@ struct ProcessesView: View {
             store.setProcessListPublishingEnabled(false)
         }
         .onReceive(store.$processes) { samples in
-            refreshRows()
+            refreshRows(from: samples)
             recordHistory(samples)
             // 进程退出后不自动收起检查器：selected 会变为 nil，检查器显示已退出提示
         }
@@ -262,7 +282,8 @@ struct ProcessesView: View {
 
     /// 检查器打开或内容区变窄时隐藏次要列（架构 / 网络 / 用户），保证名称列仍可读；
     /// 完整信息可在检查器查看（含架构与 CPU 口径）。
-    private var compactColumns: Bool { inspectorShown || tableWidth < 760 }
+    // 网络列固定 168 pt（审计要求下限）；非紧凑列总宽约 800 pt，窄于此优先隐藏次要列。
+    private var compactColumns: Bool { inspectorShown || tableWidth < 800 }
 
     private var headerRow: some View {
         HStack(spacing: 0) {
@@ -278,7 +299,7 @@ struct ProcessesView: View {
                 Text("网络")
                     .font(SBFont.captionMedium)
                     .foregroundStyle(SBColor.text.secondary)
-                    .frame(width: 112, alignment: .trailing)
+                    .frame(width: 168, alignment: .trailing)
                 sortHeader("用户", key: .user, alignment: .trailing).frame(width: 92)
             }
         }
@@ -326,7 +347,7 @@ struct ProcessesView: View {
         Group {
             if rows.isEmpty && store.processSummary.totalCount == 0 {
                 SBEmptyState(kind: .noData, title: "还没有可显示的进程",
-                             message: "采样将在 \(String(format: "%.1f", store.settings.refreshInterval)) 秒后自动刷新；若持续为空请检查 ps 是否可用。",
+                             message: "采样将在 \(SBFormat.interval(store.settings.refreshInterval)) 后自动刷新；若持续为空请检查 ps 是否可用。",
                              primaryTitle: "立即刷新", primaryImage: "arrow.clockwise",
                              primaryAction: { sbRun { await store.refreshProcesses() } })
             } else {
@@ -345,7 +366,7 @@ struct ProcessesView: View {
 
     private func statusBar(rowsCount: Int) -> some View {
         HStack(spacing: SBSpace.s2) {
-            Text("\(store.processSummary.totalCount) 个进程 · 已显示 \(rowsCount) · \(store.samplingIntervalDescription) · 上次更新 \(store.lastRefreshAt.map { SBFormat.time($0) } ?? "—")")
+            Text("共 \(store.processSummary.totalCount) 个进程 · 已显示 \(rowsCount) · 上次更新 \(store.lastRefreshAt.map { SBFormat.time($0) } ?? "—")")
                 .font(SBFont.caption)
                 .foregroundStyle(SBColor.text.tertiary)
                 .monospacedDigit()
@@ -390,6 +411,17 @@ struct ProcessesView: View {
 
     // MARK: - 检查器
 
+    private var inspectorColumn: some View {
+        inspector
+            .frame(width: 344)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .background(SBColor.bg.surface)
+            .overlay(alignment: .leading) {
+                Rectangle().fill(SBColor.border.hairline).frame(width: 1)
+            }
+            .shadow(color: Color.black.opacity(0.16), radius: 18, x: -6, y: 0)
+    }
+
     @ViewBuilder private var inspector: some View {
         VStack(spacing: 0) {
             if let sample = selected {
@@ -432,7 +464,7 @@ struct ProcessesView: View {
                     .lineLimit(2)
                     .truncationMode(.tail)
                 HStack(spacing: SBSpace.s1_5) {
-                    Text("PID \(sample.pid)")
+                    Text(verbatim: "PID \(sample.pid)")
                         .font(SBFont.monoS)
                         .foregroundStyle(SBColor.text.secondary)
                     if store.suspendedPIDs.contains(sample.pid) {
@@ -490,9 +522,17 @@ struct ProcessesView: View {
         let history = cpuHistory[sample.pid] ?? []
         return VStack(alignment: .leading, spacing: SBSpace.s2_5) {
             sectionTitle("02", "近 60 秒")
-            SBSparkline(values: history, height: 36)
+            if history.count >= 2 {
+                // 固定纵轴（0 到至少 100%）并保留 30 个采样槽：少量点靠右排列，避免 min-max 拉伸成断崖。
+                SBSparkline(values: history, height: 36, valueRange: 0...historyCeiling(history), capacity: 30)
+            } else {
+                Text("等待至少 2 次采样后绘制曲线。")
+                    .font(SBFont.caption)
+                    .foregroundStyle(SBColor.text.tertiary)
+                    .frame(height: 36, alignment: .center)
+            }
             HStack {
-                Text("CPU \(SBFormat.percent(displayedCPU(sample))) · 采样 \(history.count) 点")
+                Text("CPU \(SBFormat.percent(displayedCPU(sample))) · 采样 \(history.count) 点" + (history.count < 4 ? " · 采样不足，暂不判断趋势" : ""))
                     .font(SBFont.caption)
                     .foregroundStyle(SBColor.text.tertiary)
                     .monospacedDigit()
@@ -503,6 +543,12 @@ struct ProcessesView: View {
                     .monospacedDigit()
             }
         }
+    }
+
+    private func historyCeiling(_ history: [Double]) -> Double {
+        let peak = history.max() ?? 0
+        guard peak > 100 else { return 100 }
+        return ceil(peak / 10) * 10
     }
 
     private func networkSection(_ sample: ProcessSample) -> some View {
@@ -523,7 +569,7 @@ struct ProcessesView: View {
             } else {
                 ForEach(ports) { port in
                     HStack(spacing: SBSpace.s2) {
-                        Text("\(port.protocolName) :\(port.port)")
+                        Text(verbatim: "\(port.protocolName) :\(port.port)")
                             .font(SBFont.monoM)
                             .foregroundStyle(SBColor.text.primary)
                         Text(port.address)
@@ -576,7 +622,7 @@ struct ProcessesView: View {
                     if suspended {
                         sbRun { _ = await store.resumeProcess(sample) }
                     } else {
-                        sbRun { _ = await store.suspendProcess(sample) }
+                        askSuspend(sample)
                     }
                 }
                 SBButton(title: "在 Finder 中显示", systemImage: "folder", kind: .ghost, size: .small) {
@@ -605,7 +651,7 @@ struct ProcessesView: View {
                     .foregroundStyle(SBColor.text.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if !sample.isOwnedByCurrentUser {
-                Text("该进程属于其他用户 / root：执行前将调用系统授权（L2），每次授权，不缓存凭据。")
+                Text("该进程属于其他用户 / root：执行前将调用系统授权，每次授权，不缓存凭据。")
                     .font(SBFont.caption)
                     .foregroundStyle(SBColor.text.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -652,14 +698,37 @@ struct ProcessesView: View {
         }
         guard let sample = samples.first(where: { $0.pid == pid }) else { return }
         var arr = cpuHistory[pid] ?? []
-        arr.append(sample.cpuPercent)
+        // 与标题同一口径（单核基准 / 整机归一化），避免曲线与读数分裂。
+        arr.append(sample.cpuPercent(basis: store.cpuBasis, logicalCPUCount: store.logicalCPUCount))
         if arr.count > 30 { arr.removeFirst(arr.count - 30) }
         cpuHistory = [pid: arr]
     }
 
     private func copyWithToast(_ text: String, what: String) {
         sbCopyToPasteboard(text)
-        // 轻量反馈：不打断操作
+        toasts.show(kind: .info, title: "已复制\(what)", message: text, mergeKey: "copy-process")
+    }
+
+    private func askSuspend(_ sample: ProcessSample) {
+        let owned = sample.isOwnedByCurrentUser
+        confirm = SBConfirmRequest(
+            kind: .warning,
+            systemImage: "pause.fill",
+            title: "挂起 \(sample.name)？",
+            message: "将向 PID \(sample.pid) 发送 SIGSTOP 暂停进程；可随时在检查器中「恢复」（SIGCONT）。进程会保留当前内存与状态，但不再响应。",
+            impacts: [
+                SBImpactItem(label: "目标进程", value: "\(sample.name)（PID \(sample.pid)，\(sample.user)）"),
+                SBImpactItem(label: "发送信号", value: "SIGSTOP（暂停，不可被进程忽略）"),
+                SBImpactItem(label: "可执行文件", value: sample.commandPath.isEmpty ? "—" : sample.commandPath),
+                SBImpactItem(label: "可逆性", value: "是，可发送 SIGCONT 立即恢复运行"),
+                SBImpactItem(label: "权限级别", value: owned ? "当前用户自有进程（用户级操作）" : "其他用户 / root 进程：可能被系统拒绝，不会绕过授权")
+            ],
+            requiresAdmin: false,
+            confirmTitle: "挂起 \(sample.name)",
+            onConfirm: { [store] in
+                let result = await store.suspendProcess(sample)
+                return result.success ? nil : result.message
+            })
     }
 
     private func askTerminate(_ sample: ProcessSample, force: Bool) {
@@ -669,7 +738,7 @@ struct ProcessesView: View {
             SBImpactItem(label: "目标进程", value: "\(sample.name)（PID \(sample.pid)，\(sample.user)）"),
             SBImpactItem(label: "可执行文件", value: sample.commandPath.isEmpty ? "—" : sample.commandPath),
             SBImpactItem(label: "发送信号", value: "\(signal)（\(force ? "强制退出，不可被捕获" : "温和终止，可被捕获")）"),
-            SBImpactItem(label: "权限级别", value: requiresAdmin ? "L2 管理员授权（每次认证）" : "L1 当前用户自有进程")
+            SBImpactItem(label: "权限级别", value: requiresAdmin ? "管理员授权（每次认证）" : "当前用户自有进程")
         ]
         let rollbackText = force ? "不可撤销；未保存的数据将丢失" : "不可撤销；进程可选择保存数据后退出"
         impacts.append(SBImpactItem(label: "可逆性", value: rollbackText))
@@ -755,7 +824,7 @@ struct ProcessRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 // PID
-                Text("\(sample.pid)")
+                Text(verbatim: "\(sample.pid)")
                     .font(SBFont.monoS)
                     .foregroundStyle(SBColor.text.secondary)
                     .frame(width: 56, alignment: .trailing)
@@ -819,7 +888,7 @@ struct ProcessRow: View {
                             .help("每进程网速不可用：\(networkUnavailableHint)")
                     }
                 }
-                .frame(width: 112, alignment: .trailing)
+                .frame(width: 168, alignment: .trailing)
                 }
 
                 // 用户（检查器打开时隐藏）；悬停显示完整用户名（QA D-07）

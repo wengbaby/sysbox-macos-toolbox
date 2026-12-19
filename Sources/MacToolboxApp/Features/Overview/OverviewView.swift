@@ -97,7 +97,7 @@ struct OverviewView: View {
         let locBad = loc != .authorized && loc != .unknown
         let fdaBad = fda == .likelyDenied
         if !snap.isDemoMode && (locBad || fdaBad) {
-            SBInlineBanner(kind: .info,
+            SBInlineBanner(kind: .warning,
                            title: "部分功能需要授权才能完整工作",
                            message: (locBad ? "定位服务：\(loc.displayName)（Wi-Fi 名称与 BSSID 读取受限）。" : "") + (fdaBad ? "完全磁盘访问：未授权（受保护目录将被跳过）。" : "") + "数据只在本机使用。") {
                 SBButton(title: "查看权限", kind: .secondary, size: .small) { app.select(.access) }
@@ -119,7 +119,7 @@ struct OverviewView: View {
     private var cpuCard: some View {
         SBMetricCard(overline: "01 · CPU",
                      value: SBReadout(value: String(format: "%.1f", cpuNormalized), unit: "%", size: .xl),
-                     graphic: SBSparkline(values: snap.cpuHistory, height: 34),
+                     graphic: SBSparkline(values: snap.cpuHistory, height: 34, valueRange: 0...100, capacity: 48),
                      footer: "\(cores) 核 · 单核基准合计 \(SBFormat.percent(cpuSum))",
                      help: "CPU 使用率：整机归一化（单核基准 ÷ 逻辑核心数）",
                      accessibilityLabel: "CPU 使用率",
@@ -130,7 +130,7 @@ struct OverviewView: View {
     private var memCard: some View {
         SBMetricCard(overline: "02 · MEM",
                      value: SBReadout(value: String(format: "%.1f", Double(memUsed) / 1_073_741_824), unit: "/ \(SBFormat.bytes(Double(memTotal)))", size: .xl),
-                     graphic: SBSparkline(values: snap.memHistory, height: 34),
+                     graphic: SBSparkline(values: snap.memHistory, height: 34, valueRange: 0...100, capacity: 48),
                      footer: memoryFooter,
                      help: "内存：进程 RSS 合计 / 物理内存总量",
                      accessibilityLabel: "内存使用",
@@ -146,8 +146,13 @@ struct OverviewView: View {
     }
 
     private var diskCard: some View {
-        SBMetricCard(overline: "03 · DISK",
-                     value: SBReadout(value: disk.map { SBFormat.bytes(Double($0.usedBytes)) } ?? "—", unit: disk.map { "/ \(SBFormat.bytes(Double($0.totalBytes)))" }, size: .xl),
+        let usedFraction = disk.map { $0.totalBytes > 0 ? Double($0.usedBytes) / Double($0.totalBytes) : 0 } ?? 0
+        let usedColor: Color = usedFraction >= 0.92 ? SBColor.status.danger.text
+            : (usedFraction >= 0.85 ? SBColor.status.warning.text : SBColor.text.primary)
+        return SBMetricCard(overline: "03 · DISK",
+                     value: SBReadout(value: disk.map { SBFormat.bytes(Double($0.usedBytes)) } ?? "—",
+                                      unit: disk.map { "/ \(SBFormat.bytes(Double($0.totalBytes)))" },
+                                      size: .xl, valueColor: usedColor),
                      graphic: SBStorageBar(usedFraction: disk?.usedFraction ?? 0,
                                           purgeableFraction: disk.map { $0.totalBytes > 0 ? Double($0.purgeableBytes) / Double($0.totalBytes) : 0 } ?? 0,
                                           height: 12, showHatch: false),
@@ -160,7 +165,11 @@ struct OverviewView: View {
 
     private var diskFooter: String {
         guard let disk else { return "暂无卷信息" }
-        var parts: [String] = ["可清除 \(SBFormat.bytesInt(disk.purgeableBytes))"]
+        let usedFraction = disk.totalBytes > 0 ? Double(disk.usedBytes) / Double(disk.totalBytes) : 0
+        var parts: [String] = []
+        if usedFraction >= 0.92 { parts.append("空间严重不足") }
+        else if usedFraction >= 0.85 { parts.append("空间紧张") }
+        parts.append("可清除 \(SBFormat.bytesInt(disk.purgeableBytes))")
         if let n = disk.snapshotCount { parts.append("快照 \(n)") }
         return parts.joined(separator: " · ")
     }
@@ -170,7 +179,7 @@ struct OverviewView: View {
                      value: VStack(alignment: .leading, spacing: 2) {
                          HStack(alignment: .firstTextBaseline, spacing: 4) {
                              Text("↓").font(SBFont.callout).foregroundStyle(SBColor.trace.primary)
-                             SBReadout(value: String(format: "%.1f", snap.latestThroughput.rxBytesPerSecond / 1024), unit: "KB/s", size: .l)
+                             SBReadout(value: SBFormat.rate(snap.latestThroughput.rxBytesPerSecond), size: .m)
                          }
                          HStack(alignment: .firstTextBaseline, spacing: 4) {
                              Text("↑").font(SBFont.callout).foregroundStyle(SBColor.trace.secondary)
@@ -189,7 +198,7 @@ struct OverviewView: View {
 
     private var netFooter: String {
         let iface = snap.defaultRoute.map { "\($0.interfaceName) 默认路由" } ?? "系统总吞吐"
-        return "\(iface) · \(snap.latestThroughput.interfaceCount) 个接口"
+        return "\(iface) · 显示 \(snap.displayedInterfaceCount) / 共 \(snap.interfaceCount) 个接口"
     }
 
     // MARK: - 系统状态
@@ -311,7 +320,7 @@ struct OverviewView: View {
         return statusRow(symbol: bad ? "exclamationmark.triangle.fill" : "checkmark.shield.fill",
                          color: bad ? SBColor.status.warning.fill : SBColor.status.success.fill,
                          name: "权限", value: "\(locText) · \(fdaText)",
-                         trailing: bad ? "去授权 →" : "正常",
+                         trailing: bad ? "去授权" : "正常",
                          trailingKind: bad ? .warning : .success) { app.select(.access) }
     }
 
@@ -362,7 +371,26 @@ struct OverviewView: View {
             next = snap.proxyProfiles[0]
         }
         let profile = next
-        sbRun { _ = await store.applyProxyProfile(profile, confirmed: true) }
+        let services = snap.proxyServices.filter { $0.isEnabled }.map(\.name)
+        // 写系统代理前先展示影响清单（L2 预确认），不再从快捷动作直接调起系统授权（Ponytail P1-1）。
+        confirm = SBConfirmRequest(
+            kind: .warning,
+            systemImage: "arrow.triangle.swap",
+            title: "切换到代理方案「\(profile.name)」？",
+            message: "将把该方案写入所有已启用的网络服务，覆盖当前系统代理配置。写入前自动保存修改前快照，可随时回滚。",
+            impacts: [
+                SBImpactItem(label: "目标服务", value: services.isEmpty ? "没有已启用的网络服务" : services.joined(separator: "、")),
+                SBImpactItem(label: "目标配置", value: profile.configuration.summary),
+                SBImpactItem(label: "权限级别", value: "管理员授权（每次认证，不缓存密码）"),
+                SBImpactItem(label: "可逆性", value: "是，写入前自动保存快照，可一键回滚")
+            ],
+            requiresAdmin: true,
+            confirmTitle: "授权并切换",
+            onConfirm: { [store] in
+                let result = await store.applyProxyProfile(profile, confirmed: true)
+                if result.success || result.message.contains("取消") { return nil }
+                return result.message
+            })
     }
 
     private func askFlushDNS() {
@@ -448,7 +476,7 @@ struct OverviewView: View {
         let recent = snap.auditRecent
         return SBCard(overline: "最近操作", title: "本地审计 · 最近 4 条", padding: SBSpace.s5) {
             if recent.isEmpty {
-                Text("还没有操作记录。所有 L1 / L2 写操作都会留痕在本机。")
+                Text("还没有操作记录。所有写操作都会留痕在本机。")
                     .font(SBFont.callout)
                     .foregroundStyle(SBColor.text.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -462,7 +490,7 @@ struct OverviewView: View {
                                 .font(SBFont.monoS)
                                 .foregroundStyle(SBColor.text.tertiary)
                                 .frame(width: 40, alignment: .leading)
-                            Text(shortModule(entry.module))
+                            Text(sbDisplayModule(entry.module))
                                 .font(SBFont.caption)
                                 .foregroundStyle(SBColor.text.secondary)
                                 .padding(.horizontal, 6)
@@ -486,11 +514,6 @@ struct OverviewView: View {
                 SBLinkButton(title: "查看全部审计日志 →") { app.select(.access) }
             }
         }
-    }
-
-    private func shortModule(_ module: String) -> String {
-        if let range = module.range(of: " ") { return String(module[range.upperBound...]) }
-        return module
     }
 
     private func auditColor(_ result: AuditResult) -> Color {

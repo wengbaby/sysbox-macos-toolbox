@@ -183,16 +183,13 @@ struct RootView: View {
                 app.openCommandPalette()
             }
 
-            SBIconButton(systemImage: "arrow.clockwise", label: "刷新", help: "重新读取当前页数据（⌘R）") {
-                refreshCurrent()
+            // 页内已有上下文刷新按钮的模块不再重复放全局刷新（保留 ⌘R 菜单快捷键）；
+            // 采样状态全站只保留侧栏底部一处，工具栏不再重复「采样中 · 2s」。
+            if showsGlobalRefresh {
+                SBIconButton(systemImage: "arrow.clockwise", label: "刷新", help: "重新读取当前页数据（⌘R）") {
+                    refreshCurrent()
+                }
             }
-
-            SBSamplingCapsule(isDemoMode: isDemoMode,
-                              autoRefreshEnabled: settings.autoRefreshEnabled,
-                              refreshInterval: settings.refreshInterval,
-                              compact: true,
-                              onToggle: toggleSampling)
-                .fixedSize()
 
             Button {
                 app.select(.access)
@@ -215,6 +212,14 @@ struct RootView: View {
             return nil
         case .access: return ("本地审计", .neutral, "checkmark.shield")
         default: return nil
+        }
+    }
+
+    /// 总览 / 启动项 / 代理没有页内刷新入口，保留工具栏刷新；其余页面用页内按钮（避免同屏两个 ↻）。
+    private var showsGlobalRefresh: Bool {
+        switch app.selection {
+        case .overview, .launch, .proxy: return true
+        default: return false
         }
     }
 

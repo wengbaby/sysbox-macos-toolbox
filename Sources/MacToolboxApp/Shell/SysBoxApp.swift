@@ -6,6 +6,7 @@ import MacToolboxCore
 
 @main
 struct SysBoxApp: App {
+    @NSApplicationDelegateAdaptor(SysBoxAppDelegate.self) private var appDelegate
     @StateObject private var store = ToolboxStore.shared
     @State private var app = AppModel()
     @State private var toasts = SBToastCenter()
@@ -29,6 +30,7 @@ struct SysBoxApp: App {
                 .environment(app)
                 .environment(toasts)
         }
+        .defaultSize(width: 760, height: 540)
 
         MenuBarExtra("SysBox", systemImage: "gauge.with.dots.needle.33percent", isInserted: Binding(get: { app.menuBarEnabled }, set: { app.menuBarEnabled = $0 })) {
             MenuBarPanel()
@@ -37,6 +39,13 @@ struct SysBoxApp: App {
                 .environment(toasts)
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+/// 读取应用层偏好决定「关闭最后一个窗口后是否退出」；默认驻留菜单栏。
+final class SysBoxAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        UserDefaults.standard.string(forKey: "sysbox.closeBehavior") == SBWindowCloseBehavior.quit.rawValue
     }
 }
 

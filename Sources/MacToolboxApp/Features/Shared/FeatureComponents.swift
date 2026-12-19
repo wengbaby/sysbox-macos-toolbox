@@ -3,6 +3,7 @@
 import SwiftUI
 import AppKit
 import MacToolboxCore
+import Darwin
 
 /// 页面滚动容器：content 区统一内边距（左右 24 / 上 20 / 下 24）。
 struct SBPageScroll<Content: View>: View {
@@ -89,6 +90,20 @@ func sbProcessSymbol(for name: String) -> String {
     return "app"
 }
 
+/// 审计模块名去掉内部编号前缀（如「D1 启动项」→「启动项」），仅用于展示。
+func sbDisplayModule(_ module: String) -> String {
+    let trimmed = module.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let space = trimmed.firstIndex(of: " ") else { return trimmed }
+    let head = trimmed[..<space]
+    guard head.count >= 2, head.first == "D", head.dropFirst().allSatisfy(\.isNumber) else { return trimmed }
+    return String(trimmed[trimmed.index(after: space)...])
+}
+
+/// 快捷动作展示名：界面统一使用 Finder（核心层标题使用「访达」，仅展示层改写）。
+func sbQuickActionTitle(_ action: QuickActionKind) -> String {
+    action == .toggleHiddenFiles ? "切换 Finder 隐藏文件显示" : action.title
+}
+
 /// 把开关类调用收口成异步 Task，避免在视图 body 内直接写 async。
 @MainActor
 func sbRun(_ action: @escaping @MainActor () async -> Void) {
@@ -104,25 +119,77 @@ struct SBPreviewPayload: Identifiable {
     var text: String
 }
 
-/// 读取文本文件末尾约 maxBytes 字节（最多 200 行），用于日志预览；失败返回 nil。
+// MARK: - 受控只读文件访问（Ponytail 审计 P1-2）
+// 仅接受普通文件：O_NOFOLLOW 拒绝符号链接，fstat 校验 S_ISREG 拒绝 FIFO / 设备 / 目录；
+// 真实大小以 fstat 为准（不再对软链自身大小放行），提供同步实现与后台 async 包装。
+
+/// 以只读方式打开并校验普通文件；失败返回 nil（含软链、FIFO、设备、目录与无权限）。
+private func sbOpenRegularFile(path: String) -> (fd: Int32, size: Int)? {
+    let fd = path.withCString { open($0, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) }
+    guard fd >= 0 else { return nil }
+    var info = stat()
+    guard fstat(fd, &info) == 0,
+          (info.st_mode & S_IFMT) == S_IFREG,
+          info.st_size >= 0,
+          info.st_size <= off_t(Int.max) else {
+        close(fd)
+        return nil
+    }
+    return (fd, Int(info.st_size))
+}
+
+private func sbReadAll(fd: Int32, expectedSize: Int) -> Data? {
+    var data = Data()
+    data.reserveCapacity(min(expectedSize, 256 * 1024))
+    var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+    while data.count < expectedSize {
+        let want = min(buffer.count, expectedSize - data.count)
+        let readCount = buffer.withUnsafeMutableBytes { read(fd, $0.baseAddress, want) }
+        if readCount > 0 {
+            data.append(contentsOf: buffer[0..<readCount])
+        } else if readCount == 0 {
+            break
+        } else if errno == EINTR {
+            continue
+        } else {
+            return nil
+        }
+    }
+    return data
+}
+
+/// 读取普通文本文件（默认上限 512 KB）；软链 / FIFO / 设备 / 目录与超限文件返回 nil。
+func sbReadTextFile(path: String, maxBytes: Int = 512 * 1024) -> String? {
+    guard let opened = sbOpenRegularFile(path: path), opened.size <= maxBytes else { return nil }
+    defer { close(opened.fd) }
+    guard let data = sbReadAll(fd: opened.fd, expectedSize: opened.size) else { return nil }
+    return String(decoding: data, as: UTF8.self)
+}
+
+/// 读取文本文件末尾约 maxBytes 字节（最多 maxLines 行）；仅接受普通文件。
 func sbReadLogTail(path: String, maxBytes: Int = 64 * 1024, maxLines: Int = 200) -> String? {
-    guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
-    defer { try? handle.close() }
-    let size = (try? handle.seekToEnd()) ?? 0
-    let start = size > UInt64(maxBytes) ? size - UInt64(maxBytes) : 0
-    try? handle.seek(toOffset: start)
-    let data = (try? handle.readToEnd()) ?? Data()
-    guard var text = String(data: data, encoding: .utf8) else { return nil }
-    if start > 0, let firstBreak = text.firstIndex(of: "\n") {
+    guard let opened = sbOpenRegularFile(path: path), opened.size > 0 else { return nil }
+    defer { close(opened.fd) }
+    let length = min(opened.size, maxBytes)
+    guard lseek(opened.fd, off_t(opened.size - length), SEEK_SET) >= 0 else { return nil }
+    guard var text = sbReadAll(fd: opened.fd, expectedSize: length).map({ String(decoding: $0, as: UTF8.self) }) else { return nil }
+    if length < opened.size, let firstBreak = text.firstIndex(of: "\n") {
         text = String(text[text.index(after: firstBreak)...])
     }
     let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
     return lines.suffix(maxLines).joined(separator: "\n")
 }
 
-/// 读取 plist 文件文本（用于导出备份 / 预览）；非文本返回 nil。
-func sbReadTextFile(path: String, maxBytes: Int = 512 * 1024) -> String? {
-    guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
-          let size = attrs[.size] as? NSNumber, size.intValue <= maxBytes else { return nil }
-    return try? String(contentsOfFile: path, encoding: .utf8)
+/// 后台读取（避免在慢盘 / 异常路径上阻塞主线程）。
+func sbReadTextFileAsync(path: String, maxBytes: Int = 512 * 1024) async -> String? {
+    await Task.detached(priority: .userInitiated) {
+        sbReadTextFile(path: path, maxBytes: maxBytes)
+    }.value
+}
+
+/// 后台读取日志末尾（避免在慢盘 / 异常路径上阻塞主线程）。
+func sbReadLogTailAsync(path: String, maxBytes: Int = 64 * 1024, maxLines: Int = 200) async -> String? {
+    await Task.detached(priority: .userInitiated) {
+        sbReadLogTail(path: path, maxBytes: maxBytes, maxLines: maxLines)
+    }.value
 }

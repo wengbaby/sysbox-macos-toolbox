@@ -60,7 +60,7 @@ struct WiFiView: View {
             didLoad = true
             autoPickBandIfNeeded()
             if let rssi = store.wifi.current?.rssi {
-                rssiHistory = [Double(rssi), Double(rssi)]
+                rssiHistory = [Double(rssi)]
             }
         }
         .onReceive(store.$wifi) { snapshot in
@@ -178,7 +178,7 @@ struct WiFiView: View {
                 } else {
                     HStack(spacing: 6) {
                         Image(systemName: "lock.fill").font(.system(size: 12, weight: .medium)).foregroundStyle(SBColor.text.tertiary)
-                        Text(current?.isAssociated == true ? "已隐藏（需定位权限）" : "未连接")
+                        Text(current?.isAssociated == true ? "—（名称受限）" : "未连接")
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(SBColor.text.secondary)
                     }
@@ -187,12 +187,9 @@ struct WiFiView: View {
                 if let sec = current?.security, !sec.isEmpty {
                     SBStatusBadge(text: sec, kind: .neutral, systemImage: "lock.fill", compact: true)
                 }
-                if current?.ssidRedacted == true {
-                    SBStatusBadge(text: "已脱敏", kind: .info, systemImage: "eye.slash", compact: true)
-                }
             }
             VStack(alignment: .leading, spacing: SBSpace.s2) {
-                SBKVRow(label: "BSSID", value: current?.bssid ?? (locationGranted ? "—" : "已隐藏（需定位权限）"))
+                SBKVRow(label: "BSSID", value: current?.bssid ?? (locationGranted ? "—" : "—（受限）"))
                 SBKVRow(label: "频段", value: current?.band ?? "—")
                 SBKVRow(label: "信道", value: current?.channel.map { "\($0)" } ?? "—")
                 SBKVRow(label: "频宽", value: current?.channelWidthMHz.map { "\($0) MHz" } ?? "—")
@@ -240,13 +237,14 @@ struct WiFiView: View {
                     .foregroundStyle(SBColor.text.tertiary)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("RSSI 趋势（最近 \(max(rssiHistory.count, 0)) 次刷新）")
+                Text("RSSI 趋势（最近 \(max(rssiHistory.count, 0)) 次采样）")
                     .font(SBFont.caption)
                     .foregroundStyle(SBColor.text.tertiary)
-                if rssiHistory.count >= 2 {
-                    SBSparkline(values: rssiHistory, height: 34)
+                if rssiHistory.count >= 4 {
+                    // 固定 −95…−30 dBm 量程 + 30 个采样槽：1 dBm 波动不再被 min-max 拉伸成断崖。
+                    SBSparkline(values: rssiHistory, height: 34, valueRange: -95...(-30), capacity: 30)
                 } else {
-                    Text("等待至少 2 次采样后绘制趋势。")
+                    Text("采样不足（\(rssiHistory.count)/4）：累计 4 次采样后绘制趋势。")
                         .font(SBFont.caption)
                         .foregroundStyle(SBColor.text.tertiary)
                         .frame(height: 34, alignment: .center)
@@ -363,9 +361,12 @@ struct WiFiView: View {
 
     private var channelSummary: String {
         let aps = bandAPs
+        let mine = aps.first(where: { $0.isCurrent })
+        if aps.count <= 1 {
+            return "\(band.displayName) 未扫描到邻居网络（仅显示本机信道 \(mine?.channel ?? current?.channel ?? 0)）"
+        }
         let counts = Dictionary(grouping: aps, by: { $0.channel }).mapValues { $0.count }
         let busiest = counts.max(by: { $0.value < $1.value })
-        let mine = aps.first(where: { $0.isCurrent })
         var parts: [String] = ["\(band.displayName) 共 \(aps.count) 个 AP"]
         if let busiest { parts.append("信道 \(busiest.key) 最拥挤（\(busiest.value) 个）") }
         if let mine { parts.append("本机位于信道 \(mine.channel)，RSSI \(SBFormat.rssi(mine.rssi))") }
@@ -393,14 +394,6 @@ struct WiFiView: View {
                     .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
                 Spacer()
                 SBSearchField(placeholder: "搜索名称 / BSSID", text: $searchText, width: 200, focusTrigger: focusSearchFlag) { focusSearchFlag = false }
-                SBButton(title: store.isScanningWiFi ? "扫描中…" : "重新扫描", systemImage: "arrow.clockwise", kind: .secondary, size: .small, isLoading: store.isScanningWiFi) {
-                    scanNow()
-                }
-            }
-            if !locationGranted {
-                Label("未授权定位：网络名称受限，仅显示脱敏占位与可用指标。", systemImage: "location.slash")
-                    .font(SBFont.caption)
-                    .foregroundStyle(SBColor.status.warning.text)
             }
             if filteredNetworks.isEmpty {
                 if store.isScanningWiFi {

@@ -40,6 +40,26 @@ enum ToolsTab: String, CaseIterable, Hashable, Identifiable {
     }
 }
 
+/// 关闭主窗口后的生命周期（应用层偏好；不涉及核心层系统配置）。
+enum SBWindowCloseBehavior: String, CaseIterable, Identifiable {
+    case keepMenuBar
+    case quit
+
+    var id: String { rawValue }
+    var displayName: String {
+        switch self {
+        case .keepMenuBar: return "驻留菜单栏（推荐）"
+        case .quit: return "退出 SysBox"
+        }
+    }
+    var help: String {
+        switch self {
+        case .keepMenuBar: return "关闭主窗口后继续在菜单栏采样，可随时从菜单栏重新打开"
+        case .quit: return "关闭主窗口即退出应用，停止采样并结束防休眠断言"
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class AppModel {
@@ -84,6 +104,13 @@ final class AppModel {
     /// 菜单栏常驻开关（UserDefaults 持久化；由 MenuBarExtra isInserted 绑定）。
     var menuBarEnabled: Bool = (UserDefaults.standard.object(forKey: "sysbox.menuBarEnabled") as? Bool) ?? true {
         didSet { UserDefaults.standard.set(menuBarEnabled, forKey: "sysbox.menuBarEnabled") }
+    }
+
+    /// 关闭主窗口后的行为（UserDefaults 持久化；由 AppDelegate 读取）。
+    var closeBehavior: SBWindowCloseBehavior = SBWindowCloseBehavior(
+        rawValue: UserDefaults.standard.string(forKey: "sysbox.closeBehavior") ?? ""
+    ) ?? .keepMenuBar {
+        didSet { UserDefaults.standard.set(closeBehavior.rawValue, forKey: "sysbox.closeBehavior") }
     }
 
     /// 递增后当前页面把键盘焦点移到页内搜索框（⌘F）。

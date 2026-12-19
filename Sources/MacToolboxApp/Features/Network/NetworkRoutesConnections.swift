@@ -272,7 +272,7 @@ struct NetworkConnectionsTab: View {
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .help(binding.address)
-            Text("\(binding.port)")
+            Text(verbatim: "\(binding.port)")
                 .font(SBFont.monoBadge)
                 .foregroundStyle(SBColor.text.primary)
                 .monospacedDigit()
@@ -285,7 +285,7 @@ struct NetworkConnectionsTab: View {
                 }
             }
             .frame(width: 76, alignment: .leading)
-            Text("\(binding.command) (\(binding.pid))")
+            Text(verbatim: "\(binding.command) (\(binding.pid))")
                 .font(SBFont.body)
                 .foregroundStyle(SBColor.text.primary)
                 .lineLimit(1)

@@ -51,9 +51,15 @@ struct ProxyView: View {
                 }
             }
             summaryCard
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 360), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
+            // 空态只保留一张引导卡与一个「新建方案」，不再同时摊开编辑区与 3 个重复按钮。
+            if store.proxyProfiles.isEmpty {
                 profilesCard
-                editorCard
+                if editorActive { editorCard }
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 360), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
+                    profilesCard
+                    editorCard
+                }
             }
             snapshotsCard
         }
@@ -69,6 +75,11 @@ struct ProxyView: View {
         .onChange(of: draft.http) { _, _ in scheduleProbe() }
         .onChange(of: draft.https) { _, _ in scheduleProbe() }
         .onChange(of: draft.socks) { _, _ in scheduleProbe() }
+        .onChange(of: draft.http.enabled) { _, enabled in
+            // HTTP 关闭时「HTTPS 同 HTTP」没有可复制的端点，强制关闭以免隐藏输入框。
+            if !enabled { httpsSameAsHttp = false }
+            scheduleProbe()
+        }
         .onChange(of: httpsSameAsHttp) { _, _ in scheduleProbe() }
         .onDisappear { probeTask?.cancel() }
         .sheet(item: $confirm) { request in SBConfirmSheet(request: request) }
@@ -99,13 +110,14 @@ struct ProxyView: View {
         }
     }
 
-    private func overrideExternalChange(_ change: ExternalProxyChange) {
+   private func overrideExternalChange(_ change: ExternalProxyChange) {
         let targets = enabledServices.map(\.name)
         guard !targets.isEmpty else {
             toasts.show(kind: .warning, title: "没有可应用方案的网络服务", message: "请先确认系统网络服务处于启用状态。", mergeKey: "no-service")
             return
         }
-        let profile: ProxyProfile? = activeProfile ?? store.proxyProfiles.first
+        // 只使用当前选中 / 生效方案，不再盲选第一个方案（Ponytail P2-3）。
+        let profile: ProxyProfile? = store.proxyProfiles.first(where: { $0.id == selectedProfileID }) ?? activeProfile
         let config: ProxyConfiguration
         let label: String
         if let profile {
@@ -141,7 +153,16 @@ struct ProxyView: View {
     // MARK: - 生效摘要
 
     private var summaryCard: some View {
-        SBCard(overline: "当前生效", title: "\(activeService.map { "\($0.name) · 已启用" } ?? "未检测到已启用的网络服务")", padding: SBSpace.s5, spacing: SBSpace.s3) {
+        let serviceNames = enabledServices.map(\.name)
+        let title: String
+        if serviceNames.isEmpty {
+            title = "未检测到已启用的网络服务"
+        } else if let route = store.defaultRoute?.interfaceName {
+            title = "\(serviceNames.count) 个服务已启用 · 默认路由 \(route)"
+        } else {
+            title = "\(serviceNames.count) 个服务已启用"
+        }
+        return SBCard(overline: "当前生效", title: title, padding: SBSpace.s5, spacing: SBSpace.s3) {
             if !store.proxyLoaded {
                 HStack(spacing: SBSpace.s2) {
                     SBSkeletonBlock(height: 22, width: 120)
@@ -160,6 +181,20 @@ struct ProxyView: View {
                 Text(summaryFootnote)
                     .font(SBFont.caption)
                     .foregroundStyle(SBColor.text.tertiary)
+                HStack(spacing: SBSpace.s2) {
+                    SBButton(title: "从当前配置存为方案", systemImage: "plus.square.on.square", kind: .secondary, size: .small,
+                             isEnabled: !currentConfig.isDirect,
+                             help: currentConfig.isDirect ? "当前为直连，没有可保存的代理配置" : "把当前系统代理配置载入编辑区，确认后保存为命名方案") {
+                        captureCurrentConfig()
+                    }
+                    if !currentConfig.isDirect {
+                        SBButton(title: "停用代理", systemImage: "power", kind: .ghost, size: .small,
+                                 help: "把所有已启用网络服务恢复为直连（需管理员授权，可回滚）") {
+                            askDisableProxy()
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
             }
         }
     }
@@ -211,14 +246,16 @@ struct ProxyView: View {
                 }
             }
             Spacer(minLength: 0)
-            HStack(spacing: SBSpace.s2) {
-                SBButton(title: "新建方案", systemImage: "plus", kind: .secondary, size: .small) { newProfile() }
-                SBButton(title: "导出（不含凭据）", systemImage: "square.and.arrow.up", kind: .ghost, size: .small, isEnabled: !store.proxyProfiles.isEmpty) {
-                    exportProfiles()
+            if !store.proxyProfiles.isEmpty {
+                HStack(spacing: SBSpace.s2) {
+                    SBButton(title: "新建方案", systemImage: "plus", kind: .secondary, size: .small) { newProfile() }
+                    SBButton(title: "导出（不含凭据）", systemImage: "square.and.arrow.up", kind: .ghost, size: .small) {
+                        exportProfiles()
+                    }
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
             }
-            Text("当前版本不支持代理认证凭据（PX-05 未实现）：方案不包含用户名/密码字段，也不会写入系统钥匙串。需要认证的代理请在「系统设置 → 网络 → 代理」中配置；本页导出的 JSON 不含任何凭据。")
+            Text("当前版本不支持需要用户名/密码的代理认证：方案不包含凭据字段，也不会写入系统钥匙串。需要认证的代理请在「系统设置 → 网络 → 代理」中配置；本页导出的 JSON 不含任何凭据。")
                 .font(SBFont.caption)
                 .foregroundStyle(SBColor.text.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -282,7 +319,7 @@ struct ProxyView: View {
         var parts: [String] = []
         if config.http.enabled { parts.append("HTTP \(config.http.host):\(config.http.port)") }
         if config.https.enabled {
-            if config.https.enabled, config.https.host == config.http.host, config.https.port == config.http.port {
+            if config.http.enabled, config.https.host == config.http.host, config.https.port == config.http.port {
                 parts.append("HTTPS 同 HTTP")
             } else { parts.append("HTTPS \(config.https.host):\(config.https.port)") }
         }
@@ -372,8 +409,10 @@ struct ProxyView: View {
                     }
                 }
                 if draft.https.enabled {
-                    SBCheckbox(title: "HTTPS 与 HTTP 使用相同主机与端口", isOn: $httpsSameAsHttp)
-                    if !httpsSameAsHttp {
+                    if draft.http.enabled {
+                        SBCheckbox(title: "HTTPS 与 HTTP 使用相同主机与端口", isOn: $httpsSameAsHttp)
+                    }
+                    if !httpsSameAsHttp || !draft.http.enabled {
                         HStack(alignment: .bottom, spacing: SBSpace.s2) {
                             SBTextField("HTTPS Host", placeholder: "127.0.0.1", text: $draft.https.host, mono: true, width: 170)
                             SBTextField("Port", placeholder: "8888", text: portBinding(\.https), mono: true, width: 78)
@@ -435,7 +474,7 @@ struct ProxyView: View {
             }
         }
         .padding(.top, SBSpace.s1)
-        Text("写入经系统管理员授权（L2），每次认证、不缓存密码；写入后自动回读校验，不一致时尝试自动恢复修改前快照。Host、端口、PAC URL 与忽略条目均在本机校验。")
+        Text("写入经系统管理员授权，每次认证、不缓存密码；写入后自动回读校验，不一致时尝试自动恢复修改前快照。Host、端口、PAC URL 与忽略条目均在本机校验。")
             .font(SBFont.caption)
             .foregroundStyle(SBColor.text.tertiary)
             .fixedSize(horizontal: false, vertical: true)
@@ -464,7 +503,8 @@ struct ProxyView: View {
             let p = draft[keyPath: keyPath].port
             return p > 0 ? String(p) : ""
         }, set: { newValue in
-            let digits = newValue.filter { $0.isNumber }
+            // 仅接受 ASCII 数字；过滤 Unicode 数字，避免 Int(...) 解析失败把端口清零。
+            let digits = newValue.filter { $0.isASCII && $0.isNumber }
             draft[keyPath: keyPath].port = Int(digits) ?? 0
         })
     }
@@ -477,7 +517,7 @@ struct ProxyView: View {
 
     private func finalConfiguration() -> ProxyConfiguration {
         var cfg = draft
-        if cfg.https.enabled && httpsSameAsHttp {
+        if cfg.https.enabled && cfg.http.enabled && httpsSameAsHttp {
             cfg.https = ProxyEndpoint(enabled: true, host: cfg.http.host, port: cfg.http.port)
         }
         cfg.bypassDomains = cfg.bypassDomains.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
@@ -506,7 +546,7 @@ struct ProxyView: View {
         draftName = profile.name
         draft = profile.configuration
         let c = profile.configuration
-        httpsSameAsHttp = c.https.enabled ? (c.https.host == c.http.host && c.https.port == c.http.port) : true
+        httpsSameAsHttp = c.https.enabled && c.http.enabled ? (c.https.host == c.http.host && c.https.port == c.http.port) : false
         let bound = profile.services ?? []
         draftServices = Set(bound.isEmpty ? enabledServices.map(\.name) : bound.filter { name in store.proxyServices.contains(where: { $0.name == name && $0.isEnabled }) })
         editorError = nil
@@ -525,6 +565,52 @@ struct ProxyView: View {
         editorError = nil
         editorNote = nil
         probeResult = nil
+    }
+
+    /// 把当前系统代理配置载入编辑区（不写系统），用于「未匹配命名方案」时一键存为可复用方案。
+    private func captureCurrentConfig() {
+        guard !currentConfig.isDirect else {
+            toasts.show(kind: .info, title: "当前为直连", message: "没有可保存的代理配置；请先在编辑区填写并应用。", mergeKey: "capture-direct")
+            return
+        }
+        selectedProfileID = nil
+        editorActive = true
+        draftName = "当前配置 \(SBFormat.shortTime(Date()))"
+        draft = currentConfig
+        httpsSameAsHttp = currentConfig.https.enabled && currentConfig.http.enabled
+            && currentConfig.https.host == currentConfig.http.host
+            && currentConfig.https.port == currentConfig.http.port
+        draftServices = Set(enabledServices.map(\.name))
+        editorError = nil
+        editorNote = "已读取当前系统代理配置，确认后点「保存方案」即可复用。"
+        probeResult = nil
+    }
+
+    /// 停用系统代理：写入直连配置（.direct），保留快照可回滚。
+    private func askDisableProxy() {
+        let targets = enabledServices.map(\.name)
+        guard !targets.isEmpty else {
+            toasts.show(kind: .warning, title: "没有可停用的网络服务", message: "系统网络服务均未启用。", mergeKey: "no-service")
+            return
+        }
+        confirm = SBConfirmRequest(
+            kind: .warning,
+            systemImage: "power",
+            title: "停用系统代理？",
+            message: "将把所有已启用的网络服务恢复为直连（关闭 HTTP / HTTPS / SOCKS / PAC / WPAD 与忽略列表）。写入前自动保存快照，可一键回滚。",
+            impacts: [
+                SBImpactItem(label: "目标服务", value: targets.joined(separator: "、")),
+                SBImpactItem(label: "当前配置", value: configSummaryLine(currentConfig)),
+                SBImpactItem(label: "新配置", value: "直连（系统无代理）"),
+                SBImpactItem(label: "可逆性", value: "是，写入前自动保存快照"),
+                SBImpactItem(label: "权限级别", value: "管理员授权（每次认证）")
+            ],
+            requiresAdmin: true,
+            confirmTitle: "授权并停用",
+            onConfirm: { [store] in
+                let result = await store.applyProxy(.direct, to: targets, confirmed: true, reason: "停用系统代理")
+                return proxyConfirmOutcome(result)
+            })
     }
 
     private func cancelEditing() {
@@ -593,7 +679,8 @@ struct ProxyView: View {
             SBImpactItem(label: "可逆性", value: "是，回滚同样回读校验并写审计")
         ]
         if let probe = probeResult, !probe.isReachable {
-            impacts[2] = SBImpactItem(label: "端口预检", value: "目标端口无响应（\(probe.summary)）；仍可启用")
+            // 追加而不是覆盖第 3 项「前后差异」：端口不通时最需要核对配置差异（Ponytail P1-4）。
+            impacts.append(SBImpactItem(label: "端口预检", value: "目标端口无响应（\(probe.summary)）；仍可启用"))
         }
         confirm = SBConfirmRequest(
             kind: .warning,

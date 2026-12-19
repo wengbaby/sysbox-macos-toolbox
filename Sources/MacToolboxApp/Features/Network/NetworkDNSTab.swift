@@ -17,7 +17,7 @@ struct NetworkDNSTab: View {
                 systemDNSCard
                 resolverCard
             }
-            SBInlineBanner(kind: .info, title: "DNS 修改需要管理员授权（L2）",
+            SBInlineBanner(kind: .info, title: "DNS 修改需要管理员授权",
                            message: "写入经提权预确认与系统授权对话框；写入前自动保存快照，回读不一致时尝试恢复。企业 VPN 分域解析优先，修改全局 DNS 不影响被 VPN 接管的域。")
         }
         .sheet(isPresented: $editorShown) {
@@ -163,7 +163,7 @@ struct NetworkDNSTab: View {
                 SBImpactItem(label: "当前 DNS", value: currentLines),
                 SBImpactItem(label: "新 DNS", value: newText),
                 SBImpactItem(label: "可逆性", value: "是；修改前自动快照，可恢复 DHCP 或原服务器"),
-                SBImpactItem(label: "权限级别", value: "L2 管理员授权（networksetup 受控通道）")
+                SBImpactItem(label: "权限级别", value: "管理员授权（networksetup 受控通道）")
             ],
             requiresAdmin: true,
             confirmTitle: resetting ? "授权并恢复 DHCP" : "授权并设置 DNS",
@@ -225,6 +225,7 @@ struct DNSEditSheet: View {
     @State private var selected: Set<String> = []
     @State private var serversText: String = ""
     @State private var errorText: String? = nil
+    @State private var mixedHint: String? = nil
 
     private let presets: [(name: String, servers: [String])] = [
         ("自动（DHCP）", []),
@@ -271,6 +272,9 @@ struct DNSEditSheet: View {
                             }
                         }
                     }
+                    Text("默认只选择 1 个网络服务，避免误覆盖其他网卡 / VPN 的 DNS；需要统一修改时再手动勾选。")
+                        .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             VStack(alignment: .leading, spacing: 6) {
@@ -297,6 +301,11 @@ struct DNSEditSheet: View {
                 if let effectiveError {
                     Label(effectiveError, systemImage: "exclamationmark.circle.fill").font(SBFont.caption).foregroundStyle(SBColor.status.danger.text)
                 }
+                if let mixedHint {
+                    Label(mixedHint, systemImage: "exclamationmark.triangle.fill")
+                        .font(SBFont.caption).foregroundStyle(SBColor.status.warning.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             HStack(spacing: SBSpace.s2) {
                 Spacer()
@@ -316,14 +325,44 @@ struct DNSEditSheet: View {
         .frame(width: 540)
         .background(SBColor.bg.elevated)
         .onAppear {
-            let names = Set(services.map(\.name))
-            selected = names
-            if let first = services.first {
-                let current = currentServers[first.name] ?? []
-                serversText = current.joined(separator: ", ")
+            // 默认仅勾选默认路由接口对应的服务（Wi-Fi 优先）；无法映射时选第一个已配置 DNS 的服务。
+            let preferred = preferredService
+            selected = preferred.map { [$0.name] } ?? []
+            serversText = preferred.map { (currentServers[$0.name] ?? []).joined(separator: ", ") } ?? ""
+            mixedHint = nil
+        }
+        .onChange(of: selected) { _, newValue in
+            guard !newValue.isEmpty else {
+                serversText = ""
+                mixedHint = nil
+                return
+            }
+            let configs = newValue.map { (currentServers[$0] ?? []).joined(separator: ",") }
+            if Set(configs).count > 1 {
+                serversText = ""
+                mixedHint = "所选网络服务的 DNS 配置不一致，输入框已清空；提交后将统一设为同一组服务器。"
+            } else {
+                mixedHint = nil
+                if serversText.isEmpty, let name = newValue.sorted().first {
+                    serversText = (currentServers[name] ?? []).joined(separator: ", ")
+                }
             }
         }
         .onChange(of: serversText) { _, _ in errorText = nil }
+    }
+
+    /// 默认路由是 Wi-Fi 接口时优先「Wi-Fi」服务；否则选已有自定义 DNS 的服务，再次第一个。
+    private var preferredService: NetworkService? {
+        if let route = store.defaultRoute,
+           let wifiInterface = store.wifi.current?.interfaceName,
+           route.interfaceName == wifiInterface,
+           let wifi = services.first(where: { $0.name.localizedCaseInsensitiveContains("wi-fi") }) {
+            return wifi
+        }
+        if let configured = services.first(where: { !(currentServers[$0.name] ?? []).isEmpty }) {
+            return configured
+        }
+        return services.first
     }
 
     private var effectiveError: String? {

@@ -38,6 +38,7 @@ struct SettingsView: View {
     @State private var permissions = PermissionSnapshot()
     @State private var isDemoMode = false
     @State private var auditEntries: [AuditEntry] = []
+    @State private var loginItemStatus: LoginItemRegistrationState = .unknown
     @Environment(AppModel.self) private var app
     @Environment(SBToastCenter.self) private var toasts
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -62,11 +63,12 @@ struct SettingsView: View {
                 }
                 .padding(.horizontal, SBSpace.s6)
                 .padding(.vertical, SBSpace.s5)
+                .frame(maxWidth: 560, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(SBColor.bg.canvas)
         }
-        .frame(minWidth: 720, minHeight: 560)
+        .frame(minWidth: 680, minHeight: 480)
         .background(SBColor.bg.canvas)
         .preferredColorScheme(preferredScheme)
         .sheet(item: $confirm) { request in SBConfirmSheet(request: request) }
@@ -75,6 +77,7 @@ struct SettingsView: View {
         }
         .onAppear {
             seedMirrors()
+            loginItemStatus = LaunchItemService().loginItemStatus()
             store.refreshPermissionsAsync()
         }
         .onReceive(store.settingsStore.$settings) { settings = $0 }
@@ -87,7 +90,7 @@ struct SettingsView: View {
         settings = store.settings
         permissions = store.permissions
         isDemoMode = store.isDemoMode
-        auditEntries = auditEntries
+        auditEntries = store.auditEntries
     }
 
     private var preferredScheme: ColorScheme? {
@@ -178,40 +181,73 @@ struct SettingsView: View {
 
     private var generalTab: some View {
         VStack(alignment: .leading, spacing: SBSpace.s5) {
-            settingsGroup("运行模式") {
-                settingsRow(title: "演示模式", subtitle: "仅展示确定性的示例数据，禁止一切真实系统写入；用于演示与走查界面") {
-                    SBToggle(title: "演示模式", isOn: isDemoMode, showLabel: false) { newValue in
-                        store.setDemoMode(newValue)
+            settingsGroup("启动与窗口") {
+                settingsRow(title: "登录时自动启动 SysBox", subtitle: loginItemSubtitle) {
+                    SBToggle(title: "登录时自动启动", isOn: loginItemStatus == .enabled, showLabel: false) { newValue in
+                        setLoginItem(newValue)
                     }
+                    .controlSize(.small)
                     .fixedSize()
                 }
                 SBDivider(inset: 14)
-                settingsRow(title: "记录本地操作审计日志", subtitle: "L1 / L2 写操作留痕到本机 JSONL（不记录密码或环境变量明文）") {
+                settingsRow(title: "关闭主窗口后", subtitle: app.closeBehavior.help) {
+                    Picker("关闭主窗口后", selection: Binding(get: { app.closeBehavior }, set: { app.closeBehavior = $0 })) {
+                        ForEach(SBWindowCloseBehavior.allCases) { behavior in
+                            Text(behavior.displayName).tag(behavior)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(width: 180)
+                }
+                SBDivider(inset: 14)
+                settingsRow(title: "记录本地操作审计日志", subtitle: "写操作留痕到本机 JSONL（不记录密码或环境变量明文）") {
                     SBToggle(title: "记录审计日志", isOn: settings.auditLoggingEnabled, showLabel: false) { newValue in
                         store.settingsStore.update { $0.auditLoggingEnabled = newValue }
                     }
+                    .controlSize(.small)
                     .fixedSize()
                 }
             }
-            if isDemoMode {
-                SBInlineBanner(kind: .info, title: "演示模式已开启",
-                               message: "当前展示示例进程、代理方案、Wi-Fi 与审计数据；所有写操作都会被核心层拒绝并提示，不会读取或修改真实系统状态。可在本页关闭。")
-            }
-            settingsGroup("偏好存储") {
-                settingsRow(title: "设置存储位置", subtitle: nil) {
-                    Text("UserDefaults · sysbox.settings.v1")
+            settingsGroup("界面") {
+                settingsRow(title: "外观与字号", subtitle: "主题、界面字号与温度单位在「外观」标签页调整") {
+                    SBLinkButton(title: "前往外观") {
+                        withAnimation(SBMotion.resolve(SBMotion.snappy, reduceMotion: reduceMotion)) { tab = .appearance }
+                    }
+                }
+                SBDivider(inset: 14)
+                settingsRow(title: "设置存储", subtitle: "偏好保存在本机 UserDefaults（不含凭据、不含网络配置）") {
+                    Text("仅本机")
                         .font(SBFont.monoS).foregroundStyle(SBColor.text.secondary)
                 }
-                SBDivider(inset: 14)
-                settingsRow(title: "启动行为 / 关闭窗口", subtitle: "主窗口关闭后可从菜单栏重新打开；应用不自动退出，采样在窗口不可见时由核心层调度") {
-                    EmptyView()
+            }
+            if isDemoMode {
+                SBInlineBanner(kind: .info, title: "演示模式已开启 · 只读示例数据",
+                               message: "所有写操作都会被核心层拒绝并提示，不会读取或修改真实系统；可在「关于」标签页关闭。") {
+                    SBLinkButton(title: "前往关于") {
+                        withAnimation(SBMotion.resolve(SBMotion.snappy, reduceMotion: reduceMotion)) { tab = .about }
+                    }
                 }
-                SBDivider(inset: 14)
-                settingsRow(title: "页面状态与性能（设计验收 DR-22）", subtitle: "为控制前台 CPU 与内存，切换模块时只挂载当前页；进程选中/检查器、启动项搜索与筛选、Wi‑Fi 频段/搜索、网络与工具标签会保留，页面滚动位置与代理编辑草稿会重置。") {
-                    Image(systemName: "gauge.with.dots.needle.33percent")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(SBColor.text.tertiary)
-                }
+            }
+        }
+    }
+
+    private var loginItemSubtitle: String {
+        switch loginItemStatus {
+        case .enabled: return "已注册为登录项；开机登录后自动启动并驻留菜单栏"
+        case .notRegistered: return "未注册；开启后由 macOS 管理，可随时在系统设置中撤销"
+        case .requiresApproval: return "等待系统批准：请在「系统设置 → 通用 → 登录项与扩展」中允许"
+        case .notFound: return "未找到应用注册信息（请先将 SysBox 移到「应用程序」）"
+        case .unknown: return "状态未知；开启时由系统返回真实结果"
+        }
+    }
+
+    private func setLoginItem(_ enabled: Bool) {
+        Task {
+            let result = enabled ? await store.registerLoginItem() : await store.unregisterLoginItem()
+            loginItemStatus = LaunchItemService().loginItemStatus()
+            if !result.success {
+                toasts.show(kind: .error, title: "登录项设置失败", message: result.message, mergeKey: "login-item")
             }
         }
     }
@@ -261,19 +297,19 @@ struct SettingsView: View {
                 settingsRow(title: "在菜单栏显示 SysBox", subtitle: "关闭后菜单栏图标隐藏；主窗口功能不受影响") {
                     SBToggle(title: "在菜单栏显示 SysBox", isOn: app.menuBarEnabled, showLabel: false) { v in
                         app.menuBarEnabled = v
-                    }.fixedSize()
+                    }.controlSize(.small).fixedSize()
                 }
                 SBDivider(inset: 14)
                 settingsRow(title: "附加显示 CPU 使用率", subtitle: "在菜单栏图标旁显示 CPU 百分比（单核基准合计 ÷ 逻辑核心数）") {
                     SBToggle(title: "菜单栏显示 CPU", isOn: settings.menuBarShowCPU, showLabel: false) { v in
                         store.settingsStore.update { $0.menuBarShowCPU = v }
-                    }.fixedSize()
+                    }.controlSize(.small).fixedSize()
                 }
                 SBDivider(inset: 14)
                 settingsRow(title: "附加显示吞吐", subtitle: "在菜单栏图标旁显示系统实时网络速率") {
                     SBToggle(title: "菜单栏显示吞吐", isOn: settings.menuBarShowThroughput, showLabel: false) { v in
                         store.settingsStore.update { $0.menuBarShowThroughput = v }
-                    }.fixedSize()
+                    }.controlSize(.small).fixedSize()
                 }
             }
             SBInlineBanner(kind: .info, title: "菜单栏面板",
@@ -328,8 +364,11 @@ struct SettingsView: View {
                 settingsRow(title: "接口页显示全部接口", subtitle: "包含 awdl0 / llw0 / anpi* 等系统内部接口；默认折叠") {
                     SBToggle(title: "显示全部接口", isOn: settings.showInternalInterfaces, showLabel: false) { v in
                         store.settingsStore.update { $0.showInternalInterfaces = v }
-                    }.fixedSize()
+                    }.controlSize(.small).fixedSize()
                 }
+            }
+            settingsGroup("页面与性能") {
+                hintRow("页面挂载", "切换模块时只挂载当前页以降低前台占用；筛选、选中与标签会保留，滚动位置与代理编辑草稿会重置。")
             }
         }
     }
@@ -444,7 +483,7 @@ struct SettingsView: View {
             title: "重置所有设置为默认值？",
             message: "主题、采样间隔、菜单栏选项、防休眠时长等偏好将恢复默认。审计日志与代理方案、快照不会删除。",
             impacts: [
-                SBImpactItem(label: "影响范围", value: "UserDefaults 中的 sysbox.settings.v1"),
+                SBImpactItem(label: "影响范围", value: "本机偏好设置（主题、采样间隔、菜单栏与通知选项）"),
                 SBImpactItem(label: "主题", value: "跟随系统"),
                 SBImpactItem(label: "采样间隔", value: "2 s · 自动刷新开启"),
                 SBImpactItem(label: "可逆性", value: "需重新手动设置；不影响系统配置与审计日志")
@@ -490,7 +529,7 @@ struct SettingsView: View {
             .overlay(RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous).strokeBorder(SBColor.border.hairline, lineWidth: 1))
 
             settingsGroup("定位与边界") {
-                hintRow("只读优先", "所有监控默认只读；L0 读取不弹授权、不留痕")
+                hintRow("只读优先", "所有监控默认只读；纯读取不弹授权、不留痕")
                 SBDivider(inset: 14)
                 hintRow("可逆写入", "代理/DNS/启动项写操作先展示影响清单与回滚方式；修改前保存快照；成功以独立回读为准")
                 SBDivider(inset: 14)
@@ -500,6 +539,21 @@ struct SettingsView: View {
                 hintRow("界面", "SF Symbols 与系统字体；图表、品牌 Pulse Mark 与空状态线稿均为 SwiftUI 原生绘制")
                 SBDivider(inset: 14)
                 hintRow("设计语言", "精密仪表台 The Instrument Bench · 暖纸白 / 阳极氧化石墨 / 校准琥珀 / 磷光青")
+            }
+            settingsGroup("演示与走查") {
+                settingsRow(title: "演示模式（只读示例数据）", subtitle: "展示确定性的示例进程 / 代理方案 / Wi-Fi / 审计数据；不读取、不写入真实系统，所有写操作都会被拒绝并说明。") {
+                    SBToggle(title: "演示模式", isOn: isDemoMode, showLabel: false) { newValue in
+                        store.setDemoMode(newValue)
+                    }
+                    .controlSize(.small)
+                    .fixedSize()
+                }
+            }
+            if isDemoMode {
+                SBInlineBanner(kind: .info, title: "演示模式已开启 · 只读示例数据",
+                               message: "当前展示的是示例数据；关闭后立即恢复真实系统读数。") {
+                    SBLinkButton(title: "关闭演示模式") { store.setDemoMode(false) }
+                }
             }
         }
     }

@@ -14,10 +14,21 @@ struct NetworkInterfacesTab: View {
 
     private var displayAll: Bool { store.settings.showInternalInterfaces }
 
+    /// 默认路由接口置顶，其次有 IPv4 的活跃接口，再次其余；同一层按接口名排序。
+    private var sortedInterfaces: [NetworkInterfaceInfo] {
+        store.displayedInterfaces.sorted { lhs, rhs in
+            if lhs.isDefaultRouteInterface != rhs.isDefaultRouteInterface { return lhs.isDefaultRouteInterface }
+            let lhsHasIP = lhs.primaryIPv4 != nil, rhsHasIP = rhs.primaryIPv4 != nil
+            if lhsHasIP != rhsHasIP { return lhsHasIP }
+            if lhs.isUp != rhs.isUp { return lhs.isUp }
+            return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+        }
+    }
+
     var body: some View {
         SBPageScroll(spacing: SBSpace.s4) {
             HStack(spacing: SBSpace.s2) {
-                Text("接口（显示 \(store.displayedInterfaces.count) / 共 \(store.interfaces.count) 个）")
+                Text("接口（显示 \(sortedInterfaces.count) / 共 \(store.interfaces.count) 个）")
                     .font(SBFont.bodyMedium)
                     .foregroundStyle(SBColor.text.primary)
                 if let route = store.defaultRoute {
@@ -50,7 +61,7 @@ struct NetworkInterfacesTab: View {
                 }
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
-                    ForEach(store.displayedInterfaces) { iface in
+                    ForEach(sortedInterfaces) { iface in
                         interfaceCard(iface)
                     }
                 }
@@ -66,7 +77,9 @@ struct NetworkInterfacesTab: View {
     }
 
     private func interfaceCard(_ iface: NetworkInterfaceInfo) -> some View {
-        let connected = iface.isUp && iface.isRunning
+        // 「已连接」必须同时具备载波与 IP；仅 IFF_UP 而无 IP 的接口显示「Up · 无 IP」（灰）。
+        let hasAddress = iface.primaryIPv4 != nil
+        let connected = iface.isUp && iface.isRunning && hasAddress
         let isVPN = iface.name.hasPrefix("utun") || iface.name.hasPrefix("ipsec") || iface.name.hasPrefix("ppp")
         let gateway: String? = (store.defaultRoute?.interfaceName == iface.name) ? store.defaultRoute?.gateway : nil
         return VStack(alignment: .leading, spacing: SBSpace.s3) {
@@ -74,7 +87,7 @@ struct NetworkInterfacesTab: View {
                 Group {
                     if connected {
                         Circle().fill(SBColor.status.success.fill).frame(width: 8, height: 8)
-                    } else if iface.primaryIPv4 != nil {
+                    } else if iface.isUp {
                         Image(systemName: "circle.lefthalf.filled").font(.system(size: 11, weight: .medium)).foregroundStyle(SBColor.text.secondary)
                     } else {
                         Circle().strokeBorder(SBColor.border.control, lineWidth: 1.5).frame(width: 8, height: 8)
@@ -110,7 +123,7 @@ struct NetworkInterfacesTab: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                Text(connected ? "已连接" : (iface.isUp ? "无 IP / 链路未就绪" : "未连接"))
+                Text(connected ? "已连接" : (iface.isUp ? "Up · 无 IP" : "未连接"))
                     .font(SBFont.caption)
                     .foregroundStyle(connected ? SBColor.status.success.text : SBColor.text.tertiary)
             }
@@ -179,7 +192,7 @@ struct NetworkTrafficTab: View {
         SBPageScroll(spacing: SBSpace.s4) {
             SBCard(padding: SBSpace.s5, spacing: SBSpace.s3) {
                 HStack(spacing: SBSpace.s2) {
-                    SBOverlineText(text: "实时流量 · \(store.defaultRoute?.interfaceName ?? "全部接口")")
+                    SBOverlineText(text: "实时流量 · 全部接口汇总")
                     Spacer()
                     SBSegmentedTabs(options: SBTrafficWindow.allCases.map { SBSegmentedOption(id: $0, title: $0.rawValue) }, selection: $window)
                 }
@@ -196,7 +209,7 @@ struct NetworkTrafficTab: View {
                     VStack(alignment: .trailing, spacing: 3) {
                         Text("累计  ↓ \(SBFormat.bytesInt(Int64(store.latestThroughput.totalRxBytes))) · ↑ \(SBFormat.bytesInt(Int64(store.latestThroughput.totalTxBytes)))")
                             .font(SBFont.monoS).foregroundStyle(SBColor.text.secondary)
-                        Text("采样 \(String(format: "%.1f", store.settings.refreshInterval)) s · 显示 \(samples.count) 点 · \(store.latestThroughput.interfaceCount) 个接口")
+                        Text("采样 \(SBFormat.interval(store.settings.refreshInterval)) · 显示 \(samples.count) 点")
                             .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
                     }
                 }

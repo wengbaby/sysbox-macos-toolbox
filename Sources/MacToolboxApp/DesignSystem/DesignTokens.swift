@@ -346,12 +346,18 @@ enum SBFormat {
     static func percent(_ value: Double, fraction: Int = 1) -> String {
         String(format: "%.\(fraction)f%%", value)
     }
+    /// 采样间隔统一显示：整数省略小数位（2s / 1s），非整数保留一位（0.5s）。
+    static func interval(_ seconds: Double) -> String {
+        let text = seconds == seconds.rounded() ? String(Int(seconds)) : String(format: "%.1f", seconds)
+        return "\(text)s"
+    }
     static func signed(_ value: Double, fraction: Int = 1) -> String {
         let sign = value >= 0 ? "+" : "−"
         return sign + String(format: "%.\(fraction)f", abs(value))
     }
     static func rssi(_ value: Int) -> String {
-        "−\(abs(value)) dBm"
+        // dBm 恒为负值；0 / 正值表示不可用，显示占位而不是伪造 −0 dBm。
+        value < 0 ? "−\(abs(value)) dBm" : "—"
     }
     static let timeFormatter: DateFormatter = {
         let f = DateFormatter(); f.locale = Locale(identifier: "zh_CN"); f.dateFormat = "HH:mm:ss"; return f

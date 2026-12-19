@@ -49,9 +49,7 @@ struct SBSamplingCapsule: View {
     private var title: String {
         if isDemoMode { return "演示 · 示例数据" }
         if !autoRefreshEnabled { return "已暂停" }
-        let interval = refreshInterval
-        let text = interval == interval.rounded() ? "\(Int(interval))s" : String(format: "%.1fs", interval)
-        return "采样中 · \(text)"
+        return "采样中 · \(SBFormat.interval(refreshInterval))"
     }
 
     var body: some View {

@@ -26,21 +26,15 @@ struct MenuBarPanel: View {
         store.systemInfo?.memoryBytes ?? ProcessInfo.processInfo.physicalMemory
     }
 
-    private var activeProfileName: String? {
+    private var activeConfiguration: ProxyConfiguration? {
         let active = store.proxyServices.first(where: { $0.isEnabled })
-        let config = active.flatMap { store.proxyConfigurations[$0.name] }
-        guard let config, !config.isDirect else { return nil }
-        return store.proxyProfiles.first(where: { $0.configuration.normalizedEquals(config) })?.name ?? config.summary
+        return active.flatMap { store.proxyConfigurations[$0.name] }
     }
 
-    private var nextProfile: ProxyProfile? {
-        guard !store.proxyProfiles.isEmpty else { return nil }
-        let active = store.proxyServices.first(where: { $0.isEnabled })
-        let config = active.flatMap { store.proxyConfigurations[$0.name] }
-        if let config, let idx = store.proxyProfiles.firstIndex(where: { $0.configuration.normalizedEquals(config) }) {
-            return store.proxyProfiles[(idx + 1) % store.proxyProfiles.count]
-        }
-        return store.proxyProfiles.first
+    private var proxyRowTitle: String {
+        guard let config = activeConfiguration, !config.isDirect else { return "代理：直连（未启用）" }
+        let protocols = config.activeProtocolNames.count
+        return protocols > 0 ? "代理已启用（\(protocols) 个协议）" : "代理已启用"
     }
 
     var body: some View {
@@ -84,7 +78,9 @@ struct MenuBarPanel: View {
     private var metricsGrid: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: SBSpace.s2), GridItem(.flexible(), spacing: SBSpace.s2)], spacing: SBSpace.s2) {
             miniTile(label: "CPU", value: String(format: "%.1f", cpuPercent), unit: "%")
-            miniTile(label: "内存", value: SBFormat.bytes(Double(memoryUsed)), unit: "/ \(SBFormat.bytes(Double(memoryTotal)))")
+            miniTile(label: "内存",
+                     value: String(format: "%.1f", Double(memoryUsed) / 1_073_741_824),
+                     unit: "/ \(String(format: "%.1f", Double(memoryTotal) / 1_073_741_824)) GB")
             miniTile(label: "网速", value: "↓ \(SBFormat.rate(store.latestThroughput.rxBytesPerSecond))", unit: "↑ \(SBFormat.rate(store.latestThroughput.txBytesPerSecond))")
             if let battery = store.battery, battery.hasBattery {
                 miniTile(label: "电池", value: "\(battery.currentCapacityPercent ?? 0)", unit: "%")
@@ -97,16 +93,19 @@ struct MenuBarPanel: View {
     private func miniTile(label: String, value: String, unit: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
-            Text(value)
-                .font(.system(size: 15, weight: .semibold).monospacedDigit())
-                .foregroundStyle(SBColor.text.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(unit)
-                .font(SBFont.caption)
-                .foregroundStyle(SBColor.text.tertiary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            // 数字与「%」「GB」同基线，不再被挤到第二行（Gemini 第二轮视觉评审）。
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(value)
+                    .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(SBColor.text.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text(unit)
+                    .font(SBFont.caption)
+                    .foregroundStyle(SBColor.text.tertiary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
         }
         .padding(.horizontal, SBSpace.s2_5)
         .padding(.vertical, SBSpace.s2)
@@ -116,10 +115,9 @@ struct MenuBarPanel: View {
 
     private var actions: some View {
         VStack(spacing: 2) {
-            panelRow(symbol: "arrow.triangle.swap", title: activeProfileName == nil ? "切换代理方案" : "当前代理：\(activeProfileName!)",
-                     value: nextProfile.map { "→ \($0.name)" } ?? "暂无方案", enabled: nextProfile != nil) {
-                guard let profile = nextProfile else { return }
-                Task { _ = await store.applyProxyProfile(profile, confirmed: true) }
+            // 只打开代理页，不在菜单栏直接写入系统配置（预确认与影响清单在主窗口完成）。
+            panelRow(symbol: "arrow.triangle.swap", title: proxyRowTitle, value: "管理 ›", enabled: true) {
+                openMain(.proxy)
             }
             panelRow(symbol: "cup.and.saucer", title: store.sleepInhibitState.active ? "结束防休眠" : "防休眠 \(store.settings.sleepInhibitMinutes) 分钟",
                      value: store.sleepInhibitState.active ? "已启用" : "未启用", enabled: true) {
@@ -166,6 +164,14 @@ struct MenuBarPanel: View {
                 Label("打开 SysBox", systemImage: "macwindow").font(SBFont.button).foregroundStyle(SBColor.accent.text)
             }
             .buttonStyle(.plain)
+            Spacer()
+            SettingsLink {
+                Label("设置…", systemImage: "gearshape")
+                    .font(SBFont.button)
+                    .foregroundStyle(SBColor.text.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("打开 SysBox 设置（⌘,）")
             Spacer()
             Button {
                 NSApp.terminate(nil)

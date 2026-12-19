@@ -9,6 +9,8 @@ struct PaletteResult: Identifiable {
     let subtitle: String?
     let symbol: String
     let kindLabel: String
+    let group: String
+    var requiresAdmin: Bool = false
     let perform: () -> Void
 }
 
@@ -21,6 +23,7 @@ struct CommandPaletteOverlay: View {
     @FocusState private var searchFocused: Bool
     @State private var query = ""
     @State private var selectedIndex = 0
+    @State private var headerHeight: CGFloat = 22
 
     private var results: [PaletteResult] { buildResults(query: query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) }
 
@@ -52,22 +55,17 @@ struct CommandPaletteOverlay: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(SBColor.text.tertiary)
-                TextField("搜索模块、进程、端口、动作或方案…", text: $query)
+                TextField("", text: $query,
+                          prompt: Text("搜索模块、进程、端口、动作或方案…")
+                            .foregroundStyle(SBColor.text.tertiary))
                     .textFieldStyle(.plain)
-                    .font(.system(size: 15))
+                    .font(.system(size: 15, weight: .regular))
                     .foregroundStyle(SBColor.text.primary)
                     .focused($searchFocused)
                     .onSubmit { executeSelected() }
                     .onKeyPress(.downArrow) { move(1); return .handled }
                     .onKeyPress(.upArrow) { move(-1); return .handled }
                     .onKeyPress(.escape) { app.closeCommandPalette(); return .handled }
-                Text("esc")
-                    .font(SBFont.overline)
-                    .foregroundStyle(SBColor.text.tertiary)
-                    .padding(.horizontal, 5)
-                    .frame(height: 18)
-                    .background(SBColor.bg.sunken, in: RoundedRectangle(cornerRadius: SBRadius.xs, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: SBRadius.xs, style: .continuous).strokeBorder(SBColor.border.hairline, lineWidth: 1))
             }
             .padding(.horizontal, SBSpace.s4)
             .frame(height: 48)
@@ -91,6 +89,9 @@ struct CommandPaletteOverlay: View {
                     ScrollView {
                         LazyVStack(spacing: 0) {
                             ForEach(Array(results.enumerated()), id: \.element.id) { index, item in
+                                if index == 0 || results[index - 1].group != item.group {
+                                    groupHeader(item.group)
+                                }
                                 paletteRow(item, index: index)
                                     .id(item.id)
                             }
@@ -98,7 +99,16 @@ struct CommandPaletteOverlay: View {
                         .padding(.vertical, SBSpace.s1_5)
                         .padding(.horizontal, SBSpace.s2)
                     }
-                    .frame(maxHeight: 372)
+                    // 视口按「整行 + 实际分组头高度」精确计算，不再露出半行。
+                    .frame(height: viewportHeight)
+                    .overlay(alignment: .bottom) {
+                        if results.count > 8 {
+                            LinearGradient(colors: [Color.clear, SBColor.bg.elevated.opacity(0.92)],
+                                           startPoint: .top, endPoint: .bottom)
+                                .frame(height: 18)
+                                .allowsHitTesting(false)
+                        }
+                    }
                     .onChange(of: selectedIndex) { _, newValue in
                         guard newValue >= 0, newValue < results.count else { return }
                         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) {
@@ -136,6 +146,7 @@ struct CommandPaletteOverlay: View {
         .clipShape(RoundedRectangle(cornerRadius: SBRadius.xl, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: SBRadius.xl, style: .continuous).strokeBorder(SBColor.border.hairline, lineWidth: 1))
         .sbShadow(SBShadow.l3(scheme))
+        .onPreferenceChange(PaletteHeaderHeightKey.self) { headerHeight = $0 }
         .accessibilityAddTraits(.isModal)
         .accessibilityLabel("命令面板")
     }
@@ -147,6 +158,37 @@ struct CommandPaletteOverlay: View {
                 .background(SBColor.bg.sunken, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
             Text(label).font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
         }
+    }
+
+    private func groupHeader(_ title: String) -> some View {
+        HStack(spacing: SBSpace.s2) {
+            Text(title)
+                .font(SBFont.overline)
+                .textCase(.uppercase)
+                .tracking(0.8)
+                .foregroundStyle(SBColor.text.tertiary)
+            Rectangle().fill(SBColor.border.hairline).frame(height: 1)
+        }
+        .padding(.horizontal, SBSpace.s2_5)
+        .padding(.top, 6)
+        .padding(.bottom, 2)
+        .background {
+            GeometryReader { geo in
+                Color.clear.preference(key: PaletteHeaderHeightKey.self, value: geo.size.height)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// 8 行整行 + 这些行之间出现的分组头高度 + 上下 6 pt 内边距。
+    private var viewportHeight: CGFloat {
+        let visible = min(results.count, 8)
+        guard visible > 0 else { return 8 * 36 + 12 }
+        var headers = 0
+        for index in 0..<visible where index == 0 || results[index].group != results[index - 1].group {
+            headers += 1
+        }
+        return CGFloat(visible) * 36 + CGFloat(headers) * headerHeight + 12
     }
 
     private func paletteRow(_ item: PaletteResult, index: Int) -> some View {
@@ -175,9 +217,16 @@ struct CommandPaletteOverlay: View {
                     }
                 }
                 Spacer(minLength: SBSpace.s2)
-                Text(item.kindLabel)
-                    .font(SBFont.caption)
-                    .foregroundStyle(SBColor.text.tertiary)
+                if item.requiresAdmin {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(SBColor.status.warning.text)
+                        .help("需要管理员授权")
+                } else if !item.kindLabel.isEmpty {
+                    Text(item.kindLabel)
+                        .font(SBFont.caption)
+                        .foregroundStyle(SBColor.text.tertiary)
+                }
             }
             .padding(.horizontal, SBSpace.s2_5)
             .frame(height: 36)
@@ -218,7 +267,8 @@ struct CommandPaletteOverlay: View {
 
         // 模块
         for module in SBModule.allCases where matches(module.title) || matches(module.topPrompt) {
-            out.append(PaletteResult(id: "module-\(module.rawValue)", title: module.title, subtitle: module.topPrompt, symbol: module.symbol, kindLabel: "模块") { [app] in
+            out.append(PaletteResult(id: "module-\(module.rawValue)", title: module.title, subtitle: module.topPrompt, symbol: module.symbol,
+                                     kindLabel: module.shortcut, group: "导航模块") { [app] in
                 app.select(module)
             })
         }
@@ -226,9 +276,10 @@ struct CommandPaletteOverlay: View {
         // 快捷动作
         for action in QuickActionKind.allCases where matches(action.title) || matches(action.effectDescription) {
             let isAdmin = action.requiresAdminAuthorization
-            out.append(PaletteResult(id: "action-\(action.rawValue)", title: action.title,
-                                     subtitle: isAdmin ? "\(action.effectDescription) · 需管理员，前往卡片执行" : action.effectDescription,
-                                     symbol: action.symbolName, kindLabel: "动作") { [app, store] in
+            out.append(PaletteResult(id: "action-\(action.rawValue)", title: sbQuickActionTitle(action),
+                                     subtitle: isAdmin ? "\(action.effectDescription) · 需管理员授权" : action.effectDescription,
+                                     symbol: action.symbolName, kindLabel: "", group: "快捷动作",
+                                     requiresAdmin: isAdmin) { [app, store] in
                 app.openTools(tab: .quick)
                 if !isAdmin {
                     Task { await store.performQuickAction(action) }
@@ -239,7 +290,7 @@ struct CommandPaletteOverlay: View {
         // 代理方案
         for profile in store.proxyProfiles where matches(profile.name) || matches(profile.configuration.summary) {
             out.append(PaletteResult(id: "profile-\(profile.id.uuidString)", title: profile.name, subtitle: profile.configuration.summary,
-                                     symbol: "arrow.triangle.swap", kindLabel: "代理方案") { [app] in
+                                     symbol: "arrow.triangle.swap", kindLabel: "方案", group: "代理方案") { [app] in
                 app.select(.proxy)
             })
         }
@@ -250,7 +301,7 @@ struct CommandPaletteOverlay: View {
             for binding in store.portBindings where "\(binding.port)".contains(q) || binding.command.lowercased().contains(q) || binding.protocolName.lowercased().contains(q) {
                 out.append(PaletteResult(id: "port-\(binding.id)", title: ":\(binding.port) · \(binding.command)",
                                          subtitle: "\(binding.protocolName) · \(binding.address) · PID \(binding.pid)",
-                                         symbol: "number", kindLabel: "端口") { [app] in
+                                         symbol: "number", kindLabel: "端口", group: "进程与端口") { [app] in
                     app.openNetwork(tab: .connections, portFilter: "\(binding.port)")
                 })
                 if out.filter({ $0.kindLabel == "端口" }).count >= 6 { break }
@@ -271,11 +322,18 @@ struct CommandPaletteOverlay: View {
             for sample in matched {
                 out.append(PaletteResult(id: "proc-\(sample.pid)-\(sample.name)", title: sample.name,
                                          subtitle: "PID \(sample.pid) · \(sample.user) · CPU \(SBFormat.percent(sample.cpuPercent))",
-                                         symbol: "app", kindLabel: "进程") { [app] in
+                                         symbol: "app", kindLabel: "进程", group: "进程与端口") { [app] in
                     app.openProcess(pid: sample.pid)
                 })
             }
         }
         return out
+    }
+}
+
+private struct PaletteHeaderHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 22
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
     }
 }

@@ -85,8 +85,25 @@ struct QuickActionsTab: View {
     @Environment(SBToastCenter.self) private var toasts
     @State private var confirm: SBConfirmRequest? = nil
     @State private var running: QuickActionKind? = nil
+    @State private var preview: SBPreviewPayload? = nil
 
     private let columns = [GridItem(.adaptive(minimum: 260), spacing: SBSpace.s4)]
+
+    private struct ActionGroup: Identifiable {
+        let id: String
+        let title: String
+        let actions: [QuickActionKind]
+    }
+
+    /// 按风险分组：查看 / 状态开关 / 进程重启与缓存 / 系统级维护。
+    private var groups: [ActionGroup] {
+        [
+            ActionGroup(id: "open", title: "查看与打开", actions: [.openLaunchAgentsFolder, .openLaunchDaemonsFolder, .openHostsFile, .openNetworkSettings, .showMemoryPressure]),
+            ActionGroup(id: "state", title: "状态开关", actions: [.toggleHiddenFiles, .toggleSleepInhibit]),
+            ActionGroup(id: "restart", title: "进程重启与缓存", actions: [.restartFinder, .restartDock, .restartSystemUIServer, .flushQuickLookCache]),
+            ActionGroup(id: "system", title: "系统级维护（需管理员）", actions: [.flushDNSCache])
+        ]
+    }
 
     var body: some View {
         SBPageScroll(spacing: SBSpace.s4) {
@@ -102,17 +119,26 @@ struct QuickActionsTab: View {
                     SBStatusBadge(text: "演示模式：不执行真实操作", kind: .info, systemImage: "sparkles", compact: true)
                 }
             }
-            LazyVGrid(columns: columns, spacing: SBSpace.s4) {
-                ForEach(QuickActionKind.allCases) { action in
-                    actionCard(action)
+            ForEach(groups) { group in
+                VStack(alignment: .leading, spacing: SBSpace.s2) {
+                    SBOverlineText(text: group.title)
+                        .padding(.leading, SBSpace.s1)
+                    LazyVGrid(columns: columns, spacing: SBSpace.s4) {
+                        ForEach(group.actions) { action in
+                            actionCard(action)
+                        }
+                    }
                 }
             }
-            Text("快捷动作只读 / 用户级写入不弹管理员授权；「刷新 DNS 缓存」为 L2 管理员动作，将先展示影响清单并调用系统授权对话框。SysBox 不在应用内收集或缓存管理员密码。")
+            Text("快捷动作只读 / 用户级写入不弹管理员授权；「刷新 DNS 缓存」需要管理员授权，将先展示影响清单并调用系统授权对话框。SysBox 不在应用内收集或缓存管理员密码。")
                 .font(SBFont.caption)
                 .foregroundStyle(SBColor.text.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .sheet(item: $confirm) { request in SBConfirmSheet(request: request) }
+        .sheet(item: $preview) { payload in
+            SBTextPreviewSheet(title: payload.title, subtitle: payload.subtitle, systemImage: payload.systemImage, text: payload.text)
+        }
     }
 
     private func lastEntry(for action: QuickActionKind) -> AuditEntry? {
@@ -138,7 +164,7 @@ struct QuickActionsTab: View {
                     Text("无需权限").font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
                 }
             }
-            Text(action.title)
+            Text(displayTitle(for: action))
                 .font(SBFont.bodyStrong)
                 .foregroundStyle(SBColor.text.primary)
                 .lineLimit(1)
@@ -157,12 +183,26 @@ struct QuickActionsTab: View {
                     trigger(action)
                 }
                 Spacer(minLength: 0)
-                Text(action.underlyingOperation)
-                    .font(SBFont.caption)
-                    .foregroundStyle(SBColor.text.tertiary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .help(action.underlyingOperation)
+                Button {
+                    preview = SBPreviewPayload(title: "执行命令 · \(displayTitle(for: action))",
+                                               subtitle: action.title,
+                                               systemImage: "terminal",
+                                               text: action.underlyingOperation)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(action.underlyingOperation)
+                            .font(SBFont.caption)
+                            .foregroundStyle(SBColor.text.tertiary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(SBColor.text.tertiary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("点击查看完整命令")
             }
         }
         .padding(SBSpace.s4)
@@ -199,10 +239,6 @@ struct QuickActionsTab: View {
                         .font(SBFont.caption)
                         .foregroundStyle(SBColor.text.tertiary)
                 }
-            } else {
-                Text("尚未执行")
-                    .font(SBFont.caption)
-                    .foregroundStyle(SBColor.text.tertiary)
             }
         }
     }
@@ -226,6 +262,7 @@ struct QuickActionsTab: View {
     }
 
     private func buttonTitle(for action: QuickActionKind) -> String {
+        if action.requiresAdminAuthorization { return "执行（需授权）…" }
         switch action {
         case .toggleHiddenFiles: return store.hiddenFilesShown ? "切换为隐藏" : "切换为显示"
         case .toggleSleepInhibit: return isSleepActive ? "结束防休眠" : "开启防休眠"
@@ -245,13 +282,13 @@ struct QuickActionsTab: View {
     }
 
     private func primaryKind(for action: QuickActionKind) -> SBButtonKind {
-        // 设计验收 DR-03：一屏只允许一个实心琥珀主操作；其余全部 Secondary/Ghost。
-        action == .flushDNSCache ? .primary : .secondary
+        // 风险动作不再使用实心琥珀主按钮；统一中性 Secondary，提权由系统对话框承担。
+        .secondary
     }
 
     private func helpText(for action: QuickActionKind) -> String {
         if store.isDemoMode { return "演示模式仅展示示例数据，动作不会修改真实系统（点击仅提示）" }
-        if action.requiresAdminAuthorization { return "L2 管理员动作：先展示影响清单，再调用系统授权对话框" }
+        if action.requiresAdminAuthorization { return "需要管理员授权：先展示影响清单，再调用系统授权对话框" }
         return action.effectDescription
     }
 
@@ -261,6 +298,10 @@ struct QuickActionsTab: View {
             return
         }
         run(action, confirmed: true)
+    }
+
+    private func displayTitle(for action: QuickActionKind) -> String {
+        sbQuickActionTitle(action)
     }
 
     private func run(_ action: QuickActionKind, confirmed: Bool) {
@@ -282,7 +323,7 @@ struct QuickActionsTab: View {
                 SBImpactItem(label: "待执行动作", value: "\(action.title)（\(action.underlyingOperation)）"),
                 SBImpactItem(label: "影响范围", value: action == .flushDNSCache ? "本机 DNS 解析缓存（缓存将按需自动重建）" : "系统状态"),
                 SBImpactItem(label: "可逆性", value: action == .flushDNSCache ? "不可撤销；不修改持久化配置" : "视动作而定"),
-                SBImpactItem(label: "权限级别", value: "L2 管理员授权")
+                SBImpactItem(label: "权限级别", value: "管理员授权（每次认证）")
             ],
             requiresAdmin: true,
             confirmTitle: "授权并\(action.title == "刷新 DNS 缓存" ? "刷新" : "执行")",
@@ -384,7 +425,9 @@ struct DiskToolsTab: View {
             }
             HStack(spacing: SBSpace.s4) {
                 SBReadout(value: SBFormat.bytesInt(disk.usedBytes), unit: "/ \(SBFormat.bytesInt(disk.totalBytes))", size: .m)
-                SBStatusBadge(text: "已用 \(SBFormat.percent(usedPct))", kind: usedPct > 90 ? .warning : .neutral, compact: true)
+                SBStatusBadge(text: "已用 \(SBFormat.percent(usedPct))",
+                              kind: usedPct >= 92 ? .danger : (usedPct >= 85 ? .warning : .neutral),
+                              compact: true)
                 if let snapshots = disk.snapshotCount {
                     SBStatusBadge(text: "本地快照 \(snapshots) 个", kind: .neutral, systemImage: "clock.arrow.circlepath", compact: true)
                 }
@@ -665,7 +708,7 @@ struct BatteryToolsTab: View {
                         batteryFact("功率", b.powerWatts.map { String(format: "%.1f W", $0) } ?? "—")
                         batteryFact("采样时间", SBFormat.time(b.sampledAt))
                     }
-                    Text("电池数据来自 IOKit / pmset 只读接口；健康度口径为「标称最大容量 ÷ 设计容量」（与系统「最大容量」一致），状态直接采用系统 Condition，不再用 80% 阈值自造结论。本应用不提供充电阈值、SMC 或风扇写入（L3 禁止）；2 小时趋势图需核心层历史采样支持，当前仅展示实时读数。")
+                    Text("电池数据来自 IOKit / pmset 只读接口；健康度口径为「标称最大容量 ÷ 设计容量」（与系统「最大容量」一致），状态直接采用系统 Condition，不再用 80% 阈值自造结论。本应用不提供充电阈值、SMC 或风扇写入（禁止项）；2 小时趋势图需核心层历史采样支持，当前仅展示实时读数。")
                         .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary).fixedSize(horizontal: false, vertical: true)
                 }
             }
