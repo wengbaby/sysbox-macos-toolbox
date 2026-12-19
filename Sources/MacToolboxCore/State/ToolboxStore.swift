@@ -40,6 +40,16 @@ public final class ToolboxStore: ObservableObject {
     private var lastSensorRefreshAt: Date?
     /// 传感器采样间隔（HID 读取约 30–90 ms，放在后台任务里，5 s 一次足够）。
     static let sensorRefreshInterval: TimeInterval = 5
+
+    // MARK: 2s tick 发布去重（t9 / R2）
+
+    /// 最近一次真正写入 `@Published` 的摘要/CPU/内存。
+    /// 2 s tick 每次都会重建这些值，但采样时刻与显示精度以下的抖动不构成「画面变化」。
+    private var publishedProcessSummary: ProcessSummary?
+    private var publishedSystemCPUPercent: Double?
+    private var publishedSystemMemory: SystemMemorySample?
+    /// 本 tick 是否发布过数据：只有发表过才推进 `lastRefreshAt`，空闲 tick 保持 0 次 objectWillChange。
+    private var didPublishDuringTick = false
     var lastKnownProxyConfigurations: [String: ProxyConfiguration] = [:]
     /// 代理变更嵌套计数：Bool 在并发写入时会被提前清掉，导致 ProxyChangeMonitor 把自家写入
     /// 误报为「外部变更」并触发并发写。计数保证只有最外层结束才算真正结束。
@@ -301,6 +311,74 @@ public final class ToolboxStore: ObservableObject {
         if samplingMode == .foreground && wifiRefreshEnabled && periodicTick % 5 == 0 {
             await refreshWiFi()
         }
+        finishPeriodicTick()
+    }
+
+    // MARK: 发布去重（t9 / R2）
+
+    /// 摘要：只有界面可见切片变化才写 `@Published`（`sampledAt` 不参与比较）。
+    @discardableResult
+    func applyProcessSummary(_ summary: ProcessSummary) -> Bool {
+        if let published = publishedProcessSummary, summary.isVisiblyUnchanged(comparedTo: published) {
+            return false
+        }
+        publishedProcessSummary = summary
+        processSummary = summary
+        didPublishDuringTick = true
+        return true
+    }
+
+    /// 整机 CPU：0.1pp 显示精度以内的抖动不重发。
+    @discardableResult
+    func applySystemCPU(percent: Double, sampledAt: Date) -> Bool {
+        if let published = publishedSystemCPUPercent,
+           abs(percent - published) < PublishTolerance.cpuPercentagePoints {
+            return false
+        }
+        publishedSystemCPUPercent = percent
+        systemCPUPercent = percent
+        systemCPUSampledAt = sampledAt
+        didPublishDuringTick = true
+        return true
+    }
+
+    /// 系统内存：主值与三项明细都在 1MB 容差内则不重发。
+    @discardableResult
+    func applySystemMemory(_ sample: SystemMemorySample) -> Bool {
+        if let published = publishedSystemMemory, sample.isWithinPublishTolerance(of: published) {
+            return false
+        }
+        publishedSystemMemory = sample
+        systemMemory = sample
+        didPublishDuringTick = true
+        return true
+    }
+
+    /// 吞吐：速率/累计/接口数都没变、且窗口内容也没变时不重发（空闲 tick 不再刷新整树）。
+    @discardableResult
+    func applyThroughput(_ sample: ThroughputSample) -> Bool {
+        var published = false
+        if !sample.hasSameVisibleValues(as: latestThroughput) {
+            latestThroughput = sample
+            published = true
+        }
+        var next = throughputHistory
+        next.append(sample)
+        if next.count > Self.throughputHistoryLimit {
+            next.removeFirst(next.count - Self.throughputHistoryLimit)
+        }
+        if !Self.hasSameVisibleThroughput(next, throughputHistory) {
+            throughputHistory = next
+            published = true
+        }
+        if published { didPublishDuringTick = true }
+        return published
+    }
+
+    /// tick 收尾：本 tick 没有任何可见变化就不写 `lastRefreshAt`，避免 2 s 一次的空转重绘。
+    func finishPeriodicTick() {
+        guard didPublishDuringTick else { return }
+        didPublishDuringTick = false
         lastRefreshAt = Date()
     }
 
@@ -390,16 +468,22 @@ public final class ToolboxStore: ObservableObject {
         defer { processRefreshInFlight = false }
         let samples = await processSampler.sample()
         guard !samples.isEmpty else {
-            errorMessage = "进程列表采集失败（ps 不可用或超时）"
+            let message = "进程列表采集失败（ps 不可用或超时）"
+            if errorMessage != message {
+                errorMessage = message
+                didPublishDuringTick = true
+            }
             return
         }
         latestProcesses = samples
-        processSummary = ProcessSummary(samples: samples)
+        // 摘要按「可见切片」去重：采样时刻、0.1pp CPU、1MB 内存以内的抖动不再触发整树刷新。
+        applyProcessSummary(ProcessSummary(samples: samples))
         // 进程页不可见时停止发布全量数组，避免 1010 行 @Published 触发整树重新布局。
         if isProcessListPublishingEnabled {
             processes = samples
+            didPublishDuringTick = true
         }
-        errorMessage = nil
+        if errorMessage != nil { errorMessage = nil }
     }
 
     public func refreshThroughput() async {
@@ -408,12 +492,7 @@ public final class ToolboxStore: ObservableObject {
         throughputRefreshInFlight = true
         defer { throughputRefreshInFlight = false }
         let counters = InterfaceCounterReader.read()
-        let sample = throughputTracker.sample(counters: counters, at: Date())
-        latestThroughput = sample
-        throughputHistory.append(sample)
-        if throughputHistory.count > 120 {
-            throughputHistory.removeFirst(throughputHistory.count - 120)
-        }
+        applyThroughput(throughputTracker.sample(counters: counters, at: Date()))
     }
 
     public func refreshPerProcessNetwork() async {
@@ -577,8 +656,7 @@ public final class ToolboxStore: ObservableObject {
             return
         }
         guard let sample = systemCPUReader.sample() else { return }
-        systemCPUPercent = sample.busyPercent
-        systemCPUSampledAt = sample.sampledAt
+        applySystemCPU(percent: sample.busyPercent, sampledAt: sample.sampledAt)
     }
 
     /// 系统内存：used = App + 联动 + 压缩。失败时保留上一次成功值（不发布 0），连续 3 次失败转降级态。
@@ -594,7 +672,7 @@ public final class ToolboxStore: ObservableObject {
             return
         }
         if memorySampleHealth.consecutiveFailures != 0 { memorySampleHealth.reset() }
-        systemMemory = sample
+        applySystemMemory(sample)
     }
 
     /// 传感器采样（HID 温度 + SMC 风扇）。耗时几十毫秒，放后台任务避免阻塞主线程。
@@ -671,6 +749,7 @@ public final class ToolboxStore: ObservableObject {
         systemCPUPercent = 11.2
         systemCPUSampledAt = Date()
         systemMemory = DemoDataProvider.systemMemory()
+        resetPublishDeduplication()
         sensors = DemoDataProvider.sensors()
         errorMessage = nil
         lastRefreshAt = Date()
@@ -707,7 +786,16 @@ public final class ToolboxStore: ObservableObject {
         systemCPUSampledAt = nil
         systemMemory = nil
         memorySampleHealth = MemorySampleHealth()
+        resetPublishDeduplication()
         sensors = .unavailable(reason: "尚未采样")
+    }
+
+    /// 绕过去重缓存直接改写 @Published 后调用：否则切回真实数据时首次合法变化会被旧缓存吞掉。
+    private func resetPublishDeduplication() {
+        publishedProcessSummary = nil
+        publishedSystemCPUPercent = nil
+        publishedSystemMemory = nil
+        didPublishDuringTick = false
     }
 
     // MARK: 公共辅助（扩展文件使用）
@@ -727,5 +815,106 @@ public final class ToolboxStore: ObservableObject {
 
     public func exportAuditLog() -> String {
         auditLogger.exportMarkdown()
+    }
+}
+
+// MARK: - tick 发布去重：可见变化判定（t9 / R2）
+
+/// 与界面显示精度对齐的容差：CPU 0.1 个百分点、内存 1 MB。
+enum PublishTolerance {
+    static let cpuPercentagePoints = 0.1
+    static let megabytes: Int64 = 1_048_576
+}
+
+extension ProcessSummary {
+    /// 2 s tick 去重：只比较状态栏/菜单栏/总览真正显示的字段。
+    /// `sampledAt` 不算变化；CPU 0.1pp 与内存 1MB 内的抖动不算变化。
+    func isVisiblyUnchanged(comparedTo previous: ProcessSummary) -> Bool {
+        guard totalCount == previous.totalCount,
+              currentUserCount == previous.currentUserCount,
+              protectedCount == previous.protectedCount,
+              architectureCounts == previous.architectureCounts,
+              Self.isClose(totalCPUPercent, previous.totalCPUPercent, tolerance: PublishTolerance.cpuPercentagePoints),
+              Self.isClose(totalMemoryBytes, previous.totalMemoryBytes),
+              Self.isClose(totalFootprintBytes, previous.totalFootprintBytes),
+              Self.entriesMatch(topCPU, previous.topCPU),
+              Self.entriesMatch(topMemory, previous.topMemory)
+        else { return false }
+        return true
+    }
+
+    private static func entriesMatch(_ lhs: [ProcessSummaryEntry], _ rhs: [ProcessSummaryEntry]) -> Bool {
+        guard lhs.count == rhs.count else { return false }
+        for (a, b) in zip(lhs, rhs) {
+            guard a.pid == b.pid,
+                  a.name == b.name,
+                  a.architectureSummary == b.architectureSummary,
+                  isClose(a.cpuPercent, b.cpuPercent, tolerance: PublishTolerance.cpuPercentagePoints),
+                  isClose(a.memoryBytes, b.memoryBytes)
+            else { return false }
+        }
+        return true
+    }
+
+    private static func isClose(_ lhs: Double, _ rhs: Double, tolerance: Double) -> Bool {
+        // NaN/∞ 一律视为「变了」：宁可多发布一次，也不要把异常值永久冻结在界面。
+        guard lhs.isFinite, rhs.isFinite else { return false }
+        return abs(lhs - rhs) <= tolerance
+    }
+
+    private static func isClose(_ lhs: UInt64, _ rhs: UInt64) -> Bool {
+        let diff = lhs > rhs ? lhs - rhs : rhs - lhs
+        return diff <= UInt64(PublishTolerance.megabytes)
+    }
+}
+
+extension SystemMemorySample {
+    /// 2 s tick 去重：主值与三项小字（App/联动/压缩）+ 缓存/交换都在 1MB 容差内则不发布。
+    func isWithinPublishTolerance(of previous: SystemMemorySample) -> Bool {
+        totalBytes == previous.totalBytes
+            && pageSize == previous.pageSize
+            && Self.isClose(appBytes, previous.appBytes)
+            && Self.isClose(wiredBytes, previous.wiredBytes)
+            && Self.isClose(compressedBytes, previous.compressedBytes)
+            && Self.isClose(cachedFilesBytes, previous.cachedFilesBytes)
+            && Self.isClose(freeBytes, previous.freeBytes)
+            && Self.isClose(swapUsedBytes, previous.swapUsedBytes)
+    }
+
+    private static func isClose(_ lhs: Int64, _ rhs: Int64) -> Bool {
+        let diff = lhs > rhs ? lhs - rhs : rhs - lhs
+        return diff <= PublishTolerance.megabytes
+    }
+
+    private static func isClose(_ lhs: Int64?, _ rhs: Int64?) -> Bool {
+        switch (lhs, rhs) {
+        case (nil, nil): return true
+        case let (l?, r?): return isClose(l, r)
+        default: return false
+        }
+    }
+}
+
+extension ThroughputSample {
+    /// 界面可见字段（速率/累计/接口数）。`id` 与 `timestamp` 每次采样都不同，不参与比较。
+    func hasSameVisibleValues(as other: ThroughputSample) -> Bool {
+        rxBytesPerSecond == other.rxBytesPerSecond
+            && txBytesPerSecond == other.txBytesPerSecond
+            && totalRxBytes == other.totalRxBytes
+            && totalTxBytes == other.totalTxBytes
+            && interfaceCount == other.interfaceCount
+    }
+}
+
+extension ToolboxStore {
+    static let throughputHistoryLimit = 120
+
+    /// 图表窗口按可见字段逐点比较：全零空闲窗口不重发；真实流量（累计值变化）必然发布。
+    static func hasSameVisibleThroughput(_ lhs: [ThroughputSample], _ rhs: [ThroughputSample]) -> Bool {
+        guard lhs.count == rhs.count else { return false }
+        for (a, b) in zip(lhs, rhs) where !a.hasSameVisibleValues(as: b) {
+            return false
+        }
+        return true
     }
 }
