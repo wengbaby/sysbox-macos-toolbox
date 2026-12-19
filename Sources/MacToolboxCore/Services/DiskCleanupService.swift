@@ -50,6 +50,10 @@ public final class DiskCleanupService: @unchecked Sendable {
     public let roots: DiskCleanupRoots
     /// 安装包「旧」阈值：默认 7 天。
     public let staleAfter: TimeInterval
+    /// 单个 root 的枚举预算（`find` 子进程硬超时）。超时 = 整类跳过并记入 `timedOutCategories`。
+    public let rootTimeout: TimeInterval
+    /// 单个目录型 root 的体积测量预算（`du` 子进程硬超时）。超时 = 条目保留、体积未知并记入 `unsizedCategories`。
+    public let sizingTimeout: TimeInterval
     private let trashOverride: TrashOperation?
     private let runningBundleIDsOverride: (@Sendable () -> Set<String>)?
     private let mountDetectorOverride: (@Sendable () async -> MountedImageInfo)?
@@ -59,6 +63,8 @@ public final class DiskCleanupService: @unchecked Sendable {
         fileManager: FileManager = .default,
         roots: DiskCleanupRoots = .system,
         staleAfter: TimeInterval = 7 * 86_400,
+        rootTimeout: TimeInterval = 2.5,
+        sizingTimeout: TimeInterval = 6,
         trash: TrashOperation? = nil,
         runningBundleIDs: (@Sendable () -> Set<String>)? = nil,
         mountDetector: (@Sendable () async -> MountedImageInfo)? = nil
@@ -67,6 +73,8 @@ public final class DiskCleanupService: @unchecked Sendable {
         self.fileManager = fileManager
         self.roots = roots
         self.staleAfter = staleAfter
+        self.rootTimeout = rootTimeout
+        self.sizingTimeout = sizingTimeout
         self.trashOverride = trash
         self.runningBundleIDsOverride = runningBundleIDs
         self.mountDetectorOverride = mountDetector
@@ -78,13 +86,15 @@ public final class DiskCleanupService: @unchecked Sendable {
         let mounts = await detectMounts()
         // NSWorkspace 在当前调用上下文取快照，文件遍历再切后台。
         let running = (runningBundleIDsOverride ?? Self.runningBundleIdentifiers)()
-        let snapshot = await Self.runOffMain { self.buildScan(now: now, mounts: mounts, running: running) }
+        let snapshot = await buildScan(now: now, mounts: mounts, running: running)
         return DiskCleanupScanResult(
             items: snapshot.items,
             scannedAt: now,
             inaccessiblePaths: snapshot.inaccessible,
             deniedCategories: snapshot.deniedCategories,
-            mountDetectionDegraded: mounts.degraded
+            mountDetectionDegraded: mounts.degraded,
+            timedOutCategories: snapshot.timedOutCategories,
+            unsizedCategories: snapshot.unsizedCategories
         )
     }
 
@@ -191,25 +201,61 @@ public final class DiskCleanupService: @unchecked Sendable {
         let items: [DiskCleanupItem]
         let inaccessible: [String]
         let deniedCategories: [DiskCleanupCategory]
+        let timedOutCategories: [DiskCleanupCategory]
+        let unsizedCategories: [DiskCleanupCategory]
     }
 
     private final class Collector {
         var items: [DiskCleanupItem] = []
         var inaccessible: [String] = []
         var deniedCategories: Set<DiskCleanupCategory> = []
+        var timedOutCategories: Set<DiskCleanupCategory> = []
+        var unsizedCategories: Set<DiskCleanupCategory> = []
 
         func deny(_ category: DiskCleanupCategory, _ path: String) {
             deniedCategories.insert(category)
             inaccessible.append(InputValidator.sanitizeForLog(path, maxLength: 300))
         }
+
+        /// 枚举超时：整类跳过（不再产出该类的任何条目）。
+        func timeOut(_ category: DiskCleanupCategory) {
+            timedOutCategories.insert(category)
+        }
+
+        /// 体积测量超时：条目保留、体积未知。
+        func markUnsized(_ category: DiskCleanupCategory) {
+            unsizedCategories.insert(category)
+        }
     }
 
-    private func buildScan(now: Date, mounts: MountedImageInfo, running: Set<String>) -> ScanSnapshot {
+    /// 单个 root 的时间预算。所有阻塞操作都在 `find`/`du` 子进程里，剩余预算耗尽即视为超时。
+    private struct RootBudget {
+        let deadline: Date
+
+        init(timeout: TimeInterval) {
+            deadline = Date().addingTimeInterval(max(0, timeout))
+        }
+
+        /// 剩余预算；已耗尽返回 nil。
+        func remaining() -> TimeInterval? {
+            let left = deadline.timeIntervalSinceNow
+            return left > 0.05 ? left : nil
+        }
+    }
+
+    /// 一级子目录候选 + 由 `du` 预测量的体积（度量不可用时为 nil）。
+    private struct CacheEntry: Sendable {
+        let url: URL
+        let allocatedBytes: UInt64?
+    }
+
+    private func buildScan(now: Date, mounts: MountedImageInfo, running: Set<String>) async -> ScanSnapshot {
         let collector = Collector()
-        scanInstallerRoot(roots.downloads, category: .installers, now: now, mounts: mounts, collector: collector)
-        scanInstallerRoot(roots.trash, category: .trash, now: now, mounts: mounts, collector: collector)
-        scanXcodeDerivedData(now: now, mounts: mounts, running: running, collector: collector)
-        scanUserCaches(now: now, mounts: mounts, running: running, collector: collector)
+        // 每个 root 独立预算：枚举超时只跳过该类别，不阻塞整次扫描（t5：~/Downloads 的 open 层会无限阻塞）。
+        await scanInstallerRoot(roots.downloads, category: .installers, now: now, mounts: mounts, collector: collector)
+        await scanInstallerRoot(roots.trash, category: .trash, now: now, mounts: mounts, collector: collector)
+        await scanXcodeDerivedData(now: now, mounts: mounts, running: running, collector: collector)
+        await scanUserCaches(now: now, mounts: mounts, running: running, collector: collector)
         // 稳定排序：分类 → 分配大小降序 → 路径，避免每次刷新跳序。
         let order = Dictionary(uniqueKeysWithValues: DiskCleanupCategory.allCases.enumerated().map { ($1, $0) })
         let items = collector.items.sorted { lhs, rhs in
@@ -222,92 +268,216 @@ public final class DiskCleanupService: @unchecked Sendable {
         return ScanSnapshot(
             items: items,
             inaccessible: collector.inaccessible,
-            deniedCategories: DiskCleanupCategory.allCases.filter { collector.deniedCategories.contains($0) }
+            deniedCategories: DiskCleanupCategory.allCases.filter { collector.deniedCategories.contains($0) },
+            timedOutCategories: DiskCleanupCategory.allCases.filter { collector.timedOutCategories.contains($0) },
+            unsizedCategories: DiskCleanupCategory.allCases.filter { collector.unsizedCategories.contains($0) }
         )
     }
 
-    /// 安装包：按扩展名收集文件；符号链接记录为跳过项，不跟随、不计体积。
-    private func scanInstallerRoot(_ root: URL, category: DiskCleanupCategory, now: Date, mounts: MountedImageInfo, collector: Collector) {
-        var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: root.path, isDirectory: &isDirectory), isDirectory.boolValue else { return }
-        guard let enumerator = fileManager.enumerator(
-            at: root,
-            includingPropertiesForKeys: Self.itemKeys,
-            options: [.skipsHiddenFiles, .skipsPackageDescendants],
-            errorHandler: { url, _ in
-                collector.deny(category, url.path)
-                return true
-            }
-        ) else { return }
+    // MARK: 有界枚举（子进程 + 硬超时）
 
-        for case let url as URL in enumerator {
-            let values = try? url.resourceValues(forKeys: Set(Self.itemKeys))
-            guard Self.installerExtensions.contains(url.pathExtension.lowercased()) else {
-                // 非候选：符号链接目录整枝跳过，避免枚举穿透到白名单外。
-                if values?.isSymbolicLink == true { enumerator.skipDescendants() }
-                continue
-            }
-            if values?.isSymbolicLink == true {
-                enumerator.skipDescendants()
-                collector.items.append(makeItem(url: url, category: category, isSymbolicLink: true, now: now, mounts: mounts, runningApp: nil))
-                continue
-            }
-            guard values?.isDirectory != true else { continue }
-            guard let values else {
-                collector.deny(category, url.path)
-                collector.items.append(unreadableItem(url: url, category: category))
-                continue
-            }
-            if Self.isDenied(Self.canonicalPath(of: url)) { continue }
-            collector.items.append(makeItem(url: url, category: category, isSymbolicLink: false, now: now, mounts: mounts, runningApp: nil, values: values))
+    /// 安装包：`find` 子进程枚举（固定参数、无 shell），超时整类跳过。
+    private func scanInstallerRoot(_ root: URL, category: DiskCleanupCategory, now: Date, mounts: MountedImageInfo, collector: Collector) async {
+        let budget = RootBudget(timeout: rootTimeout)
+        guard let urls = await enumerateInstallerPaths(root, category: category, budget: budget, collector: collector) else { return }
+        // lstat/体积在主线程之外完成；数量由 find 输出决定，已被预算截住。
+        let outcome = await Self.runOffMain {
+            self.makeInstallerItems(urls, category: category, now: now, mounts: mounts)
         }
+        collector.items.append(contentsOf: outcome.items)
+        for path in outcome.deniedPaths { collector.deny(category, path) }
+    }
+
+    private func enumerateInstallerPaths(_ root: URL, category: DiskCleanupCategory, budget: RootBudget, collector: Collector) async -> [URL]? {
+        guard let remaining = budget.remaining() else {
+            collector.timeOut(category)
+            return nil
+        }
+        let result: CommandResult
+        do {
+            result = try await executor.run(.find, Self.installerFindArguments(root: root), timeout: remaining)
+        } catch {
+            collector.deny(category, root.path)
+            return nil
+        }
+        if result.timedOut {
+            collector.timeOut(category)
+            return nil
+        }
+        recordEnumerationFailure(result, category: category, root: root, collector: collector)
+        // 非零退出也可能是「部分目录不可读」：已打印的结果仍然可用。
+        return Self.parseNULSeparatedPaths(result.stdout)
     }
 
     /// `DerivedData/*` 一级子目录（每个构建缓存一个条目），不向下递归找候选。
-    private func scanXcodeDerivedData(now: Date, mounts: MountedImageInfo, running: Set<String>, collector: Collector) {
-        let xcode = running.contains("com.apple.dt.Xcode") ? "Xcode" : nil
-        for child in firstLevelDirectories(of: roots.xcodeDerivedData, category: .xcodeDerivedData, collector: collector) {
-            let isLink = isSymbolicLink(child)
-            collector.items.append(makeItem(url: child, category: .xcodeDerivedData, isSymbolicLink: isLink, now: now, mounts: mounts, runningApp: isLink ? nil : xcode))
+    private func scanXcodeDerivedData(now: Date, mounts: MountedImageInfo, running: Set<String>, collector: Collector) async {
+        let budget = RootBudget(timeout: rootTimeout)
+        guard let entries = await enumerateFirstLevelEntries(roots.xcodeDerivedData, category: .xcodeDerivedData, budget: budget, collector: collector) else { return }
+        let items = await Self.runOffMain {
+            self.makeDirectoryItems(entries, category: .xcodeDerivedData, running: running, now: now, mounts: mounts)
         }
+        collector.items.append(contentsOf: items)
     }
 
     /// `~/Library/Caches/*` 一级子目录（不递归）；排除开发者缓存（Homebrew/SwiftPM/pip/npm 等）。
-    private func scanUserCaches(now: Date, mounts: MountedImageInfo, running: Set<String>, collector: Collector) {
-        for child in firstLevelDirectories(of: roots.userCaches, category: .userCaches, collector: collector) {
-            let name = child.lastPathComponent
-            guard Self.isIncludedCacheDirectory(name) else { continue }
-            let isLink = isSymbolicLink(child)
-            let runningApp = !isLink && running.contains(name) ? name : nil
-            collector.items.append(makeItem(url: child, category: .userCaches, isSymbolicLink: isLink, now: now, mounts: mounts, runningApp: runningApp))
+    private func scanUserCaches(now: Date, mounts: MountedImageInfo, running: Set<String>, collector: Collector) async {
+        let budget = RootBudget(timeout: rootTimeout)
+        guard let entries = await enumerateFirstLevelEntries(roots.userCaches, category: .userCaches, budget: budget, collector: collector) else { return }
+        let included = entries.filter { Self.isIncludedCacheDirectory($0.url.lastPathComponent) }
+        let items = await Self.runOffMain {
+            self.makeDirectoryItems(included, category: .userCaches, running: running, now: now, mounts: mounts)
+        }
+        collector.items.append(contentsOf: items)
+    }
+
+    /// 一级子目录（含符号链接，不递归）：`find` 列名 + `du -d 1` 量体积，两个子进程各有硬超时。
+    private func enumerateFirstLevelEntries(_ root: URL, category: DiskCleanupCategory, budget: RootBudget, collector: Collector) async -> [CacheEntry]? {
+        guard let remaining = budget.remaining() else {
+            collector.timeOut(category)
+            return nil
+        }
+        let listing: CommandResult
+        do {
+            listing = try await executor.run(.find, Self.firstLevelFindArguments(root: root), timeout: remaining)
+        } catch {
+            collector.deny(category, root.path)
+            return nil
+        }
+        if listing.timedOut {
+            collector.timeOut(category)
+            return nil
+        }
+        recordEnumerationFailure(listing, category: category, root: root, collector: collector)
+        let urls = Self.parseNULSeparatedPaths(listing.stdout).filter { !Self.isDenied(Self.canonicalPath(of: $0)) }
+        guard !urls.isEmpty else { return [] }
+
+        // 体积用独立的 `du` 预算：57 GB 的 Caches 需 40s+，超时则保留条目、体积标记为未测（不拖死扫描）。
+        let sizing = RootBudget(timeout: sizingTimeout)
+        guard let sizingBudget = sizing.remaining() else {
+            collector.markUnsized(category)
+            return urls.map { CacheEntry(url: $0, allocatedBytes: nil) }
+        }
+        do {
+            let result = try await executor.run(.du, Self.duArguments(root: root), timeout: sizingBudget)
+            if result.timedOut {
+                // du 是流式输出：被 kill 前已完成的子目录仍带真实体积。
+                collector.markUnsized(category)
+                let partial = Self.parseDuSizes(result.stdout, root: root)
+                return urls.map { CacheEntry(url: $0, allocatedBytes: partial[Self.canonicalPath(of: $0)]) }
+            }
+            recordEnumerationFailure(result, category: category, root: root, collector: collector)
+            let sizes = Self.parseDuSizes(result.stdout, root: root)
+            return urls.map { CacheEntry(url: $0, allocatedBytes: sizes[Self.canonicalPath(of: $0)]) }
+        } catch {
+            collector.markUnsized(category)
+            return urls.map { CacheEntry(url: $0, allocatedBytes: nil) }
         }
     }
 
-    /// 一级子目录（不递归、不解引用符号链接）；读取失败记为「需完全磁盘访问」。
-    private func firstLevelDirectories(of root: URL, category: DiskCleanupCategory, collector: Collector) -> [URL] {
-        do {
-            let children = try fileManager.contentsOfDirectory(
-                at: root,
-                includingPropertiesForKeys: Self.itemKeys,
-                options: [.skipsHiddenFiles, .skipsPackageDescendants]
-            )
-            return children
-                .filter { url in
-                    let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-                    // 符号链接单独作为「已跳过」项列出，而不是静默消失（J.4）。
-                    return values?.isSymbolicLink == true || values?.isDirectory == true
+    private func recordEnumerationFailure(_ result: CommandResult, category: DiskCleanupCategory, root: URL, collector: Collector) {
+        guard result.exitCode != 0 else { return }
+        let stderr = result.stderr
+        if stderr.localizedCaseInsensitiveContains("permission denied")
+            || stderr.localizedCaseInsensitiveContains("operation not permitted") {
+            collector.deny(category, root.path)
+        }
+        // 目录不存在等其他非零退出：静默跳过（既不是权限问题也不是超时）。
+    }
+
+    private struct InstallerOutcome: Sendable {
+        let items: [DiskCleanupItem]
+        let deniedPaths: [String]
+    }
+
+    private func makeInstallerItems(_ urls: [URL], category: DiskCleanupCategory, now: Date, mounts: MountedImageInfo) -> InstallerOutcome {
+        var items: [DiskCleanupItem] = []
+        var denied: [String] = []
+        items.reserveCapacity(urls.count)
+        for url in urls {
+            guard !Self.isDenied(Self.canonicalPath(of: url)) else { continue }
+            guard let values = try? url.resourceValues(forKeys: Set(Self.itemKeys)) else {
+                denied.append(url.path)
+                items.append(unreadableItem(url: url, category: category))
+                continue
+            }
+            if values.isSymbolicLink == true {
+                items.append(makeItem(url: url, category: category, isSymbolicLink: true, now: now, mounts: mounts, runningApp: nil))
+                continue
+            }
+            guard values.isDirectory != true else { continue }
+            items.append(makeItem(url: url, category: category, isSymbolicLink: false, now: now, mounts: mounts, runningApp: nil, values: values))
+        }
+        return InstallerOutcome(items: items, deniedPaths: denied)
+    }
+
+    private func makeDirectoryItems(_ entries: [CacheEntry], category: DiskCleanupCategory, running: Set<String>, now: Date, mounts: MountedImageInfo) -> [DiskCleanupItem] {
+        entries.map { entry in
+            let isLink = isSymbolicLink(entry.url)
+            var runningApp: String?
+            if !isLink {
+                switch category {
+                case .xcodeDerivedData:
+                    runningApp = running.contains("com.apple.dt.Xcode") ? "Xcode" : nil
+                case .userCaches:
+                    let name = entry.url.lastPathComponent
+                    runningApp = running.contains(name) ? name : nil
+                default:
+                    runningApp = nil
                 }
-                .filter { !Self.isDenied(Self.canonicalPath(of: $0)) }
-                .sorted { $0.lastPathComponent < $1.lastPathComponent }
-        } catch {
-            // 目录不存在 = 正常（未装 Xcode / 无缓存）；存在但读不了 = 需 FDA。
-            if fileManager.fileExists(atPath: root.path) { collector.deny(category, root.path) }
-            return []
+            }
+            let sizeOverride = entry.allocatedBytes.map { (logical: $0, allocated: $0) }
+            return makeItem(url: entry.url, category: category, isSymbolicLink: isLink, now: now, mounts: mounts, runningApp: runningApp, sizeOverride: sizeOverride)
         }
     }
 
     private func isSymbolicLink(_ url: URL) -> Bool {
         (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink ?? false
+    }
+
+    // MARK: 子进程参数与解析（纯函数，可单测）
+
+    /// 安装包枚举的最大深度（`find -maxdepth`）。深于此的安装包不再纳入，避免遍历整棵目录树。
+    public static let installerMaxDepth = 4
+
+    /// 固定参数、无 shell、绝对 root：`( -type f -o -type l )` 保留符号链接供 UI 标「跳过」。
+    static func installerFindArguments(root: URL) -> [String] {
+        var args = ["-x", root.standardizedFileURL.path, "-maxdepth", "\(installerMaxDepth)"]
+        args.append(contentsOf: ["(", "-type", "f", "-o", "-type", "l", ")"])
+        args.append("(")
+        for (index, ext) in installerExtensions.sorted().enumerated() {
+            if index > 0 { args.append("-o") }
+            args.append(contentsOf: ["-name", "*." + ext])
+        }
+        args.append(")")
+        args.append("-print0")
+        return args
+    }
+
+    static func firstLevelFindArguments(root: URL) -> [String] {
+        ["-x", root.standardizedFileURL.path, "-maxdepth", "1", "-mindepth", "1", "(", "-type", "d", "-o", "-type", "l", ")", "-print0"]
+    }
+
+    static func duArguments(root: URL) -> [String] {
+        ["-d", "1", "-k", root.standardizedFileURL.path]
+    }
+
+    /// `find -print0`：NUL 分隔的绝对路径。
+    static func parseNULSeparatedPaths(_ output: String) -> [URL] {
+        output.split(separator: "\0", omittingEmptySubsequences: true)
+            .map { URL(fileURLWithPath: String($0)) }
+    }
+
+    /// `du -d 1 -k`：`<KB>\t<绝对路径>`；只保留 root 的直接子项（root 自身那行丢弃）。
+    static func parseDuSizes(_ output: String, root: URL) -> [String: UInt64] {
+        let rootPath = canonicalPath(of: root)
+        var sizes: [String: UInt64] = [:]
+        for line in output.split(separator: "\n") {
+            guard let tab = line.firstIndex(of: "\t"), let kilobytes = UInt64(line[..<tab]) else { continue }
+            let path = String(line[line.index(after: tab)...])
+            guard path.hasPrefix(rootPath + "/") else { continue }
+            sizes[canonicalPath(of: URL(fileURLWithPath: path))] = kilobytes * 1_024
+        }
+        return sizes
     }
 
     private func makeItem(
@@ -317,14 +487,22 @@ public final class DiskCleanupService: @unchecked Sendable {
         now: Date,
         mounts: MountedImageInfo,
         runningApp: String?,
-        values: URLResourceValues? = nil
+        values: URLResourceValues? = nil,
+        sizeOverride: (logical: UInt64, allocated: UInt64)? = nil
     ) -> DiskCleanupItem {
         let values = values ?? (try? url.resourceValues(forKeys: Set(Self.itemKeys)))
         let canonical = Self.canonicalPath(of: url)
         let modified = values?.contentModificationDate
-        let isDirectory = values?.isDirectory ?? false
         // 符号链接不计子项体积：不跟随、不 stat 目标。
-        let size = isSymbolicLink ? (logical: UInt64(0), allocated: UInt64(0)) : measure(url, isDirectory: isDirectory)
+        // 目录体积由 `du` 预测量（递归 FileManager 遍历会被卡住的目录拖死）；未测到则记 0 并标记 unsized。
+        let size: (logical: UInt64, allocated: UInt64)
+        if isSymbolicLink {
+            size = (0, 0)
+        } else if let sizeOverride {
+            size = sizeOverride
+        } else {
+            size = fileSizes(url)
+        }
         let isMounted = !isSymbolicLink
             && Self.imageExtensions.contains(url.pathExtension.lowercased())
             && mounts.isMounted(canonicalPath: canonical, fileName: url.lastPathComponent)
@@ -360,31 +538,11 @@ public final class DiskCleanupService: @unchecked Sendable {
         )
     }
 
-    /// 逻辑/分配大小。目录递归合计；不进入符号链接，不计特殊文件。
-    private func measure(_ url: URL, isDirectory: Bool) -> (logical: UInt64, allocated: UInt64) {
-        let keys: [URLResourceKey] = [.isSymbolicLinkKey, .isRegularFileKey, .fileSizeKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey]
-        if !isDirectory {
-            guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return (0, 0) }
-            return Self.byteSizes(values)
-        }
-        var logical: UInt64 = 0
-        var allocated: UInt64 = 0
-        // 度量阶段包含隐藏文件与 bundle 内部（只读；删的是整个目录，不能少算）。
-        guard let enumerator = fileManager.enumerator(at: url, includingPropertiesForKeys: keys, options: [], errorHandler: { _, _ in true }) else {
-            return (0, 0)
-        }
-        for case let child as URL in enumerator {
-            guard let values = try? child.resourceValues(forKeys: Set(keys)) else { continue }
-            if values.isSymbolicLink == true {
-                enumerator.skipDescendants()
-                continue
-            }
-            guard values.isRegularFile == true else { continue }
-            let size = Self.byteSizes(values)
-            logical &+= size.logical
-            allocated &+= size.allocated
-        }
-        return (logical, allocated)
+    /// 单文件逻辑/分配大小。目录体积改由 `du` 子进程预测量（原递归遍历会被卡住的目录无限阻塞）。
+    private func fileSizes(_ url: URL) -> (logical: UInt64, allocated: UInt64) {
+        let keys: [URLResourceKey] = [.fileSizeKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey]
+        guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return (0, 0) }
+        return Self.byteSizes(values)
     }
 
     private static func byteSizes(_ values: URLResourceValues) -> (logical: UInt64, allocated: UInt64) {

@@ -28,6 +28,10 @@ public enum SystemTool: String, Sendable, CaseIterable, Hashable {
     case mv = "/bin/mv"
     /// 只读：磁盘清理的挂载映像检测（`hdiutil info -plist`）。不进提权白名单。
     case hdiutil = "/usr/bin/hdiutil"
+    /// 只读：磁盘清理的有界目录枚举（固定参数、无 shell；卡住的目录由超时 kill）。不进提权白名单。
+    case find = "/usr/bin/find"
+    /// 只读：一级子目录体积（`du -d 1 -k`）。不进提权白名单。
+    case du = "/usr/bin/du"
     /// 仅用于命令执行器的超时回归测试，不参与任何业务逻辑。
     case sleep = "/bin/sleep"
 

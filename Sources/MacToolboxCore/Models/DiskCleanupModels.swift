@@ -137,13 +137,28 @@ public struct DiskCleanupScanResult: Sendable, Equatable {
     /// 被拒的类别（UI 在对应分类行内提示「需完全磁盘访问权限 · 去设置」）。
     public let deniedCategories: [DiskCleanupCategory]
     public let mountDetectionDegraded: Bool
+    /// 枚举超时被整类跳过的类别（UI 显示「扫描超时，已跳过 X」）。
+    /// 每个 root 的枚举在独立子进程里跑并有硬超时，卡住的目录（如 open 层阻塞的 `~/Downloads`）不会拖死整次扫描。
+    public let timedOutCategories: [DiskCleanupCategory]
+    /// 条目已列出但体积未能测完的类别（`du` 超时）：条目仍可选择，体积显示为 0/部分值。
+    public let unsizedCategories: [DiskCleanupCategory]
 
-    public init(items: [DiskCleanupItem], scannedAt: Date, inaccessiblePaths: [String] = [], deniedCategories: [DiskCleanupCategory] = [], mountDetectionDegraded: Bool = false) {
+    public init(
+        items: [DiskCleanupItem],
+        scannedAt: Date,
+        inaccessiblePaths: [String] = [],
+        deniedCategories: [DiskCleanupCategory] = [],
+        mountDetectionDegraded: Bool = false,
+        timedOutCategories: [DiskCleanupCategory] = [],
+        unsizedCategories: [DiskCleanupCategory] = []
+    ) {
         self.items = items
         self.scannedAt = scannedAt
         self.inaccessiblePaths = inaccessiblePaths
         self.deniedCategories = deniedCategories
         self.mountDetectionDegraded = mountDetectionDegraded
+        self.timedOutCategories = timedOutCategories
+        self.unsizedCategories = unsizedCategories
     }
 
     /// 可勾选项的分配大小合计（≈ 移入废纸篓后可回收量；同卷仍需清空废纸篓才真正释放）。
