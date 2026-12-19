@@ -267,6 +267,8 @@ struct SBCheckbox: View {
     let isOn: Bool
     var help: String? = nil
     var isEnabled: Bool = true
+    /// 表格里的复选框只画方框；`title` 仍作为无障碍标签。
+    var showLabel: Bool = true
     let onChange: (Bool) -> Void
     @Environment(\.colorScheme) private var scheme
 
@@ -288,11 +290,13 @@ struct SBCheckbox: View {
                     }
                 }
                 .frame(width: 16, height: 16)
-                Text(title)
-                    .font(SBFont.body)
-                    .foregroundStyle(isEnabled ? SBColor.text.primary : SBColor.text.disabled)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                if showLabel {
+                    Text(title)
+                        .font(SBFont.body)
+                        .foregroundStyle(isEnabled ? SBColor.text.primary : SBColor.text.disabled)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .contentShape(Rectangle())
         }
