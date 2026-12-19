@@ -26,6 +26,7 @@
 | [docs/visual-review-checklist.md](docs/visual-review-checklist.md) | Gemini 视觉评审清单：8 页 + 4 浮层 + 跨页一致性共 28 条逐项判据 |
 | [docs/visual-audit/MANIFEST.md](docs/visual-audit/MANIFEST.md) | 视觉评审证据包索引：20 张真实截图、尺寸/sha256/来源/构建标签、逐图 UX 观察点、5 类证据缺口 |
 | [docs/2026-12-19-sysbox-gemini-visual-review.md](docs/2026-12-19-sysbox-gemini-visual-review.md) | Gemini 对 10 张 UI 截图的逐屏视觉/UX 评审：内部代号、PID 格式、磁盘/接口数据可信度、重复控件、检查器裁切等待复核项 |
+| [docs/2026-12-19-sysbox-gemini-visual-review-2.md](docs/2026-12-19-sysbox-gemini-visual-review-2.md) | Gemini 第二轮视觉评审：设置页内部说明泄漏、菜单栏单位换行、Toast 堆叠重叠、命令面板占位/分组、确认 Sheet 与深色证据缺口 |
 | [docs/2026-12-19-sysbox-feature-refinement.md](docs/2026-12-19-sysbox-feature-refinement.md) | SysBox 功能细化增量 PRD（Gemini 四轮沟通）：45 条模块缺口清单、13 维交互规格框架与 6 个共性模式、自我批判 21 项与砍项、最终 14 条可落地改动（P0×4/P1×7/P2×3）含验收总表与 3 批实施顺序 |
 
 ## Gemini 对话索引
