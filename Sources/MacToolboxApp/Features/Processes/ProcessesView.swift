@@ -97,23 +97,23 @@ struct ProcessesView: View {
         let owned = store.processSummary.currentUserCount
         return VStack(spacing: 0) {
             filterBar(rows: rows, ownedCount: owned, highCount: highCPUCount)
-            // 检查器改为右侧浮层：不再让 `.inspector` 撑宽 NavigationSplitView，
-            // 避免 1180 / 960 下整窗横向溢出（Gemini P0 + Ponytail 复核）。
-            GeometryReader { geo in
-                let reserve: CGFloat = (inspectorShown && geo.size.width >= 860) ? 344 : 0
-                ZStack(alignment: .topTrailing) {
-                    tableContainer(rows: pageRows)
-                        .padding(.trailing, reserve)
-                    if inspectorShown {
-                        inspectorColumn
-                            .transition(reduceMotion ? .opacity : .move(edge: .trailing))
-                            .zIndex(5)
-                    }
+            // 抽屉是覆盖层：不参与宽度分配、不挤压主表（UI-REDESIGN §4 / 设计复核 P1-01）。
+            ZStack(alignment: .topTrailing) {
+                tableContainer(rows: pageRows)
+                if inspectorShown {
+                    // 轻遮罩：只拦截点击关闭，不做视觉压暗（与启动项页一致）。
+                    Color.black.opacity(0.05)
+                        .onTapGesture { inspectorShown = false }
+                        .transition(.opacity)
+                    inspectorColumn
+                        .padding(8)
+                        .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
+                        .zIndex(2)
                 }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: inspectorShown)
             }
-                .padding(.horizontal, SBSpace.s6)
-                .padding(.bottom, SBSpace.s3)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: inspectorShown)
+            .padding(.horizontal, SBSpace.s6)
+            .padding(.bottom, SBSpace.s3)
             Text("当前为扁平进程列表；按应用分组聚合将在后续版本提供。")
                 .font(SBFont.caption)
                 .foregroundStyle(SBColor.text.tertiary)
@@ -256,7 +256,6 @@ struct ProcessesView: View {
                                 networkAvailable: store.perProcessNetwork.isAvailable,
                                 highlighted: highlightPID == sample.pid,
                                 showsDivider: index < pageRows.count - 1,
-                                compact: compactColumns,
                                 wide: wideColumns,
                                 cpuBasis: store.cpuBasis,
                                 logicalCPUCount: store.logicalCPUCount
@@ -323,24 +322,21 @@ struct ProcessesView: View {
         store.processNetworkRates[pid]
     }
 
-    /// 列分层：名称 + 应用 + PID + CPU + 内存 为必守列（≥ 800 pt）；
+    /// 列分层：名称 + PID + 应用 + CPU + 内存 常显（应用列是 v0.6 的必守列，抽屉打开也不隐藏）；
     /// 架构 / 网络 / 用户 仅在 ≥ 1040 pt 的宽表出现，否则名称列会被挤成省略号。
-    private var compactColumns: Bool { inspectorShown || tableWidth < 800 }
-    private var wideColumns: Bool { !inspectorShown && tableWidth >= 1040 }
+    private var wideColumns: Bool { tableWidth >= 1040 }
 
     private var headerRow: some View {
         HStack(spacing: 0) {
+            // 应用列放首列：抽屉是右侧覆盖层，首列在 1180/960 都不会被遮住（规范 §5 允许）。
+            Text("应用")
+                .font(SBFont.captionMedium)
+                .foregroundStyle(SBColor.text.secondary)
+                .frame(width: 156, alignment: .leading)
+                .help("进程所属应用：App 名优先，取不到时回退可执行名")
             sortHeader("名称", key: .name, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             sortHeader("PID", key: .pid, alignment: .trailing).frame(width: 56)
-            if !compactColumns {
-                Text("应用")
-                    .font(SBFont.captionMedium)
-                    .foregroundStyle(SBColor.text.secondary)
-                    .frame(width: 156, alignment: .leading)
-                    .padding(.leading, 12)
-                    .help("进程所属应用：App 名优先，取不到时回退可执行名")
-            }
             sortHeader(store.cpuBasis == .perCore ? "CPU % · 单核" : "CPU % · 整机", key: .cpu, alignment: .trailing)
                 .frame(width: 96)
                 .help("当前口径：\(store.cpuBasis.displayName)")
@@ -467,10 +463,10 @@ struct ProcessesView: View {
             .frame(width: 344)
             .frame(maxHeight: .infinity, alignment: .top)
             .background(SBColor.bg.surface)
-            .overlay(alignment: .leading) {
-                Rectangle().fill(SBColor.border.hairline).frame(width: 1)
-            }
-            .shadow(color: Color.black.opacity(0.16), radius: 18, x: -6, y: 0)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(SBColor.border.hairline, lineWidth: 1))
+            .shadow(color: Color.black.opacity(0.18), radius: 24, x: -6, y: 0)
     }
 
     @ViewBuilder private var inspector: some View {
@@ -539,6 +535,8 @@ struct ProcessesView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)   // Esc 关闭（与启动项抽屉一致）
+            .help("关闭（Esc）")
             .accessibilityLabel("关闭检查器")
         }
         .padding(SBSpace.s5)
@@ -835,7 +833,6 @@ struct ProcessRow: View {
     let networkAvailable: Bool
     let highlighted: Bool
     let showsDivider: Bool
-    var compact: Bool = false
     var wide: Bool = false
     var cpuBasis: CPUBasis = .perCore
     var logicalCPUCount: Int = max(1, ProcessInfo.processInfo.activeProcessorCount)
@@ -849,6 +846,15 @@ struct ProcessRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 0) {
+                // 应用列常显且位于首列：右侧抽屉覆盖时仍可见（核心层 appDisplayName = appName ?? name）。
+                Text(sample.appDisplayName)
+                    .font(SBFont.body)
+                    .foregroundStyle(SBColor.text.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(width: 156, alignment: .leading)
+                    .help("应用：\(sample.appDisplayName)\n可执行：\(sample.name)")
+
                 // 名称
                 HStack(spacing: 6) {
                     if isSelected {
@@ -883,19 +889,6 @@ struct ProcessRow: View {
                     .font(SBFont.monoS)
                     .foregroundStyle(SBColor.text.secondary)
                     .frame(width: 56, alignment: .trailing)
-
-                // 应用（检查器打开 / 表格变窄时隐藏，保证名称列可读）
-                if !compact {
-                    // 核心层 `appDisplayName` = appName ?? name（取不到 GUI 应用名时回退可执行名）。
-                    Text(sample.appDisplayName)
-                        .font(SBFont.body)
-                        .foregroundStyle(SBColor.text.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .frame(width: 156, alignment: .leading)
-                        .padding(.leading, 12)
-                        .help("应用：\(sample.appDisplayName)\n可执行：\(sample.name)")
-                }
 
                 // CPU%：mini 条形背景 + 等宽数字（固定宽度推算比例，避免每行 GeometryReader 触发布局）
                 let cpu = sample.cpuPercent(basis: cpuBasis, logicalCPUCount: logicalCPUCount)

@@ -834,7 +834,7 @@ struct LaunchItemsView: View {
             impacts: impacts,
             requiresAdmin: plan.admin > 0,
             confirmCheckTitle: "我已了解，plist 将移入废纸篓（可从废纸篓恢复）",
-            confirmTitle: "移入废纸篓…",
+            confirmTitle: "移入废纸篓",
             destructive: true,
             onConfirm: { [store] in
                 let result = await store.deleteLaunchItems(targets, confirmed: true)
