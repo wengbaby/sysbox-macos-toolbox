@@ -23,6 +23,8 @@
 | [docs/qa-rerun-report.md](docs/qa-rerun-report.md) | 复验报告（Workbuddy QA Edward）：D-01 性能总览 mean 2.65%、进程 4.83%、遮挡 0.03%、footprint 111MB；D-02/D-03/D-04/D-05/D-06/D-07 关闭；Release Gate 解除 |
 | [docs/design-review.md](docs/design-review.md) | 设计验收走查（Workbuddy UI Designer）：品牌/颜色/字体/间距/对比度/动效证据，结论有条件通过，P0=0、5 项 P1（状态行截断、主按钮过载、来源分段溢出、页内状态丢失、证据索引） |
 | [docs/design-review-rerun.md](docs/design-review-rerun.md) | 设计复核（Workbuddy UI Designer）：P1 全部关闭，设计验收通过；保留 6 项 P2（文案省略号、滚动位置表述、截图归档、深色重截等） |
+| [docs/visual-review-checklist.md](docs/visual-review-checklist.md) | Gemini 视觉评审清单：8 页 + 4 浮层 + 跨页一致性共 28 条逐项判据 |
+| [docs/visual-audit/MANIFEST.md](docs/visual-audit/MANIFEST.md) | 视觉评审证据包索引：20 张真实截图、尺寸/sha256/来源/构建标签、逐图 UX 观察点、5 类证据缺口 |
 
 ## Gemini 对话索引
 | 日期(UTC+8) | 模式 | 档位 | 主题 | 会话链接 | 产出 |
