@@ -57,10 +57,63 @@ public enum PermissionService {
     public static func snapshot(locationAuthorization: LocationAuthorizationState) -> PermissionSnapshot {
         PermissionSnapshot(
             isAdminUser: isAdminUser(),
-            adminHelperStatus: "未安装（过渡态：使用系统授权对话框）",
+            adminHelperStatus: "系统授权对话框模式 · 未部署持久化 Helper",
             locationAuthorization: locationAuthorization,
             fullDiskAccess: fullDiskAccessState(),
             updatedAt: Date()
+        )
+    }
+
+    // MARK: - 管理员助手状态中心（只读自检）
+
+    /// 当前可执行文件路径（`codesign` 的检查目标）。
+    public static var runningExecutableURL: URL? {
+        Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments.first ?? "")
+    }
+
+    /// 纯函数：从 `codesign -dv --verbose=2` 的输出判定签名档位（ad-hoc 无 Authority 行，须先判）。
+    public static func parseSigningProfile(_ output: String) -> SigningProfile {
+        if output.contains("Signature=adhoc") || output.contains("(adhoc)") { return .adHocLocal }
+        if output.contains("Authority=Developer ID Application")
+            || output.contains("Authority=Developer ID Installer")
+            || output.contains("Authority=Apple Development") {
+            return .developerID
+        }
+        return .unknown
+    }
+
+    /// `codesign -dv` 只读自检（不校验、不修改二进制）。失败一律 `.unknown`，不阻塞状态页。
+    public static func signingProfile(
+        of url: URL? = nil,
+        executor: any SystemCommandExecuting = SafeProcessRunner.shared
+    ) async -> SigningProfile {
+        guard let target = url ?? runningExecutableURL,
+              FileManager.default.fileExists(atPath: target.path) else { return .unknown }
+        do {
+            let result = try await executor.run(.codesign, ["-dv", "--verbose=2", target.path], timeout: 8)
+            return parseSigningProfile(result.combinedOutput)
+        } catch {
+            return .unknown
+        }
+    }
+
+    /// 管理员助手状态中心数据：账户是否管理员 / 签名档位 / FDA / 授权模式。纯只读。
+    public static func privilegeHealth(
+        locationAuthorization: LocationAuthorizationState,
+        executor: any SystemCommandExecuting = SafeProcessRunner.shared
+    ) async -> PrivilegeHealthReport {
+        let profile = await signingProfile(executor: executor)
+        let helperMode: HelperMode = profile == .developerID
+            ? .dialogOnly(reason: "v0.8 未打包特权助手；具备 Developer ID 后可在 PrivilegeChannel 下升级")
+            : .dialogOnly(reason: "SwiftPM ad-hoc 本地签名，CDHash 每次重编译都会变化，无法建立稳定 Team ID 信任锚点")
+        return PrivilegeHealthReport(
+            checkedAt: Date(),
+            isAdminUser: isAdminUser(),
+            signingProfile: profile,
+            locationStatus: locationAuthorization,
+            fullDiskAccess: fullDiskAccessState(),
+            helperMode: helperMode,
+            authorizationMode: .systemAuthorizationDialog
         )
     }
 }

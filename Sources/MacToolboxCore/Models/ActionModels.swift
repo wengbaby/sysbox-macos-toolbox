@@ -113,7 +113,7 @@ public struct PermissionSnapshot: Sendable, Equatable {
     public var fullDiskAccess: FullDiskAccessState
     public var updatedAt: Date
 
-    public init(isAdminUser: Bool = false, adminHelperStatus: String = "未安装（过渡态：使用系统授权对话框）", locationAuthorization: LocationAuthorizationState = .notDetermined, fullDiskAccess: FullDiskAccessState = .unknown, updatedAt: Date = Date()) {
+    public init(isAdminUser: Bool = false, adminHelperStatus: String = "系统授权对话框模式 · 未部署持久化 Helper", locationAuthorization: LocationAuthorizationState = .notDetermined, fullDiskAccess: FullDiskAccessState = .unknown, updatedAt: Date = Date()) {
         self.isAdminUser = isAdminUser
         self.adminHelperStatus = adminHelperStatus
         self.locationAuthorization = locationAuthorization

@@ -81,7 +81,8 @@ public final class SystemCPUReader: @unchecked Sendable {
     }
 }
 
-/// 系统内存：`host_statistics64(HOST_VM_INFO64)` → used = active + wired + compressor。
+/// 系统内存：`host_statistics64(HOST_VM_INFO64)` → used = App + Wired + Compressed
+/// （App = `internal − purgeable`，与「活动监视器」同口径）。
 public final class SystemMemoryReader: @unchecked Sendable {
     public init() {}
 
@@ -107,20 +108,21 @@ public final class SystemMemoryReader: @unchecked Sendable {
     }
 
     /// 纯函数：按 pageSize 换算各页计数，口径与总览/菜单栏展示保持一致。
+    /// 页大小必须由调用方传入 `host_page_size` 的实测值（Apple Silicon 为 16384；写死 4 KiB 会差 4 倍）。
     public static func sample(from stats: vm_statistics64, pageSize: Int64, totalBytes: Int64, swapUsedBytes: Int64? = nil, sampledAt: Date) -> SystemMemorySample {
-        let active = Int64(stats.active_count) * pageSize
-        let wired = Int64(stats.wire_count) * pageSize
-        let compressed = Int64(stats.compressor_page_count) * pageSize
-        let free = Int64(stats.free_count) * pageSize
-        let inactive = Int64(stats.inactive_count) * pageSize
+        // 先升到 Int64 再乘，避免 natural_t(UInt32) 页数 × 页大小溢出。
+        func bytes(_ pages: Int64) -> Int64 { pages * pageSize }
+        // 防下溢：purgeable 理论上是 internal 的子集，但两个字段非原子读取时可能瞬时反超。
+        let appPages = max(0, Int64(stats.internal_page_count) - Int64(stats.purgeable_count))
         return SystemMemorySample(
-            usedBytes: active + wired + compressed,
             totalBytes: totalBytes,
-            activeBytes: active,
-            wiredBytes: wired,
-            compressedBytes: compressed,
-            freeBytes: free,
-            inactiveBytes: inactive,
+            appBytes: bytes(appPages),
+            wiredBytes: bytes(Int64(stats.wire_count)),
+            compressedBytes: bytes(Int64(stats.compressor_page_count)),
+            cachedFilesBytes: bytes(Int64(stats.external_page_count) + Int64(stats.purgeable_count)),
+            freeBytes: bytes(Int64(stats.free_count)),
+            activeBytes: bytes(Int64(stats.active_count)),
+            inactiveBytes: bytes(Int64(stats.inactive_count)),
             swapUsedBytes: swapUsedBytes,
             pageSize: pageSize,
             sampledAt: sampledAt

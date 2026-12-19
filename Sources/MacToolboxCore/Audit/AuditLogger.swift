@@ -34,14 +34,21 @@ public struct AuditEntry: Codable, Sendable, Equatable, Identifiable {
     public let timestamp: Date
     public let module: String
     public let action: String
+    /// 列表展示用的截断目标（≤240）。
     public let target: String
     public let result: AuditResult
     public let rollbackState: AuditRollbackState
     public let privilegeLevel: PrivilegeLevel
     public let authorizationMethod: AuthorizationMethod
     public let detail: String?
+    /// 完整目标路径（详情展开/核对用，不再截断到 240）。旧日志为 nil。
+    public let fullTargetPath: String?
+    /// 移入废纸篓后的路径，供 Finder「放回原处」核对；仅磁盘清理条目有值。
+    public let trashedURLPath: String?
+    /// 该操作耗时（毫秒）；旧日志与未计时路径为 nil。
+    public let durationMs: Int?
 
-    public init(id: UUID = UUID(), timestamp: Date = Date(), module: String, action: String, target: String, result: AuditResult, rollbackState: AuditRollbackState = .notApplicable, privilegeLevel: PrivilegeLevel = .L1, authorizationMethod: AuthorizationMethod = .userPreconfirmation, detail: String? = nil) {
+    public init(id: UUID = UUID(), timestamp: Date = Date(), module: String, action: String, target: String, result: AuditResult, rollbackState: AuditRollbackState = .notApplicable, privilegeLevel: PrivilegeLevel = .L1, authorizationMethod: AuthorizationMethod = .userPreconfirmation, detail: String? = nil, fullTargetPath: String? = nil, trashedURLPath: String? = nil, durationMs: Int? = nil) {
         self.id = id
         self.timestamp = timestamp
         self.module = module
@@ -52,6 +59,9 @@ public struct AuditEntry: Codable, Sendable, Equatable, Identifiable {
         self.privilegeLevel = privilegeLevel
         self.authorizationMethod = authorizationMethod
         self.detail = detail.map { InputValidator.sanitizeForLog($0, maxLength: 300) }
+        self.fullTargetPath = fullTargetPath.map { InputValidator.sanitizeForLog($0, maxLength: 1024) }
+        self.trashedURLPath = trashedURLPath.map { InputValidator.sanitizeForLog($0, maxLength: 1024) }
+        self.durationMs = durationMs
     }
 }
 
@@ -78,7 +88,10 @@ public final class AuditLogger: ObservableObject {
         rollbackState: AuditRollbackState = .notApplicable,
         privilegeLevel: PrivilegeLevel = .L1,
         authorizationMethod: AuthorizationMethod = .userPreconfirmation,
-        detail: String? = nil
+        detail: String? = nil,
+        fullTargetPath: String? = nil,
+        trashedURLPath: String? = nil,
+        durationMs: Int? = nil
     ) {
         let entry = AuditEntry(
             module: module,
@@ -88,7 +101,10 @@ public final class AuditLogger: ObservableObject {
             rollbackState: rollbackState,
             privilegeLevel: privilegeLevel,
             authorizationMethod: authorizationMethod,
-            detail: detail
+            detail: detail,
+            fullTargetPath: fullTargetPath,
+            trashedURLPath: trashedURLPath,
+            durationMs: durationMs
         )
         entries.append(entry)
         if entries.count > maxEntries {

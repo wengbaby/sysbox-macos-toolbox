@@ -68,8 +68,20 @@ final class SystemCPUTests: XCTestCase {
 
 final class SystemMemoryTests: XCTestCase {
 
-    private func stats(active: UInt32, wired: UInt32, compressed: UInt32, free: UInt32, inactive: UInt32) -> vm_statistics64 {
+    private func stats(
+        internalPages: UInt32 = 0,
+        purgeable: UInt32 = 0,
+        external: UInt32 = 0,
+        active: UInt32 = 0,
+        wired: UInt32 = 0,
+        compressed: UInt32 = 0,
+        free: UInt32 = 0,
+        inactive: UInt32 = 0
+    ) -> vm_statistics64 {
         var stats = vm_statistics64()
+        stats.internal_page_count = internalPages
+        stats.purgeable_count = purgeable
+        stats.external_page_count = external
         stats.active_count = active
         stats.wire_count = wired
         stats.compressor_page_count = compressed
@@ -78,26 +90,69 @@ final class SystemMemoryTests: XCTestCase {
         return stats
     }
 
-    func testUsedEqualsActiveWiredCompressed() {
+    func testUsedEqualsAppPlusWiredPlusCompressed() {
+        // internal 100 − purgeable 20 = App 80 页；wired 50；compressor 25。
         let sample = SystemMemoryReader.sample(
-            from: stats(active: 100, wired: 50, compressed: 25, free: 800, inactive: 25),
+            from: stats(internalPages: 100, purgeable: 20, external: 300, active: 130, wired: 50, compressed: 25, free: 800, inactive: 25),
             pageSize: 16_384,
             totalBytes: 16_384 * 1_000,
             swapUsedBytes: 42,
             sampledAt: Date()
         )
-        XCTAssertEqual(sample.activeBytes, 100 * 16_384)
+        XCTAssertEqual(sample.appBytes, 80 * 16_384)
         XCTAssertEqual(sample.wiredBytes, 50 * 16_384)
         XCTAssertEqual(sample.compressedBytes, 25 * 16_384)
-        XCTAssertEqual(sample.usedBytes, 175 * 16_384, "口径必须是 active + wired + compressor，不是 RSS 求和")
+        XCTAssertEqual(sample.usedBytes, 155 * 16_384, "主值口径必须是 App + 联动 + 压缩（活动监视器），不是 active + wired + compressor")
+        XCTAssertEqual(sample.cachedFilesBytes, 320 * 16_384, "已缓存文件 = (external + purgeable)，只作详情参考")
+        // 兼容字段仍在，但不参与主值。
+        XCTAssertEqual(sample.activeBytes, 130 * 16_384)
         XCTAssertEqual(sample.freeBytes, 800 * 16_384)
         XCTAssertEqual(sample.inactiveBytes, 25 * 16_384)
         XCTAssertEqual(sample.swapUsedBytes, 42)
-        XCTAssertEqual(sample.usedFraction, 0.175, accuracy: 0.0001)
+        XCTAssertEqual(sample.usedFraction, 0.155, accuracy: 0.0001)
+    }
+
+    func testPurgeableAboveInternalDoesNotUnderflow() {
+        // 非原子读取时 purgeable 可能瞬时超过 internal：App 必须钳到 0，不能变成巨大无符号值。
+        let sample = SystemMemoryReader.sample(
+            from: stats(internalPages: 10, purgeable: 4_000_000_000, wired: 7, compressed: 3, free: 1, inactive: 1),
+            pageSize: 16_384,
+            totalBytes: 96 * 1_073_741_824,
+            sampledAt: Date()
+        )
+        XCTAssertEqual(sample.appBytes, 0, "purgeable > internal 时 App 内存下溢保护为 0")
+        XCTAssertEqual(sample.usedBytes, 10 * 16_384)
+        XCTAssertGreaterThanOrEqual(sample.usedBytes, 0)
+        XCTAssertEqual(sample.cachedFilesBytes, (4_000_000_000 + 0) * 16_384)
+    }
+
+    func testPageSizeScalesLinearly() {
+        let stats = stats(internalPages: 4, purgeable: 1, external: 2, active: 4, wired: 2, compressed: 1, free: 10, inactive: 1)
+        let small = SystemMemoryReader.sample(from: stats, pageSize: 4_096, totalBytes: 1_000_000, sampledAt: Date())
+        let appleSilicon = SystemMemoryReader.sample(from: stats, pageSize: 16_384, totalBytes: 1_000_000, sampledAt: Date())
+        XCTAssertEqual(small.appBytes, 3 * 4_096)
+        XCTAssertEqual(appleSilicon.appBytes, 3 * 16_384, "M2 Max 页大小 16384：硬编码 4096 会差 4 倍")
+        XCTAssertEqual(appleSilicon.usedBytes, small.usedBytes * 4)
+    }
+
+    func testMemorySampleHealthDegradesAfterThreeFailures() {
+        var health = MemorySampleHealth()
+        XCTAssertFalse(health.isDegraded)
+        XCTAssertNil(health.statusText)
+        health.recordFailure()
+        health.recordFailure()
+        XCTAssertFalse(health.isDegraded, "连续 2 次失败仍保留上一帧，不进入降级态")
+        health.recordFailure()
+        XCTAssertTrue(health.isDegraded)
+        XCTAssertEqual(health.consecutiveFailures, 3)
+        XCTAssertEqual(health.statusText, "采样异常，正在重试")
+        health.reset()
+        XCTAssertFalse(health.isDegraded)
+        XCTAssertEqual(health.consecutiveFailures, 0)
     }
 
     func testUsedFractionIsZeroWithoutTotal() {
-        let sample = SystemMemoryReader.sample(from: stats(active: 1, wired: 1, compressed: 1, free: 1, inactive: 1), pageSize: 4_096, totalBytes: 0, sampledAt: Date())
+        let sample = SystemMemoryReader.sample(from: stats(internalPages: 1, wired: 1, compressed: 1), pageSize: 4_096, totalBytes: 0, sampledAt: Date())
         XCTAssertEqual(sample.usedFraction, 0)
     }
 
@@ -107,7 +162,9 @@ final class SystemMemoryTests: XCTestCase {
         XCTAssertGreaterThan(sample.totalBytes, 0)
         XCTAssertGreaterThan(sample.usedBytes, 0)
         XCTAssertLessThanOrEqual(sample.usedBytes, sample.totalBytes)
-        XCTAssertEqual(sample.usedBytes, sample.activeBytes + sample.wiredBytes + sample.compressedBytes)
+        XCTAssertEqual(sample.usedBytes, sample.appBytes + sample.wiredBytes + sample.compressedBytes)
+        XCTAssertGreaterThanOrEqual(sample.appBytes, 0)
+        XCTAssertGreaterThanOrEqual(sample.cachedFilesBytes, 0)
     }
 }
 

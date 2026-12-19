@@ -167,6 +167,8 @@ public final class ToolboxStore: ObservableObject {
     @Published public internal(set) var systemCPUSampledAt: Date?
     /// 系统物理内存（active + wired + compressor）。nil 表示尚未采样成功。
     @Published public internal(set) var systemMemory: SystemMemorySample?
+    /// 内存采样健康（连续失败计数）。保留上一帧，3 次后 UI 显示「采样异常」胶囊。
+    @Published public internal(set) var memorySampleHealth = MemorySampleHealth()
     @Published public internal(set) var sensors: SensorSnapshot = .unavailable(reason: "尚未采样")
 
     public var systemMemoryUsedBytes: Int64? { systemMemory?.usedBytes }
@@ -579,13 +581,19 @@ public final class ToolboxStore: ObservableObject {
         systemCPUSampledAt = sample.sampledAt
     }
 
-    /// 系统内存：used = active + wired + compressor。失败时保留上一次成功值（不发布 0）。
+    /// 系统内存：used = App + 联动 + 压缩。失败时保留上一次成功值（不发布 0），连续 3 次失败转降级态。
     public func refreshSystemMemory() {
         if isDemoMode {
+            memorySampleHealth = MemorySampleHealth()
             systemMemory = DemoDataProvider.systemMemory()
             return
         }
-        guard let sample = systemMemoryReader.sample() else { return }
+        guard let sample = systemMemoryReader.sample() else {
+            // 保留上一帧；连续 3 次失败后界面显示「采样异常，正在重试」。
+            memorySampleHealth.recordFailure()
+            return
+        }
+        if memorySampleHealth.consecutiveFailures != 0 { memorySampleHealth.reset() }
         systemMemory = sample
     }
 
@@ -698,6 +706,7 @@ public final class ToolboxStore: ObservableObject {
         systemCPUPercent = nil
         systemCPUSampledAt = nil
         systemMemory = nil
+        memorySampleHealth = MemorySampleHealth()
         sensors = .unavailable(reason: "尚未采样")
     }
 

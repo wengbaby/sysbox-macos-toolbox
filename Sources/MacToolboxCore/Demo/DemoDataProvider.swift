@@ -182,19 +182,17 @@ public enum DemoDataProvider {
         MemoryPressureInfo(pageSize: 16_384, freePages: 180_000, activePages: 2_200_000, inactivePages: 900_000, wiredPages: 320_000, compressedPages: 410_000, swapUsedBytes: 512 * 1024 * 1024, sampledAt: now)
     }
 
-    /// 演示用系统内存（与 `systemInfo().memoryBytes` 的 96 GB 口径一致）。
+    /// 演示用系统内存（与 `systemInfo().memoryBytes` 的 96 GB 口径一致；used = App + 联动 + 压缩）。
     public static func systemMemory() -> SystemMemorySample {
         let gib: Int64 = 1024 * 1024 * 1024
-        let active = 52 * gib
-        let wired = 20 * gib
-        let compressed = 14 * gib
         return SystemMemorySample(
-            usedBytes: active + wired + compressed,
             totalBytes: 96 * gib,
-            activeBytes: active,
-            wiredBytes: wired,
-            compressedBytes: compressed,
+            appBytes: 48 * gib,
+            wiredBytes: 20 * gib,
+            compressedBytes: 14 * gib,
+            cachedFilesBytes: 8 * gib,
             freeBytes: 4 * gib,
+            activeBytes: 52 * gib,
             inactiveBytes: 6 * gib,
             swapUsedBytes: 512 * 1024 * 1024,
             pageSize: 16_384,
@@ -217,6 +215,6 @@ public enum DemoDataProvider {
     }
 
     public static func permissions() -> PermissionSnapshot {
-        PermissionSnapshot(isAdminUser: true, adminHelperStatus: "未安装（过渡态：使用系统授权对话框）", locationAuthorization: .authorized, fullDiskAccess: .likelyGranted, updatedAt: now)
+        PermissionSnapshot(isAdminUser: true, adminHelperStatus: "系统授权对话框模式 · 未部署持久化 Helper", locationAuthorization: .authorized, fullDiskAccess: .likelyGranted, updatedAt: now)
     }
 }

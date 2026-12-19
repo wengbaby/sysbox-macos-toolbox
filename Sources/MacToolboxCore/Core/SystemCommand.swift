@@ -26,6 +26,8 @@ public enum SystemTool: String, Sendable, CaseIterable, Hashable {
     case route = "/sbin/route"
     case netstat = "/usr/sbin/netstat"
     case mv = "/bin/mv"
+    /// 只读：磁盘清理的挂载映像检测（`hdiutil info -plist`）。不进提权白名单。
+    case hdiutil = "/usr/bin/hdiutil"
     /// 仅用于命令执行器的超时回归测试，不参与任何业务逻辑。
     case sleep = "/bin/sleep"
 
