@@ -1,0 +1,120 @@
+== window 0 == 40,40 1180x760 title=«SysBox»
+  AXWindow title=«SysBox» id=«main-AppWindow-1» [40,40 1180x760] actions=["AXRaise"]
+    AXGroup [40,40 1180x760]
+      AXSplitGroup id=«main-AppWindow-1, SidebarNavigationSplitView» [40,40 1180x760]
+        AXGroup [48,72 232x720]
+          AXStaticText value=«SysBox，系统匣，v0.6.0» [64,112 200x20]
+          AXScrollArea [48,144 232x570] actions=["AXScrollLeftByPage", "AXScrollRightByPage", "AXScrollUpByPage", "AXScrollDownByPage"]
+            AXButton desc=«总览» value=«未选中» help=«切换到总览，快捷键 ⌘1» [56,171 216x32] actions=["AXPress"]
+            AXButton desc=«进程» value=«已选中» help=«切换到进程，快捷键 ⌘2» [56,205 216x32] actions=["AXPress"]
+            AXButton desc=«启动项» value=«未选中» help=«切换到启动项，快捷键 ⌘3» [56,239 216x32] actions=["AXPress"]
+            AXButton desc=«代理» value=«未选中» help=«切换到代理，快捷键 ⌘4» [56,308 216x32] actions=["AXPress"]
+            AXButton desc=«Wi-Fi» value=«未选中» help=«切换到Wi-Fi，快捷键 ⌘5» [56,342 216x32] actions=["AXPress"]
+            AXButton desc=«网络» value=«未选中» help=«切换到网络，快捷键 ⌘6» [56,376 216x32] actions=["AXPress"]
+            AXButton desc=«系统工具» value=«未选中» help=«切换到系统工具，快捷键 ⌘7» [56,445 216x32] actions=["AXPress"]
+            AXButton desc=«权限与审计» value=«未选中» help=«切换到权限与审计，快捷键 ⌘8» [56,479 216x32] actions=["AXPress"]
+          AXButton desc=«采样状态» value=«采样中 · 2s» help=«点击暂停自动采样» [60,714 208x28] actions=["AXPress"]
+          AXButton desc=«设置» help=«打开设置窗口，快捷键 ⌘,» [56,748 216x32] actions=["AXPress"]
+        AXSplitter value=«240» [280,72 0x728]
+        AXGroup [40,40 1180x760]
+          AXButton desc=«展开或收起侧栏» id=«sidebar.left» help=«展开 / 收起侧栏» [296,55 22x22] actions=["AXPress"]
+          AXStaticText value=«进程» [326,56 32x19]
+          AXButton desc=«命令面板» id=«magnifyingglass» help=«搜索进程、端口、动作…（⌘K）» [1104,52 28x28] actions=["AXPress"]
+          AXButton desc=«需授权» help=«部分权限未授予，点击查看权限与审计» [1140,55 64x22] actions=["AXPress"]
+          AXButton desc=«全部，1140» [304,108 97x26] actions=["AXPress"]
+          AXButton desc=«仅我的，793» [409,108 81x26] actions=["AXPress"]
+          AXButton desc=«高 CPU ≥ 20%，2» help=«阈值按当前 CPU 口径换算：单核基准 20% = 整机 1.7%» [498,108 112x26] actions=["AXPress"]
+          AXButton desc=«Rosetta x86_64，5» help=«仅显示在 Apple Silicon 上以 Rosetta 2 运行的 x86_64 进程（核心层按实际运行架构识别）» [618,108 121x26] actions=["AXPress"]
+          AXStaticText value=«显示 1,140 / 1,140 · 架构 arm64 1,132 · x86_64 5» [931,114 265x14]
+          AXStaticText value=«CPU 口径» [304,150 49x14]
+          AXPopUpButton desc=«CPU 口径» value=«单核基准» help=«单核基准：100% = 占满 1 个核心，可超过 100%；整机归一化：0–100%（除以 12 个逻辑核心）» [361,145 112x24] actions=["AXPress"]
+          AXImage desc=«搜索» id=«magnifyingglass» [931,151 12x12]
+          AXTextField [950,149 200x16] actions=["AXShowMenu", "AXConfirm"]
+          AXButton desc=«刷新进程» id=«arrow.clockwise» help=«重新采样进程列表（⌘R）» [1168,143 28x28] actions=["AXPress"]
+          AXStaticText value=«应用» help=«进程所属应用：App 名优先，取不到时回退可执行名» [316,192 22x14]
+          AXButton desc=«按名称排序» value=«未排序» [472,192 38x14] actions=["AXPress"]
+          AXButton desc=«按PID排序» value=«未排序» [944,192 56x14] actions=["AXPress"]
+          AXButton desc=«按CPU % · 单核排序» value=«降序» help=«当前口径：单核基准» [1000,192 96x14] actions=["AXPress"]
+          AXButton desc=«按内存排序» value=«未排序» [1096,192 88x14] actions=["AXPress"]
+          AXScrollArea [304,215 892x475] actions=["AXScrollLeftByPage", "AXScrollRightByPage", "AXScrollUpByPage", "AXScrollDownByPage"]
+            AXOpaqueProviderGroup [304,215 875x960] actions=["AXScrollToTop", "AXScrollToBottom"]
+              AXButton desc=«WeChatAppEx Helper (GPU)，PID 34968» value=«应用 WeChat，CPU 0.0%，内存 116.6 MB，架构 arm64，网络吞吐不可用» help=«应用：WeChat
+可执行：WeChatAppEx Helper (GPU)» [304,215 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«iTerm2，PID 27366» value=«应用 iTerm，CPU 0.0%，内存 163.7 MB，架构 arm64，网络吞吐不可用» help=«应用：iTerm
+可执行：iTerm2» [304,247 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«抖音 Helper (Renderer)，PID 5080» value=«应用 抖音，CPU 0.0%，内存 324.4 MB，架构 arm64，网络吞吐不可用» help=«应用：抖音
+可执行：抖音 Helper (Renderer)» [304,279 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«抖音 Helper，PID 5071» value=«应用 抖音，CPU 0.0%，内存 108.7 MB，架构 arm64，网络下载 2.0 MB/s，上传 764 B/s» help=«应用：抖音
+可执行：抖音 Helper» [304,311 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«抖音 Helper (Renderer)，PID 5162» value=«应用 抖音，CPU 0.0%，内存 179.1 MB，架构 arm64，网络吞吐不可用» help=«应用：抖音
+可执行：抖音 Helper (Renderer)» [304,343 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«corespeechd，PID 636» value=«CPU 0.0%，内存 31.9 MB，架构 arm64，网络吞吐不可用» help=«应用：corespeechd
+可执行：corespeechd» [304,375 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«WindowManager，PID 627» value=«CPU 0.0%，内存 42.3 MB，架构 arm64，网络吞吐不可用» help=«应用：WindowManager
+可执行：WindowManager» [304,407 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«WireGuardNetworkExtension，PID 6010» value=«应用 WireGuard，CPU 0.0%，内存 100.7 MB，架构 arm64，网络下载 1.0 KB/s，上传 1.2 KB/s» help=«应用：WireGuard
+可执行：WireGuardNetworkExtension» [304,439 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«AXVisualSupportAgent，PID 634» value=«CPU 0.0%，内存 51.5 MB，架构 arm64，网络吞吐不可用» help=«应用：AXVisualSupportAgent
+可执行：AXVisualSupportAgent» [304,471 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«IsExtensionEnabled，PID 733» value=«CPU 0.0%，内存 22.7 MB，架构 arm64，网络吞吐不可用» help=«应用：IsExtensionEnabled
+可执行：IsExtensionEnabled» [304,503 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«v2rayN，PID 1015» value=«CPU 0.0%，内存 563.6 MB，架构 x86_64 (Rosetta 2)，网络下载 30 B/s，上传 0 B/s» help=«应用：v2rayN
+可执行：v2rayN» [304,535 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«language_server，PID 31778» value=«应用 Antigravity，CPU 0.0%，内存 593.8 MB，架构 arm64，网络吞吐不可用» help=«应用：Antigravity
+可执行：language_server» [304,567 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«python3，PID 1585» value=«CPU 0.0%，内存 490.7 MB，架构 arm64，网络吞吐不可用» help=«应用：python3
+可执行：python3» [304,599 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«LinearMouse，PID 799» value=«CPU 0.0%，内存 79.9 MB，架构 arm64，网络吞吐不可用» help=«应用：LinearMouse
+可执行：LinearMouse» [304,631 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«WeChat，PID 34960» value=«应用 WeChat2，CPU 0.0%，内存 469.8 MB，架构 arm64，网络吞吐不可用» help=«应用：WeChat2
+可执行：WeChat» [304,663 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«pkd，PID 694» value=«CPU 0.0%，内存 34.4 MB，架构 arm64，网络吞吐不可用» help=«应用：pkd
+可执行：pkd» [304,695 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«CrossDesk，PID 918» value=«CPU 0.0%，内存 116.4 MB，架构 arm64，网络吞吐不可用» help=«应用：CrossDesk
+可执行：CrossDesk» [304,727 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«抖音 Helper，PID 5093» value=«应用 抖音，CPU 0.0%，内存 55.5 MB，架构 arm64，网络吞吐不可用» help=«应用：抖音
+可执行：抖音 Helper» [304,759 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«RustDesk，PID 916» value=«CPU 0.0%，内存 82.2 MB，架构 arm64，网络吞吐不可用» help=«应用：RustDesk
+可执行：RustDesk» [304,791 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«抖音 Helper (Renderer)，PID 5073» value=«应用 抖音，CPU 0.0%，内存 122.6 MB，架构 arm64，网络吞吐不可用» help=«应用：抖音
+可执行：抖音 Helper (Renderer)» [304,823 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«AlDente，PID 786» value=«应用 ALDente，CPU 0.0%，内存 118.1 MB，架构 arm64，网络吞吐不可用» help=«应用：ALDente
+可执行：AlDente» [304,855 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«DeepSeek Harness，PID 1785» value=«CPU 0.0%，内存 333.9 MB，架构 arm64，网络下载 492 B/s，上传 1.0 KB/s» help=«应用：DeepSeek Harness
+可执行：DeepSeek Harness» [304,887 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«抖音 Helper (Renderer)，PID 5082» value=«应用 抖音，CPU 0.0%，内存 102.8 MB，架构 arm64，网络吞吐不可用» help=«应用：抖音
+可执行：抖音 Helper (Renderer)» [304,919 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«rapportd，PID 663» value=«CPU 0.0%，内存 41.1 MB，架构 arm64，网络下载 204 B/s，上传 0 B/s» help=«应用：rapportd
+可执行：rapportd» [304,951 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«Trae CN Helper，PID 2448» value=«应用 Trae CN，CPU 0.0%，内存 325.7 MB，架构 arm64，网络吞吐不可用» help=«应用：Trae CN
+可执行：Trae CN Helper» [304,983 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«Trae CN Helper，PID 2405» value=«应用 Trae CN，CPU 0.0%，内存 84.5 MB，架构 arm64，网络吞吐不可用» help=«应用：Trae CN
+可执行：Trae CN Helper» [304,1015 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«cfprefsd，PID 602» value=«CPU 0.0%，内存 20.3 MB，架构 arm64，网络吞吐不可用» help=«应用：cfprefsd
+可执行：cfprefsd» [304,1047 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«WireGuard，PID 5985» value=«CPU 0.0%，内存 102.3 MB，架构 arm64，网络吞吐不可用» help=«应用：WireGuard
+可执行：WireGuard» [304,1079 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«Trae CN Helper，PID 2437» value=«应用 Trae CN，CPU 0.0%，内存 95.0 MB，架构 arm64，网络吞吐不可用» help=«应用：Trae CN
+可执行：Trae CN Helper» [304,1111 875x32] actions=["AXScrollToVisible", "AXPress"]
+              AXButton desc=«Easydict，PID 821» value=«CPU 0.0%，内存 561.8 MB，架构 arm64，网络吞吐不可用» help=«应用：Easydict
+可执行：Easydict» [304,1143 875x32] actions=["AXScrollToVisible", "AXPress"]
+            AXScrollBar value=«0.001805054151624549» [1178,214 19x477]
+              AXValueIndicator value=«0.001805054151624549» [1182,219 11x140]
+              AXButton [1179,215 0x0] actions=["AXPress"]
+              AXButton [1179,215 0x0] actions=["AXPress"]
+              AXButton [1182,360 11x327] actions=["AXPress"]
+              AXButton [1182,218 11x0] actions=["AXPress"]
+          AXStaticText value=«共 1,140 项 · 当前第 51–100 项» [316,703 163x14]
+          AXButton desc=«上一页» id=«chevron.left» help=«上一页（⌥←）» [719,696 28x28] actions=["AXPress"]
+          AXTextField desc=«当前第 2 页，共 23 页» value=«2» help=«输入页码后回车跳转» [755,699 44x22] actions=["AXShowMenu", "AXConfirm"]
+          AXStaticText value=«/ 共 23 页» [807,703 49x14]
+          AXButton desc=«下一页» id=«chevron.right» help=«下一页（⌥→）» [864,696 28x28] actions=["AXPress"]
+          AXMenuButton desc=«每页 50 条» help=«每页条数（25 / 50 / 100）» [1132,703 52x14] actions=["AXPress"]
+          AXStaticText value=«共 1,140 个进程 · 本页 50 行 · 上次更新 23:33:17» [316,737 254x14]
+          AXStaticText value=«每进程网速：当前用户可见范围» help=«nettop 仅能读取当前用户可见的 socket；其余进程显示「—」，不填 0。» [1010,736 174x14]
+          AXStaticText value=«当前为扁平进程列表；按应用分组聚合将在后续版本提供。» [610,770 280x14]
+    AXButton [48,48 16x16] actions=["AXPress"]
+    AXButton help=«此按钮也可以执行缩放窗口的操作» [94,48 16x16] actions=["AXPress", "AXZoomWindow", "AXShowMenu"]
+      AXGroup [95,49 14x14]
+        AXGroup [95,49 14x14]
+    AXButton [71,48 16x16] actions=["AXPress"]

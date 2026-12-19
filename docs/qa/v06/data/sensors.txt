@@ -1,0 +1,94 @@
+# 传感器可读面取证（2026-12-19 23:34:22 +0800）
+
+## 1. AppleSMC 服务节点（当前系统存在哪个 SMC 端点）
++-o AppleSMCChargerUtil
++-o AppleSMCClient
++-o AppleSMCKeysEndpoint
++-o AppleSMCPMU
++-o AppleSMCSensorDispatcher
++-o AppleSMCSensorDispatcherUserClient
+
+## 2. AppleSMCKeysEndpoint 属性（截断 2KB；键表不在 ioreg 属性里，需 IOKit 客户端读取）
++-o AppleSMCKeysEndpoint  <class AppleSMCKeysEndpoint, id 0x100000412, registered, matched, active, busy 0 (15495 ms), retain 352>
+  | {
+  |   "IOClass" = "AppleSMCKeysEndpoint"
+  |   "IOPlatformSleepAction" = 800
+  |   "IOPlatformPanicAction" = 89000
+  |   "IOPersonalityPublisher" = "com.apple.driver.AppleSMC"
+  |   "IOMatchedAtBoot" = Yes
+  |   "socd-data-in-progress" = No
+  |   "IOPowerManagement" = {"ChildrenPowerState"=1,"CurrentPowerState"=1,"CapabilityFlags"=32768,"MaxPowerState"=1}
+  |   "IOProviderClass" = "RTBuddyEndpointService"
+  |   "IOProbeScore" = 0
+  |   "IOUserClientClass" = "AppleSMCClient"
+  |   "remove-socd-data" = 0
+  |   "IONameMatch" = "SMCEndpoint1"
+  |   "CFBundleIdentifierKernel" = "com.apple.driver.AppleSMC"
+  |   "Generation" = 4
+  |   "IOMatchCategory" = "AppleSMCKeysEndpoint"
+  |   "CFBundleIdentifier" = "com.apple.driver.AppleSMC"
+  |   "IONameMatched" = "SMCEndpoint1"
+  |   "role" = "SMC"
+  |   "DeviceOpenedByEventSystem" = Yes
+  |   "IOPlatformWakeAction" = 800
+  | }
+  | 
+  +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x10000044a, registered, matched, active, busy 0 (208 ms), retain 8>
+  | | {
+  | |   "IOCFPlugInTypes" = {"7DDEECA8-A7B4-11DA-8A0E-0014519758EF"="IOHIDFamily.kext/Contents/PlugIns/IOHIDLib.plugin","FA12FA38-6F1A-11D4-BA0C-0005028F18D5"="IOHIDFamily.kext/Contents/PlugIns/IOHIDLib.plugin"}
+  | |   "VendorID" = 0
+  | |   "CountryCode" = 0
+  | |   "IOUserClientClass" = "IOHIDEventServiceUserClient"
+  | |   "Product" = "PMU VP0u"
+  | |   "VersionNumber" = 0
+  | |   "IOGeneralInterest" = "IOCommand is not serializable"
+  | |   "PrimaryUsage" = 3
+  | |   "LocationID" = 1448095861
+  | |   "HIDRMDeviceState" = "Allowed"
+  | |   "ProductID" = 0
+  | |   "DeviceUsagePairs" = ({"DeviceUsagePage"=65288,"DeviceUsage"=3})
+  | |   "HIDEventServiceProperties" = {"HIDMouseKeysOptionToggles"=0,"JitterNoClick"=1,"ActuateDetents"=1,"Dragging"=0,"HIDSlowKeysDelay"=0,"JitterNoMove"=1,"FlipLeftAndRightEdgeGestures"=No,"HIDTrack
+## 3. 电池节点属性（AppleSmartBattery，截断 1.5KB）
++-o AppleSmartBattery  <class AppleSmartBattery, id 0x100000afb, registered, matched, active, busy 0 (0 ms), retain 11>
+    {
+      "PostChargeWaitSeconds" = 120
+      "built-in" = Yes
+      "AppleRawAdapterDetails" = ({"SerialString"="C04649706JTH7H1A7","Watts"=86,"Description"="pd charger","AdapterPowerTier"=2,"PMUConfiguration"=4290,"Current"=4290,"Model"="0x1656","FamilyCode"=18446744073172697098,"Name"="87W USB-C Power Adapter","FwVersion"="01070068","AdapterVoltage"=20000,"UsbHvcMenu"=({"Index"=0,"MaxCurrent"=2360,"MaxVoltage"=5000},{"Index"=1,"MaxCurrent"=2980,"MaxVoltage"=9000},{"Index"=2,"MaxCurrent"=4290,"MaxVoltage"=20000}),"AdapterID"=5718,"UsbHvcHvcIndex"=2,"IsWireless"=No,"HwVersion"="1.0","Manufacturer"="Apple Inc."})
+      "CurrentCapacity" = 80
+      "PackReserve" = 244
+      "DeviceName" = "bq40z651"
+      "PostDischargeWaitSeconds" = 120
+      "CarrierMode" = {"CarrierModeLowVoltage"=3600,"CarrierModeHighVoltage"=4100,"CarrierModeStatus"=0}
+      "TimeRemaining" = 65535
+      "ChargerConfiguration" = 4320
+      "IOGeneralInterest" = "IOCommand is not serializable"
+      "IOReportLegend" = ({"IOReportChannels"=((7167869599145487988,6460407809,"BatteryCycleCount")),"IOReportGroupName"="Battery","IOReportChannelInfo"={"IOReportChannelUnit"=0}})
+      "AtCriticalLevel" = No
+      "BatteryCellDisconnectCount" = 0
+      "UpdateTime" = 1797694415
+      "Amperage" = 0
+      "AppleRawCurrentCapacity" = 5090
+      "AbsoluteCapacity" = 0
+      "AvgTimeToFull" = 65535
+
+## 4. 热压力状态（pmset -g therm）
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+Note: No CPU power status has been recorded
+
+## 5. CPU 热压力等级（sysctl）
+n/a
+
+## 6. powermetrics（SoC 温度/风扇需 root，QA 不执行，仅记录可用性）
+-rwxr-xr-x  1 root  wheel  341888 Jun 25 10:29 /usr/bin/powermetrics
+
+## 7. IORegistry 中温感类名（去重前 20）
+AppleARMPMUTempSensor
+ApplePMGRTempSensor
+AppleSCCTempSensor
+AppleTempSensorUserClient
+
+## 8. 风扇键（Apple Silicon 机型通常无风扇节点；有则列出）
+(无风扇节点)
+
+判据：UI 若显示具体温度/转速，必须与本文件中的可读面对应；若显示「不可用」，须给出具体原因（如 AppleSMC 未暴露 TC* 键 / 需 root）。

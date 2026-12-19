@@ -1,0 +1,7 @@
+# AXToolbar / 页头结构（v0.6 HEAD 12544c7）
+no match: AXToolbar
+
+          AXStaticText value=«进程» [326,56 32x19]
+          AXButton desc=«命令面板» id=«magnifyingglass» help=«搜索进程、端口、动作…（⌘K）» [1104,52 28x28] actions=["AXPress"]
+          AXButton desc=«需授权» help=«部分权限未授予，点击查看权限与审计» [1140,55 64x22] actions=["AXPress"]
+          AXButton desc=«刷新进程» id=«arrow.clockwise» help=«重新采样进程列表（⌘R）» [1168,143 28x28] actions=["AXPress"]

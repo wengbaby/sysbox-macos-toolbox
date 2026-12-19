@@ -1,0 +1,8 @@
+# 崩溃/异常检查（2026-12-19 23:2x）
+
+## MacToolbox 相关崩溃报告
+(以上为空表示本轮无新崩溃)
+
+## 应用进程存活
+  PID ELAPSED  %CPU    RSS COMM
+18122   18:30  92.6 291408 /Users/wpc/code/deepseek-harness/mac工具箱/build/MacToolbox.app/Contents/MacOS/MacToolboxApp

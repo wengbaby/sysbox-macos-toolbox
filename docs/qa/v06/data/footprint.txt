@@ -1,0 +1,50 @@
+======================================================================
+MacToolboxApp [18122]: 64-bit    Footprint: 111 MB (16384 bytes per page)
+======================================================================
+
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+  78 MB        0 B        44 MB         44    MALLOC_SMALL
+  11 MB        0 B      6464 KB         35    untagged (VM_ALLOCATE)
+3840 KB        0 B        32 KB        242    CoreAnimation
+3520 KB        0 B          0 B          1    MALLOC_LARGE
+2919 KB        0 B          0 B        982    __DATA
+2640 KB        0 B          0 B         21    Owned physical footprint (unmapped) (graphics)
+2552 KB        0 B          0 B        889    __DATA_DIRTY
+1600 KB        0 B        16 KB         13    MALLOC metadata
+ 913 KB        0 B          0 B          1    page table
+ 886 KB        0 B          0 B        643    __AUTH
+ 784 KB        0 B      2720 KB         46    IOAccelerator (graphics)
+ 624 KB        0 B          0 B          2    CoreServices
+ 528 KB        0 B          0 B         28    IOSurface
+ 464 KB        0 B        64 KB         12    stack
+ 443 KB        0 B          0 B       2564    unused dyld shared cache area
+ 416 KB        0 B        96 KB          1    libdispatch
+ 400 KB        0 B          0 B          6    CoreUI image data
+ 288 KB        0 B          0 B          1    MALLOC_TINY
+ 128 KB        0 B          0 B          1    Accelerate image backing stores
+ 112 KB        0 B          0 B       1033    __AUTH_CONST
+ 112 KB        0 B          0 B          2    __TPRO_CONST
+  64 KB        0 B          0 B          2    IOAccelerator
+  64 KB        0 B          0 B          8    IOKit
+  48 KB        0 B          0 B          1    Activity Tracing
+  48 KB        0 B          0 B          2    CG image
+  32 KB      96 KB          0 B       1040    __DATA_CONST
+  32 KB        0 B          0 B          2    CoreGraphics
+  32 KB        0 B          0 B          2    ColorSync
+  16 KB        0 B        32 KB          2    Foundation
+  16 KB        0 B          0 B          1    tag 22
+  16 KB        0 B          0 B          1    os_alloc_once
+    0 B      59 MB          0 B         83    mapped file
+    0 B    6000 KB          0 B       1062    __TEXT
+    0 B    1744 KB          0 B          5    __LINKEDIT
+    0 B        0 B          0 B          1    __FONT_DATA
+    0 B        0 B          0 B          1    __CTF
+    0 B        0 B          0 B         14    Owned physical footprint (unmapped)
+    ---        ---          ---        ---    ---
+ 111 MB      66 MB        53 MB       8796    TOTAL
+
+Auxiliary data:
+    phys_footprint: 111 MB
+    phys_footprint_peak: 141 MB
+

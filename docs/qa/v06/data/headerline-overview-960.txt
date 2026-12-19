@@ -1,0 +1,2 @@
+# 顶部横线检查: docs/qa/v06/shots/overview-960-960x700.png (960x700) band=[4,60) x=[192,940] ratio>=0.97
+PASS: 页头区未检测到整行对比线
