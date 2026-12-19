@@ -132,7 +132,6 @@ struct SBLineChartView: View {
 
     @State private var reveal: CGFloat = 0
     @State private var hasDrawn = false
-    @State private var hoverIndex: Int? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
 
@@ -160,87 +159,21 @@ struct SBLineChartView: View {
         GeometryReader { geo in
             let plot = CGRect(x: axisWidth + 6, y: topInset, width: max(10, geo.size.width - axisWidth - 14), height: max(10, geo.size.height - topInset - bottomInset))
             ZStack(alignment: .topLeading) {
-                // Y 轴刻度与水平网格
-                ForEach(0..<5, id: \.self) { i in
-                    let value = maxValue * Double(4 - i) / 4
-                    let y = plot.minY + plot.height * CGFloat(i) / 4
-                    Text(yLabel(value))
-                        .font(SBFont.overline)
-                        .foregroundStyle(SBColor.text.tertiary)
-                        .frame(width: axisWidth, alignment: .trailing)
-                        .position(x: axisWidth / 2, y: y)
-                    Path { p in
-                        p.move(to: CGPoint(x: plot.minX, y: y))
-                        p.addLine(to: CGPoint(x: plot.maxX, y: y))
-                    }
-                    .stroke(SBColor.trace.grid(for: scheme), style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
-                }
-
-                // 序列
-                ForEach(Array(series.enumerated()), id: \.element.id) { _, s in
-                    let pts = points(for: s.values, in: plot)
-                    if s.area, pts.count > 1 {
-                        areaPath(points: pts, in: plot)
-                            .fill(LinearGradient(colors: [s.color.opacity(0.22), Color.clear], startPoint: .top, endPoint: .bottom))
-                            .opacity(reveal > 0.02 ? 1 : 0)
-                    }
-                    linePath(points: pts)
-                        .trim(from: 0, to: reveal)
-                        .stroke(s.color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round, dash: s.dashed ? [5, 3] : []))
-                }
-
-                // X 轴标签
-                if let first = timestamps.first, let last = timestamps.last, pointCount > 1 {
-                    Text(xLabel(first)).font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
-                        .position(x: plot.minX + 16, y: plot.maxY + 11)
-                    Text(xLabel(last)).font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
-                        .position(x: plot.maxX - 16, y: plot.maxY + 11)
-                    if pointCount > 4 {
-                        let mid = timestamps[timestamps.count / 2]
-                        Text(xLabel(mid)).font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
-                            .position(x: plot.midX, y: plot.maxY + 11)
-                    }
-                }
-
-                // 悬停十字准线
-                if let idx = hoverIndex, idx < pointCount, pointCount > 1 {
-                    let x = plot.minX + plot.width * CGFloat(idx) / CGFloat(pointCount - 1)
-                    Path { p in
-                        p.move(to: CGPoint(x: x, y: plot.minY))
-                        p.addLine(to: CGPoint(x: x, y: plot.maxY))
-                    }
-                    .stroke(SBColor.text.tertiary, lineWidth: 1)
-                    ForEach(Array(series.enumerated()), id: \.element.id) { _, s in
-                        if idx < s.values.count {
-                            let y = plot.maxY - plot.height * CGFloat(min(1, max(0, s.values[idx] / maxValue)))
-                            Circle().fill(SBColor.bg.surface).frame(width: 10, height: 10)
-                                .overlay(Circle().stroke(s.color, lineWidth: 2))
-                                .position(x: x, y: y)
+                chartBody(plot: plot)
+                    // 描线入场只裁折线/网格/轴：悬停浮层在 mask 之外，永不被裁切（PRD §6.5-3）。
+                    .mask(alignment: .leading) {
+                        GeometryReader { g in
+                            Rectangle().frame(width: g.size.width * reveal, height: g.size.height)
                         }
                     }
-                    hoverCard(index: idx)
-                        .position(x: min(max(x, plot.minX + 74), geo.size.width - 78), y: plot.minY + 44)
-                        .transition(.opacity)
-                }
-            }
-            .contentShape(Rectangle())
-            .onContinuousHover { phase in
-                switch phase {
-                case .active(let loc):
-                    let rel = (loc.x - plot.minX) / max(1, plot.width)
-                    let idx = Int(round(rel * CGFloat(max(0, pointCount - 1))))
-                    hoverIndex = max(0, min(pointCount - 1, idx))
-                case .ended:
-                    hoverIndex = nil
+                // 悬停态独立成层：移动鼠标只重绘本层，折线与渐变区不重算；本层不参与命中测试。
+                if pointCount > 1 {
+                    SBChartHoverPlane(plot: plot, container: geo.size, timestamps: timestamps,
+                                      series: series, maxValue: maxValue, yLabel: yLabel)
                 }
             }
         }
         .frame(height: height)
-        .mask(alignment: .leading) {
-            GeometryReader { g in
-                Rectangle().frame(width: g.size.width * reveal, height: g.size.height)
-            }
-        }
         .onAppear {
             guard !hasDrawn else { return }
             hasDrawn = true
@@ -251,6 +184,55 @@ struct SBLineChartView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityTitle)
         .accessibilityValue(accessibilitySummary)
+    }
+
+    /// 网格 / 折线 / 轴：只随数据与 reveal 变化，不感知悬停。
+    @ViewBuilder
+    private func chartBody(plot: CGRect) -> some View {
+        ZStack(alignment: .topLeading) {
+            // Y 轴刻度与水平网格
+            ForEach(0..<5, id: \.self) { i in
+                let value = maxValue * Double(4 - i) / 4
+                let y = plot.minY + plot.height * CGFloat(i) / 4
+                Text(yLabel(value))
+                    .font(SBFont.overline)
+                    .foregroundStyle(SBColor.text.tertiary)
+                    .frame(width: axisWidth, alignment: .trailing)
+                    .position(x: axisWidth / 2, y: y)
+                Path { p in
+                    p.move(to: CGPoint(x: plot.minX, y: y))
+                    p.addLine(to: CGPoint(x: plot.maxX, y: y))
+                }
+                .stroke(SBColor.trace.grid(for: scheme), style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
+            }
+
+            // 序列
+            ForEach(Array(series.enumerated()), id: \.element.id) { _, s in
+                let pts = points(for: s.values, in: plot)
+                if s.area, pts.count > 1 {
+                    areaPath(points: pts, in: plot)
+                        .fill(LinearGradient(colors: [s.color.opacity(0.22), Color.clear], startPoint: .top, endPoint: .bottom))
+                        .opacity(reveal > 0.02 ? 1 : 0)
+                }
+                linePath(points: pts)
+                    .trim(from: 0, to: reveal)
+                    .stroke(s.color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round, dash: s.dashed ? [5, 3] : []))
+            }
+
+            // X 轴标签
+            if let first = timestamps.first, let last = timestamps.last, pointCount > 1 {
+                Text(xLabel(first)).font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
+                    .position(x: plot.minX + 16, y: plot.maxY + 11)
+                Text(xLabel(last)).font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
+                    .position(x: plot.maxX - 16, y: plot.maxY + 11)
+                if pointCount > 4 {
+                    let mid = timestamps[timestamps.count / 2]
+                    Text(xLabel(mid)).font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
+                        .position(x: plot.midX, y: plot.maxY + 11)
+                }
+            }
+        }
+        .frame(width: plot.maxX + 8, height: plot.maxY + bottomInset, alignment: .topLeading)
     }
 
     private func points(for values: [Double], in plot: CGRect) -> [CGPoint] {
@@ -281,7 +263,104 @@ struct SBLineChartView: View {
         return p
     }
 
-    private func hoverCard(index: Int) -> some View {
+}
+
+// MARK: - 悬停层（十字准线 / 圆点 / 浮层）
+
+/// 悬停态与折线本体隔离：归一化 X 持久保存，2s 采样刷新后按最近点重新吸附（不清空、不闪烁）；
+/// 绘制的十字线 / 圆点 / 浮层全部 `allowsHitTesting(false)`，不会抢走 hover 事件；
+/// 浮层在 X > 70% 时翻到竖线左侧，Y 钳制在容器内。
+private struct SBChartHoverPlane: View {
+    let plot: CGRect
+    let container: CGSize
+    let timestamps: [Date]
+    let series: [SBChartSeries]
+    let maxValue: Double
+    let yLabel: (Double) -> String
+
+    @State private var normalizedX: Double? = nil
+
+    private let cardWidth: CGFloat = 188
+    /// 浮层高度估算（时间行 + 每序列一行）：只用于在容器内钳制位置，不参与布局。
+    private var cardHeight: CGFloat { 29 + CGFloat(series.count) * 18 }
+
+    private var pointCount: Int { series.map { $0.values.count }.max() ?? 0 }
+
+    /// 最近点吸附：X 是比例而非索引，样本平移 / 窗口切换后自动落在合法区间，无需重置。
+    private var hoverIndex: Int? {
+        guard let normalizedX else { return nil }
+        return snappedIndex(normalizedX)
+    }
+
+    private func snappedIndex(_ normalized: Double) -> Int? {
+        guard pointCount > 1 else { return nil }
+        return min(pointCount - 1, max(0, Int((normalized * Double(pointCount - 1)).rounded())))
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color.clear
+                .contentShape(Rectangle())
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active(let loc):
+                        let rel = Double((loc.x - plot.minX) / max(1, plot.width))
+                        let candidate = min(1, max(0, rel))
+                        // 高频节流：十字线与浮层位置只取决于吸附点，点未变就不写 state（扫掠一次 ≈ 数据点数次重绘）。
+                        if normalizedX == nil || snappedIndex(candidate) != hoverIndex {
+                            normalizedX = candidate
+                        }
+                    case .ended:
+                        normalizedX = nil
+                    }
+                }
+            if let idx = hoverIndex {
+                crosshair(index: idx)
+                    .allowsHitTesting(false)
+                card(index: idx)
+                    .position(x: cardX(anchor: anchorX(idx)), y: cardY)
+                    .allowsHitTesting(false)
+            }
+        }
+        .frame(width: container.width, height: container.height)
+        .transaction { $0.animation = nil }   // 跟随指针即时定位，无补间 → 无闪烁
+    }
+
+    private func anchorX(_ idx: Int) -> CGFloat {
+        plot.minX + plot.width * CGFloat(idx) / CGFloat(max(1, pointCount - 1))
+    }
+
+    @ViewBuilder
+    private func crosshair(index idx: Int) -> some View {
+        let x = anchorX(idx)
+        Path { p in
+            p.move(to: CGPoint(x: x, y: plot.minY))
+            p.addLine(to: CGPoint(x: x, y: plot.maxY))
+        }
+        .stroke(SBColor.text.tertiary, lineWidth: 1)
+        ForEach(series) { s in
+            if idx < s.values.count {
+                let y = plot.maxY - plot.height * CGFloat(min(1, max(0, s.values[idx] / maxValue)))
+                Circle().fill(SBColor.bg.surface).frame(width: 10, height: 10)
+                    .overlay(Circle().stroke(s.color, lineWidth: 2))
+                    .position(x: x, y: y)
+            }
+        }
+    }
+
+    private func cardX(anchor: CGFloat) -> CGFloat {
+        let half = cardWidth / 2
+        let flipLeft = (anchor - plot.minX) / max(1, plot.width) > 0.70
+        let preferred = flipLeft ? anchor - 10 - half : anchor + 10 + half
+        return min(max(preferred, half + 2), max(half + 2, container.width - half - 2))
+    }
+
+    private var cardY: CGFloat {
+        let half = cardHeight / 2
+        return min(max(plot.minY + half + 4, half + 2), max(half + 2, container.height - half - 2))
+    }
+
+    private func card(index: Int) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             if index < timestamps.count {
                 Text(SBFormat.time(timestamps[index])).font(SBFont.overline).foregroundStyle(SBColor.text.tertiary)
@@ -299,7 +378,7 @@ struct SBLineChartView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .frame(minWidth: 132)
+        .frame(width: cardWidth, alignment: .leading)
         .background(SBColor.bg.elevated, in: RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous).strokeBorder(SBColor.border.hairline, lineWidth: 1))
         .shadow(color: Color.black.opacity(0.18), radius: 12, x: 0, y: 4)

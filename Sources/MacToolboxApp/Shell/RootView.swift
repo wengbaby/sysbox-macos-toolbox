@@ -209,9 +209,8 @@ struct RootView: View {
                              onPermission: { app.select(.access) })
 
                 pageView(app.selection)
-                    .id(app.selection)
+                    .id(app.selection)            // 保留身份隔离（页面状态/滚动不串），去掉位移过渡
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 6)))
             }
             .ignoresSafeArea(.container, edges: .top)
 
@@ -227,7 +226,7 @@ struct RootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(SBColor.bg.canvas)
         .background(SBContentScrollMonitor(pageKey: app.selection.rawValue) { headerScrolled = $0 })
-        .animation(reduceMotion ? SBMotion.reduceFade : SBMotion.page, value: app.selection)
+        // 切页不做隐式动画：整页入场动画会把新页首帧布局算进同一个 transaction（120Hz P95 掉帧）。
         .animation(reduceMotion ? SBMotion.reduceFade : SBMotion.standard, value: app.commandPaletteVisible)
     }
 

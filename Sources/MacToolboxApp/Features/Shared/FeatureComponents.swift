@@ -97,15 +97,21 @@ func sbCopyToPasteboard(_ text: String) {
 }
 
 /// 进程类型符号（按名称粗分类，仅视觉辅助；不承载状态语义）。
-func sbProcessSymbol(for name: String) -> String {
+/// P2-2：无 `.app` 图标的行不再留白——shell `terminal`、`<defunct>` 告警三角、daemon/agent
+/// `gearshape.2`、XPC/Helper `shippingbox`；`hasBundle == false`（非 `.app` 可执行）直接判 daemon，
+/// 避免只看名字漏掉 `syslogd` / `cfprefsd` 这类守护进程。
+func sbProcessSymbol(for name: String, hasBundle: Bool? = nil) -> String {
     let n = name.lowercased()
-    if n.hasPrefix("kernel") || n.hasPrefix("launchd") || n.contains("daemon") || n.hasPrefix("mds") || n.hasPrefix("WindowServer".lowercased()) && n == "windowserver" {
-        return "gearshape"
-    }
-    if n.contains("terminal") || n.contains("iterm") || n.contains("zsh") || n.contains("bash") || n.contains("ssh") {
-        return "terminal"
+    if n.contains("defunct") || n.hasPrefix("<") { return "exclamationmark.triangle" }
+    if n.contains("xpc") || n.contains("helper") || n.contains("agent") { return "shippingbox" }
+    let bare = n.hasPrefix("-") ? String(n.dropFirst()) : n
+    let shells: Set<String> = ["sh", "bash", "zsh", "fish", "tcsh", "ksh", "dash", "ssh", "sshd", "scp", "login", "sudo"]
+    if shells.contains(bare) || n.contains("terminal") || n.contains("iterm") { return "terminal" }
+    if n.hasPrefix("kernel") || n.hasPrefix("launchd") || n.hasPrefix("mds") || n == "windowserver" || n.contains("daemon") {
+        return "gearshape.2"
     }
     if n.contains("finder") { return "face.smiling" }
+    if hasBundle == false { return "gearshape.2" }
     return "app.fill"
 }
 

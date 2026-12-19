@@ -17,6 +17,8 @@ struct ProcessesView: View {
     @State private var cpuHistory: [Int32: [Double]] = [:]
     @State private var focusSearchFlag = false
     @State private var highlightPID: Int32? = nil
+    /// 选中进程退出后仍保留最后一次快照（A.7：检查器给「进程已退出」只读视图，列表不跳）。
+    @State private var lastSelectedSnapshot: ProcessSample? = nil
     @State private var didInitialNetworkSample = false
     @State private var isSamplingNetwork = false
     @State private var tableWidth: CGFloat = 900
@@ -30,6 +32,8 @@ struct ProcessesView: View {
     @State private var pageFocusToken = 0
     /// 跨页跳转（命令面板 / 端口详情）时把页码跟到目标进程所在页。
     @State private var pendingRevealPID: Int32?
+    /// 外部跳转专用的滚动请求：与 `selectedPID` 彻底分开——点击行只选中，绝不滚列表（v0.8 验收 A.1）。
+    @State private var reveal: RevealRequest?
     /// 搜索草稿：输入只改本地草稿，150 ms 后才写 store 触发筛选（避免每个按键全量 filter/sort + 整表重建）。
     @State private var searchDraft = ""
     @State private var searchDebounce: Task<Void, Never>?
@@ -73,14 +77,16 @@ struct ProcessesView: View {
         let cores = store.logicalCPUCount
         let threshold = highCPUThreshold
         let highOnly = highCPUOnly
-        let reveal = pendingRevealPID
+        // 外部跳转请求只消费一次：晚到的旧结果不得重复定位（跨越 A.6 的翻页/筛选场景）。
+        let revealPID = pendingRevealPID
+        pendingRevealPID = nil
         refreshGeneration &+= 1
         let generation = refreshGeneration
         filterTask?.cancel()
         if immediate {
             let result = Self.filtered(source, filter: filter, basis: basis,
                                        cores: cores, threshold: threshold, highOnly: highOnly)
-            apply(result.rows, highCount: result.highCount, reveal: reveal)
+            apply(result.rows, highCount: result.highCount, reveal: revealPID)
             return
         }
         // shortcut: 取消不能中断已开始的同步排序（单轮 ≤4ms，连续切筛选最多浪费几毫秒），结果由代次校验丢弃。
@@ -90,7 +96,7 @@ struct ProcessesView: View {
                               cores: cores, threshold: threshold, highOnly: highOnly)
             }.value
             guard generation == refreshGeneration else { return }
-            apply(result.rows, highCount: result.highCount, reveal: reveal)
+            apply(result.rows, highCount: result.highCount, reveal: revealPID)
         }
     }
 
@@ -107,14 +113,14 @@ struct ProcessesView: View {
         return (rows, highCount)
     }
 
-    private func apply(_ newRows: [ProcessSample], highCount: Int, reveal: Int32?) {
+    private func apply(_ newRows: [ProcessSample], highCount: Int, reveal revealPID: Int32?) {
         highCPUCount = highCount
         rows = newRows
         pager = pager.clamped(total: rows.count)
-        if let reveal, let index = rows.firstIndex(where: { $0.pid == reveal }) {
-            pendingRevealPID = nil
-            pager.page = index / max(1, pager.pageSize) + 1
-        }
+        guard let revealPID, let index = rows.firstIndex(where: { $0.pid == revealPID }) else { return }
+        // 外部跳转：先切到目标页，再由 ScrollViewReader 在下一帧定位（列表点击走不到这里）。
+        pager.page = index / max(1, pager.pageSize) + 1
+        reveal = RevealRequest(pid: revealPID)
     }
 
     /// 当前页切片：分页后表格只渲染这些行。
@@ -201,7 +207,8 @@ struct ProcessesView: View {
         .onChange(of: store.cpuBasis) { _, _ in refreshRows(); resetPaging() }
         .onChange(of: highCPUOnly) { _, _ in refreshRows(); resetPaging() }
         .onChange(of: pager.page) { _, _ in
-            scrollTopToken &+= 1
+            // 外部跳转自带定位，不再先回顶（否则两次 scrollTo 会互相打断）。
+            if reveal == nil { scrollTopToken &+= 1 }
             SBPagerSignpost.pageChangeBegin(pager, total: rows.count)
         }
         .onChange(of: app.searchFocusToken) { _, _ in focusSearchFlag = true }
@@ -249,23 +256,27 @@ struct ProcessesView: View {
     // MARK: - 筛选条
 
     /// 二级头（44 pt）：左侧筛选 chips，右侧 CPU 口径 + 搜索 + 刷新（统一组件 SBPageSubheader）。
+    /// 960 窗 chips 区只有约 350 pt（右侧口径选择器 + 搜索 + 刷新占 ~322 pt）：窄表隐藏计数，
+    /// 保住「全部 / 仅我的 / 高 CPU / Rosetta」标题不被截成「…」（P2-3 的连带清账）。
+    private func chipCount(_ value: Int) -> Int? { tableWidth >= 800 ? value : nil }
+
     private func subheader(ownedCount: Int, highCount: Int) -> some View {
         SBPageSubheader {
-            SBChip(title: "全部", count: store.processSummary.totalCount, isSelected: !store.processOnlyOwned && !highCPUOnly && store.processArchitectureFilter == nil) {
+            SBChip(title: "全部", count: chipCount(store.processSummary.totalCount), isSelected: !store.processOnlyOwned && !highCPUOnly && store.processArchitectureFilter == nil) {
                 store.processOnlyOwned = false
                 highCPUOnly = false
                 store.processArchitectureFilter = nil
             }
-            SBChip(title: "仅我的", count: ownedCount, isSelected: store.processOnlyOwned) {
+            SBChip(title: "仅我的", count: chipCount(ownedCount), isSelected: store.processOnlyOwned) {
                 store.processOnlyOwned.toggle()
                 if store.processOnlyOwned && highCPUOnly { highCPUOnly = false }
             }
-            SBChip(title: "高 CPU", count: highCount, isSelected: highCPUOnly,
+            SBChip(title: "高 CPU", count: chipCount(highCount), isSelected: highCPUOnly,
                    help: "\(highCPUChipTitle)：阈值按当前 CPU 口径换算，单核基准 20% = 整机 \(String(format: "%.1f", 20.0 / Double(max(1, store.logicalCPUCount))))%") {
                 highCPUOnly.toggle()
                 if highCPUOnly { store.processOnlyOwned = false }
             }
-            SBChip(title: "Rosetta", count: rosettaCount, isSelected: store.processArchitectureFilter == .x86_64,
+            SBChip(title: "Rosetta", count: chipCount(rosettaCount), isSelected: store.processArchitectureFilter == .x86_64,
                    help: "仅显示在 Apple Silicon 上以 Rosetta 2 运行的 x86_64 进程（核心层按实际运行架构识别）") {
                 store.processArchitectureFilter = (store.processArchitectureFilter == .x86_64) ? nil : .x86_64
             }
@@ -277,9 +288,10 @@ struct ProcessesView: View {
             .pickerStyle(.menu)
             .frame(width: 104)
             .help("CPU 口径：单核基准 100% = 占满 1 个核心（可超 100%）；整机归一化 0–100%（除以 \(max(1, store.logicalCPUCount)) 个逻辑核心）")
-            SBSearchField(placeholder: "搜索应用 / 进程名 / PID / 用户…", text: searchBinding, width: 190, focusTrigger: focusSearchFlag) {
+            SBSearchField(placeholder: "搜索名称 / PID / 用户", text: searchBinding, width: 190, focusTrigger: focusSearchFlag) {
                 focusSearchFlag = false
             }
+            networkSamplingStatus
             SBIconButton(systemImage: "arrow.clockwise", label: "刷新进程", help: "重新采样进程列表（⌘R）") {
                 sbRun {
                     await store.refreshProcesses()
@@ -326,15 +338,18 @@ struct ProcessesView: View {
                     .padding(.vertical, 2)
                 }
                 .onChange(of: scrollTopToken) { _, _ in
-                    // 搜索 / 筛选 / 排序 / 翻页后回到表格顶部（分页器的固定行为）。
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) {
-                        proxy.scrollTo(Self.tableTopID, anchor: .top)
-                    }
+                    // 搜索 / 筛选 / 排序 / 翻页后回到表格顶部；瞬切不带动画（回顶动画是掉帧源）。
+                    proxy.scrollTo(Self.tableTopID, anchor: .top)
                 }
-                .onChange(of: selectedPID) { _, pid in
-                    guard let pid else { return }
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
-                        proxy.scrollTo(pid, anchor: .center)
+                // 只有外部跳转（命令面板 / 总览 Top 5 / 回到本页）才动滚动位置；点击行只改选中态（A.1）。
+                .onChange(of: reveal) { _, request in
+                    guard let request else { return }
+                    // 目标行可能刚随翻页挂载，等新页完成一次布局后再定位。
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+                            proxy.scrollTo(request.pid, anchor: .center)
+                        }
+                        reveal = nil
                     }
                 }
                 .onChange(of: highlightPID) { _, newValue in
@@ -342,25 +357,21 @@ struct ProcessesView: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { highlightPID = nil }
                 }
                 .onAppear {
-                    // 轻量滚动位置恢复：回到上次选中行（不引入常驻页面或全局滚动监听）。
+                    // 轻量滚动位置恢复：回到本页时定位上次选中行（不引入常驻页面或全局滚动监听）。
                     guard let pid = selectedPID else { return }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
-                            proxy.scrollTo(pid, anchor: .center)
-                        }
-                    }
+                    reveal = RevealRequest(pid: pid)
                 }
             }
             if rows.isEmpty {
                 Rectangle().fill(SBColor.border.hairline).frame(height: 1)
             } else {
-                // 粘性分页栏：固定 40 pt，仅渲染当前页（UI-REDESIGN §2）。
+                // 粘性分页栏：固定 40 pt，仅渲染当前页；架构闭合统计并入同一条信息栏（P2-3）。
                 SBPaginationBar(total: rows.count, pager: pager.clamped(total: rows.count),
+                                unit: "行", extraMeta: architectureMeta,
                                 focusTrigger: pageFocusToken) { newPager in
                     pager = newPager.clamped(total: rows.count)
                 }
             }
-            statusBar(rowsCount: pageRows.count)
         }
         .background(GeometryReader { geo in
             Color.clear.preference(key: ProcessTableWidthKey.self, value: geo.size.width)
@@ -465,42 +476,35 @@ struct ProcessesView: View {
         }
     }
 
-    private func statusBar(rowsCount: Int) -> some View {
-        HStack(spacing: SBSpace.s2) {
-            Text("共 \(store.processSummary.totalCount) 个进程 · 本页 \(rowsCount) 行 · 显示 \(rows.count) / \(store.processSummary.totalCount) · 架构 arm64 \(store.processSummary.architectureCounts["arm64"] ?? 0) / x86_64 \(rosettaCount) · 上次更新 \(store.lastRefreshAt.map { SBFormat.time($0) } ?? "—")")
-                .font(SBFont.caption)
-                .foregroundStyle(SBColor.text.tertiary)
-                .monospacedDigit()
-                .lineLimit(1)
-                .truncationMode(.tail)
-            Spacer(minLength: SBSpace.s2)
-            if isSamplingNetwork {
-                HStack(spacing: 4) {
-                    ProgressView().controlSize(.mini)
-                    Text("每进程网速采样中…（nettop 两次采样，约 1–2 s）")
-                }
-                .font(SBFont.caption)
-                .foregroundStyle(SBColor.text.secondary)
-            } else if store.perProcessNetwork.isAvailable {
-                Label("每进程网速：当前用户可见范围", systemImage: "info.circle")
-                    .font(SBFont.caption)
-                    .foregroundStyle(SBColor.text.tertiary)
-                    .help("nettop 仅能读取当前用户可见的 socket；其余进程显示「—」，不填 0。")
-            } else {
-                HStack(spacing: 4) {
-                    Label("每进程网速不可用：\(store.perProcessNetwork.unavailableReason ?? "原因未知")", systemImage: "info.circle")
-                        .font(SBFont.caption)
-                        .foregroundStyle(SBColor.status.warning.text)
-                        .lineLimit(1)
-                        .help("每进程网速来自 nettop，非 root 下数据不完整或不可用；系统总吞吐（getifaddrs）不受影响。")
-                    SBButton(title: "重新采样", kind: .ghost, size: .small, help: "重新执行 nettop 双采样") {
-                        samplePerProcessNetwork()
-                    }
-                }
+    /// P2-3：架构统计必须闭合——`arm64 + x86_64 + 其他` 必须等于进程总数（差额就是 unknown / 僵尸桶）。
+    private var architectureMeta: String {
+        let summary = store.processSummary
+        let arm = summary.architectureCounts[ProcessArchitecture.arm64.rawValue] ?? 0
+        let intel = summary.architectureCounts[ProcessArchitecture.x86_64.rawValue] ?? 0
+        let other = max(0, summary.totalCount - arm - intel)
+        // 960 窗要在一条 40 pt 栏里放下「总数 + 架构闭合 + 上次更新」：时间取 HH:mm，省掉「架构」前缀，
+        // 完整口径放在分页栏 tooltip 上（P2-3）。
+        let updated = store.lastRefreshAt.map { SBFormat.shortTime($0) } ?? "—"
+        return "· arm64 \(arm) · x86_64 \(intel) · 其他 \(other) · 更新 \(updated)"
+    }
+
+    /// 每进程网速（nettop）状态：并入二级头，底部不再单开一行（P2-3 只允许一条 40 pt 信息栏）。
+    /// 只在「采样中 / 不可用」这两种需要解释的状态占位，正常可用时不占宽度（960 窗 chips 不被挤扁）。
+    @ViewBuilder private var networkSamplingStatus: some View {
+        if isSamplingNetwork {
+            HStack(spacing: 4) {
+                ProgressView().controlSize(.mini)
+                Text("网速采样中…").font(SBFont.caption).foregroundStyle(SBColor.text.secondary)
+            }
+            .help("每进程网速采样中：nettop 两次采样，约 1–2 s")
+        } else if !store.perProcessNetwork.isAvailable {
+            SBIconButton(systemImage: "exclamationmark.triangle",
+                         label: "每进程网速不可用",
+                         help: "每进程网速不可用：\(store.perProcessNetwork.unavailableReason ?? "原因未知")。系统总吞吐（getifaddrs）不受影响；点按重新采样。",
+                         tint: SBColor.status.warning.text) {
+                samplePerProcessNetwork()
             }
         }
-        .padding(.horizontal, SBSpace.s3)
-        .frame(height: 28)
     }
 
     private func samplePerProcessNetwork() {
@@ -527,8 +531,8 @@ struct ProcessesView: View {
 
     @ViewBuilder private var inspector: some View {
         VStack(spacing: 0) {
-            if let sample = selected {
-                inspectorHeader(sample)
+            if let sample = inspectorSample {
+                inspectorHeader(sample, exited: isStaleSelection)
                 Rectangle().fill(SBColor.border.hairline).frame(height: 1)
                 ScrollView {
                     VStack(alignment: .leading, spacing: SBSpace.s4) {
@@ -543,7 +547,7 @@ struct ProcessesView: View {
                     .padding(SBSpace.s5)
                 }
                 Rectangle().fill(SBColor.border.hairline).frame(height: 1)
-                actionsSection(sample)
+                actionsSection(sample, exited: isStaleSelection)
             } else {
                 SBEmptyState(kind: .noData, title: "选择一个进程查看详情",
                              message: selectedPID != nil ? "该进程已退出，列表会在下次采样时更新。" : "点击左侧任意行，查看身份、启动路径、端口与可执行的处置动作。")
@@ -553,9 +557,17 @@ struct ProcessesView: View {
         .background(SBColor.bg.surface)
     }
 
-    private func inspectorHeader(_ sample: ProcessSample) -> some View {
+    /// 选中进程已退出时保留最后一次快照只读展示（A.7）：列表不跳，处置按钮禁用。
+    private var inspectorSample: ProcessSample? {
+        if let selected { return selected }
+        return selectedPID == nil ? nil : lastSelectedSnapshot
+    }
+
+    private var isStaleSelection: Bool { selectedPID != nil && selected == nil }
+
+    private func inspectorHeader(_ sample: ProcessSample, exited: Bool) -> some View {
         HStack(alignment: .top, spacing: SBSpace.s2_5) {
-            Image(systemName: sbProcessSymbol(for: sample.name))
+            Image(systemName: sbProcessSymbol(for: sample.name, hasBundle: sample.appBundlePath != nil))
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(SBColor.text.secondary)
                 .frame(width: 28, height: 28)
@@ -570,6 +582,13 @@ struct ProcessesView: View {
                     Text(verbatim: "PID \(sample.pid)")
                         .font(SBFont.monoS)
                         .foregroundStyle(SBColor.text.secondary)
+                    if exited {
+                        SBStatusBadge(text: "进程已退出（PID \(sample.pid)）", kind: .warning,
+                                      systemImage: "exclamationmark.triangle.fill", compact: true)
+                        Text("以下为最后一次快照，只读")
+                            .font(SBFont.caption)
+                            .foregroundStyle(SBColor.text.tertiary)
+                    }
                     if store.suspendedPIDs.contains(sample.pid) {
                         SBStatusBadge(text: "已挂起", kind: .info, systemImage: "pause.fill", compact: true)
                     }
@@ -713,9 +732,9 @@ struct ProcessesView: View {
         }
     }
 
-    private func actionsSection(_ sample: ProcessSample) -> some View {
-        let protected = sample.isProtected
-        let helpText = sample.protectionReason ?? "受系统保护，无法终止或挂起"
+    private func actionsSection(_ sample: ProcessSample, exited: Bool) -> some View {
+        let protected = sample.isProtected || exited
+        let helpText = exited ? "进程已退出（PID \(sample.pid)），以下快照只读" : (sample.protectionReason ?? "受系统保护，无法终止或挂起")
         let suspended = store.suspendedPIDs.contains(sample.pid)
         return VStack(alignment: .leading, spacing: SBSpace.s2_5) {
             HStack(spacing: SBSpace.s2) {
@@ -771,6 +790,7 @@ struct ProcessesView: View {
 
     private func select(_ sample: ProcessSample, showInspector: Bool) {
         selectedPID = sample.pid
+        lastSelectedSnapshot = sample
         if showInspector { inspectorShown = true }
     }
 
@@ -779,9 +799,11 @@ struct ProcessesView: View {
         app.pendingProcessPID = nil
         if let sample = store.processes.first(where: { $0.pid == pid }) {
             selectedPID = pid
+            lastSelectedSnapshot = sample
             inspectorShown = true
             // 目标进程可能不在当前页：把页码跟过去（在 refreshRows 里消费）。
             pendingRevealPID = pid
+            refreshRows(immediate: true)
             if app.selection == .processes {
                 highlightPID = pid
             }
@@ -906,7 +928,7 @@ struct ProcessRow: View {
                 // 18×18 图标取 `appBundlePath` 的 bundle 图标，缓存命中不读盘；无 .app 时回退 SF Symbol（R8.1）。
                 HStack(spacing: 6) {
                     SBAppIcon(bundlePath: sample.appBundlePath,
-                              symbol: sbProcessSymbol(for: sample.name))
+                              symbol: sbProcessSymbol(for: sample.name, hasBundle: sample.appBundlePath != nil))
                     Text(sample.appDisplayName)
                         .font(SBFont.body)
                         .foregroundStyle(SBColor.text.secondary)
@@ -929,10 +951,10 @@ struct ProcessRow: View {
                             .foregroundStyle(SBColor.text.tertiary)
                             .help(sample.protectionReason ?? "受系统保护")
                     }
-                    Image(systemName: sbProcessSymbol(for: sample.name))
+                    Image(systemName: sbProcessSymbol(for: sample.name, hasBundle: sample.appBundlePath != nil))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(SBColor.text.secondary)
-                        .frame(width: 16, height: 16)
+                        .frame(width: 18, height: 18)   // P2-2：与 SBAppIcon 统一 18×18 视觉基准
                     Text(sample.name)
                         .font(isSelected ? SBFont.bodyStrong : SBFont.body)
                         .foregroundStyle(SBColor.text.primary)
@@ -1078,6 +1100,12 @@ struct ProcessRow: View {
     }
 
     private var networkUnavailableHint: String {
-        "当前不可用（原因见底部状态条）"
+        "当前不可用（原因见二级头网速状态提示）"
     }
+}
+
+/// 外部跳转（命令面板 / 总览 Top 5）专用的滚动请求：token 每次新建，保证同一 PID 连续跳转也会触发。
+private struct RevealRequest: Equatable {
+    let token = UUID()
+    let pid: Int32
 }

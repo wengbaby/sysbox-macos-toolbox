@@ -388,9 +388,11 @@ struct SettingsView: View {
                               subtitle: "读取受保护的目录；未授权时跳过并说明",
                               buttonTitle: "打开系统设置") { store.openSystemSettings(.fullDiskAccess) }
                 SBDivider(inset: 14)
-                permissionRow(icon: "lock.shield", title: "管理员助手", value: "过渡态 · 系统授权对话框",
+                // 验收 D.8：不要写成「未完成的中间形态」（会让人以为可以安装而没装）。
+                // 本构建形态是既定架构：ad-hoc 签名无法建立常驻 Helper 的签名信任锚点。
+                permissionRow(icon: "lock.shield", title: "系统权限与授权模式", value: "对话框授权",
                               granted: true,
-                              subtitle: "代理 / DNS / 系统级启动项写入时由 macOS 弹窗授权（每次认证）",
+                              subtitle: "系统授权对话框模式 · 未部署持久化 Helper：当前为 SwiftPM + ad-hoc 本地签名构建（无 Developer ID、未公证），常驻 Helper 无法建立稳定的签名信任锚点，因此代理 / DNS / 系统级启动项等系统级写入每次都由 macOS 弹窗授权、不缓存凭据。取得 Developer ID 并公证后再评估启用常驻 Helper，当前不提供安装入口。",
                               buttonTitle: "无") { }
             }
             SBInlineBanner(kind: .info, title: "隐私授权独立于权限等级",

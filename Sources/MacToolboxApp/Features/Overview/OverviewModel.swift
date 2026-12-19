@@ -35,8 +35,8 @@ struct OverviewSnapshot {
     /// 系统级采样（整机 CPU / 物理内存 / 传感器）——不再由进程数组求和推导。
     var systemCPUPercent: Double? = nil
     var systemCPUSampledAt: Date? = nil
-    var systemMemoryUsedBytes: Int64? = nil
-    var systemMemoryTotalBytes: Int64 = 0
+    /// 内存快照（v0.8：App / 联动 / 被压缩 分开，主值 = 三项之和，与「活动监视器」同口径）。
+    var systemMemory: SystemMemorySample? = nil
     var sensors: SensorSnapshot = .unavailable(reason: "尚未采样")
     var cpuHistory: [Double] = []
     var memHistory: [Double] = []
@@ -54,11 +54,16 @@ struct OverviewSnapshot {
         guard let systemCPUPercent else { return nil }
         return min(100, max(0, systemCPUPercent))
     }
-    /// 物理内存已用（Active + Wired + Compressed），与系统「内存已用」口径一致。
-    var memUsed: UInt64 { UInt64(max(0, systemMemoryUsedBytes ?? 0)) }
+    /// 物理内存已用 = App + 联动 + 被压缩（核心层 `SystemMemorySample.usedBytes`，与活动监视器同口径）。
+    var memUsed: UInt64 { UInt64(max(0, systemMemory?.usedBytes ?? 0)) }
+    /// 三项明细：App 内存 / 联动内存 / 被压缩（不做 UI 层重算，只做无符号兜底）。
+    var memApp: UInt64 { UInt64(max(0, systemMemory?.appBytes ?? 0)) }
+    var memWired: UInt64 { UInt64(max(0, systemMemory?.wiredBytes ?? 0)) }
+    var memCompressed: UInt64 { UInt64(max(0, systemMemory?.compressedBytes ?? 0)) }
+    /// 首帧尚未采样成功：卡片显示 `—` 而不是 `0.0 GB`（v0.8 验收 I.7）。
+    var hasMemorySample: Bool { systemMemory != nil }
     var memTotal: UInt64 {
-        let total = systemMemoryTotalBytes
-        if total > 0 { return UInt64(total) }
+        if let total = systemMemory?.totalBytes, total > 0 { return UInt64(total) }
         return systemInfo?.memoryBytes ?? ProcessInfo.processInfo.physicalMemory
     }
     var memPercent: Double { memTotal > 0 ? min(100, Double(memUsed) / Double(memTotal) * 100) : 0 }
@@ -142,8 +147,7 @@ final class OverviewModel: ObservableObject {
         s.battery = store.battery
         s.systemCPUPercent = store.systemCPUPercent
         s.systemCPUSampledAt = store.systemCPUSampledAt
-        s.systemMemoryUsedBytes = store.systemMemoryUsedBytes
-        s.systemMemoryTotalBytes = store.systemMemoryTotalBytes
+        s.systemMemory = store.systemMemory
         s.sensors = store.sensors
         s.auditRecent = Array(store.auditEntries.suffix(4).reversed())
         s.sleepInhibitState = store.sleepInhibitState

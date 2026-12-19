@@ -115,6 +115,7 @@ struct SBSegmentedTabs<Value: Hashable>: View {
                         }
                         Text(option.title)
                             .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                            .lineLimit(1)   // P2-1：任何宽度都不许把标签折成两行
                     }
                     .foregroundStyle(isSelected ? SBColor.text.primary : (option.isEnabled ? SBColor.text.secondary : SBColor.text.disabled))
                     .padding(.horizontal, SBSpace.s3)
@@ -125,8 +126,7 @@ struct SBSegmentedTabs<Value: Hashable>: View {
                             RoundedRectangle(cornerRadius: SBRadius.sm, style: .continuous)
                                 .fill(SBColor.bg.elevated)
                                 .overlay(RoundedRectangle(cornerRadius: SBRadius.sm, style: .continuous)
-                                    .strokeBorder(SBColor.border.hairline, lineWidth: 1))
-                                .shadow(color: Color.black.opacity(0.06), radius: 2, x: 0, y: 1)
+                                    .strokeBorder(SBColor.border.control, lineWidth: 1))
                                 .matchedGeometryEffect(id: reduceMotion ? "seg-\(index)" : "segment", in: segNS)
                         }
                     }

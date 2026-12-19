@@ -241,7 +241,7 @@ extension View {
         }
     }
 
-    /// 卡片基底：surface + 连续圆角 + 1 pt hairline + E1
+    /// 卡片基底：surface + 连续圆角 + 1 pt hairline（120Hz 提案：常态阴影收敛为描边，去掉离屏合成）
     func sbCardSurface(padding: CGFloat = SBSpace.s4, radius: CGFloat = SBRadius.lg) -> some View {
         self.modifier(SBCardSurfaceModifier(padding: padding, radius: radius))
     }
@@ -262,7 +262,6 @@ struct SBCardSurfaceModifier: ViewModifier {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(SBColor.border.hairline, lineWidth: contrast == .increased ? 1.5 : 1)
             }
-            .sbShadow(SBShadow.l1(scheme))
     }
 }
 

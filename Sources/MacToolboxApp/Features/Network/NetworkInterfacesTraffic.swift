@@ -11,76 +11,134 @@ struct NetworkInterfacesTab: View {
     @Environment(SBToastCenter.self) private var toasts
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var preview: SBPreviewPayload? = nil
+    /// 接口分页（PRD P1-1）：默认 12 条/页，12 / 24 / 全部。
+    @State private var pager = SBPager(pageSize: 12, page: 1, pageSizes: [12, 24, SBPager.all])
 
     private var displayAll: Bool { store.settings.showInternalInterfaces }
 
-    /// 默认路由接口置顶，其次有 IPv4 的活跃接口，再次其余；同一层按接口名排序。
+    /// 固定排序权重（PRD P1-1）：默认路由 → 已连接有 IP → VPN 隧道有 IP → 其他已连接 → Up·无 IP → Down；同层按接口名。
     private var sortedInterfaces: [NetworkInterfaceInfo] {
         store.displayedInterfaces.sorted { lhs, rhs in
-            if lhs.isDefaultRouteInterface != rhs.isDefaultRouteInterface { return lhs.isDefaultRouteInterface }
-            let lhsHasIP = lhs.primaryIPv4 != nil, rhsHasIP = rhs.primaryIPv4 != nil
-            if lhsHasIP != rhsHasIP { return lhsHasIP }
-            if lhs.isUp != rhs.isUp { return lhs.isUp }
+            let l = sortWeight(lhs), r = sortWeight(rhs)
+            if l != r { return l < r }
             return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
         }
     }
 
+    private var pageRows: [NetworkInterfaceInfo] {
+        Array(pager.clamped(total: sortedInterfaces.count).slice(sortedInterfaces))
+    }
+
+    private func sortWeight(_ iface: NetworkInterfaceInfo) -> Int {
+        if iface.isDefaultRouteInterface { return 0 }
+        let connected = iface.isUp && iface.isRunning && iface.primaryIPv4 != nil
+        if connected { return isTunnel(iface) ? 2 : 1 }
+        if iface.isUp { return iface.isRunning ? 3 : 4 }
+        return 5
+    }
+
+    private func isTunnel(_ iface: NetworkInterfaceInfo) -> Bool {
+        iface.name.hasPrefix("utun") || iface.name.hasPrefix("ipsec") || iface.name.hasPrefix("ppp")
+    }
+
     var body: some View {
-        SBPageScroll(spacing: SBSpace.s4) {
-            HStack(spacing: SBSpace.s2) {
-                Text("接口（显示 \(sortedInterfaces.count) / 共 \(store.interfaces.count) 个）")
-                    .font(SBFont.bodyMedium)
-                    .foregroundStyle(SBColor.text.primary)
-                if let route = store.defaultRoute {
-                    SBStatusBadge(text: "默认路由接口：\(route.interfaceName)", kind: .info, systemImage: "arrow.triangle.branch", compact: true)
-                }
-                Spacer()
-                SBToggle(title: "显示全部接口", isOn: displayAll, help: "包含 awdl0 / llw0 / anpi* 等系统内部接口；默认折叠") { newValue in
-                    store.settingsStore.update { $0.showInternalInterfaces = newValue }
-                }
-                .fixedSize()
-            }
-            if store.displayedInterfaces.isEmpty {
-                if store.networkLoaded {
-                    SBEmptyState(kind: .noData, title: "未检测到网络接口",
-                                 message: "getifaddrs 未返回任何接口；请检查系统网络状态或重新读取。",
-                                 primaryTitle: "重新读取", primaryImage: "arrow.clockwise",
-                                 primaryAction: { sbRun { await store.refreshNetwork() } })
-                } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
-                        ForEach(0..<3, id: \.self) { _ in
-                            VStack(alignment: .leading, spacing: SBSpace.s2_5) {
-                                SBSkeletonBlock(height: 14, width: 120)
-                                SBSkeletonBlock(height: 22, width: 180)
-                                SBSkeletonBlock(height: 12)
-                                SBSkeletonBlock(height: 12)
-                            }
-                            .sbCardSurface(padding: SBSpace.s4)
-                        }
-                    }
-                }
+        // 惰性网格必须是 ScrollView 的直接子视图（R4）：卡在非惰性 VStack 里会把整页卡片一次性构建。
+        ScrollView {
+            headerBar
+                .padding(.horizontal, SBSpace.s6)
+                .padding(.top, SBSpace.s5)
+                .padding(.bottom, SBSpace.s4)
+            if sortedInterfaces.isEmpty {
+                emptyOrSkeleton
+                    .padding(.horizontal, SBSpace.s6)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
-                    ForEach(sortedInterfaces) { iface in
+                    ForEach(pageRows) { iface in
                         interfaceCard(iface)
                     }
                 }
+                // 翻页 / 切换 displayAll 只换内存切片：不做卡片位移与重排动画。
+                .transaction { $0.animation = nil }
+                .padding(.horizontal, SBSpace.s6)
+                SBPaginationBar(total: sortedInterfaces.count, pager: pager.clamped(total: sortedInterfaces.count), unit: "个接口") {
+                    pager = $0
+                }
+                .padding(.top, SBSpace.s2)
             }
             Text("内部接口（awdl0 / llw0 / anpi* 等）默认折叠；VPN 隧道接口以 utun* 识别并标注。读取自 getifaddrs，不修改任何网络配置。")
                 .font(SBFont.caption)
                 .foregroundStyle(SBColor.text.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, SBSpace.s6)
+                .padding(.top, SBSpace.s3)
+                .padding(.bottom, SBSpace.s6)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(SBColor.bg.canvas)
         .sheet(item: $preview) { payload in
             SBTextPreviewSheet(title: payload.title, subtitle: payload.subtitle, systemImage: payload.systemImage, text: payload.text)
         }
+        .onChange(of: displayAll) { _, _ in pager.page = 1 }
+        .onChange(of: sortedInterfaces.count) { _, total in pager = pager.clamped(total: total) }
+    }
+
+    private var headerBar: some View {
+        HStack(spacing: SBSpace.s2) {
+            Text("接口（显示 \(sortedInterfaces.count) / 共 \(store.interfaces.count) 个）")
+                .font(SBFont.bodyMedium)
+                .foregroundStyle(SBColor.text.primary)
+            if let route = store.defaultRoute {
+                SBStatusBadge(text: "默认路由接口：\(route.interfaceName)", kind: .info, systemImage: "arrow.triangle.branch", compact: true)
+            }
+            Spacer()
+            SBToggle(title: "显示全部接口", isOn: displayAll, help: "包含 awdl0 / llw0 / anpi* 等系统内部接口；默认折叠") { newValue in
+                store.settingsStore.update { $0.showInternalInterfaces = newValue }
+            }
+            .fixedSize()
+        }
+    }
+
+    @ViewBuilder
+    private var emptyOrSkeleton: some View {
+        if !store.networkLoaded && store.interfaces.isEmpty {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
+                ForEach(0..<3, id: \.self) { _ in
+                    VStack(alignment: .leading, spacing: SBSpace.s2_5) {
+                        SBSkeletonBlock(height: 14, width: 120)
+                        SBSkeletonBlock(height: 22, width: 180)
+                        SBSkeletonBlock(height: 12)
+                        SBSkeletonBlock(height: 12)
+                    }
+                    .sbCardSurface(padding: SBSpace.s4)
+                }
+            }
+        } else if !displayAll && !store.interfaces.isEmpty {
+            // 已折叠内部接口且没有活跃有 IP 接口：给出「显示全部接口」出口，而不是空表格。
+            SBEmptyState(kind: .noData, title: "未发现活跃有 IP 接口",
+                         message: "已折叠 awdl0 / llw0 / anpi* / utun* 等系统内部接口（共 \(store.interfaces.count) 个）。打开「显示全部接口」可查看全部接口。",
+                         primaryTitle: "显示全部接口", primaryImage: "eye",
+                         primaryAction: { setDisplayAll(true) })
+        } else {
+            SBEmptyState(kind: .noData, title: "未检测到网络接口",
+                         message: "getifaddrs 未返回任何接口；请检查系统网络状态或重新读取。",
+                         primaryTitle: "重新读取", primaryImage: "arrow.clockwise",
+                         primaryAction: { sbRun { await store.refreshNetwork() } })
+        }
+    }
+
+    /// 「显示全部接口」只切内存过滤视图并回到第 1 页，不重调 getifaddrs（PRD P1-1）。
+    private func setDisplayAll(_ value: Bool) {
+        store.settingsStore.update { $0.showInternalInterfaces = value }
+        pager.page = 1
     }
 
     private func interfaceCard(_ iface: NetworkInterfaceInfo) -> some View {
         // 「已连接」必须同时具备载波与 IP；仅 IFF_UP 而无 IP 的接口显示「Up · 无 IP」（灰）。
         let hasAddress = iface.primaryIPv4 != nil
         let connected = iface.isUp && iface.isRunning && hasAddress
-        let isVPN = iface.name.hasPrefix("utun") || iface.name.hasPrefix("ipsec") || iface.name.hasPrefix("ppp")
+        let isVPN = isTunnel(iface)
+        // IPv6 长地址：行内单行省略，悬停看完整值、点击复制完整值（验收 C.8）。
+        let ipv6Text = iface.ipv6Addresses.map(\.address).joined(separator: "  ")
         let gateway: String? = (store.defaultRoute?.interfaceName == iface.name) ? store.defaultRoute?.gateway : nil
         return VStack(alignment: .leading, spacing: SBSpace.s3) {
             HStack(alignment: .center, spacing: SBSpace.s2) {
@@ -129,10 +187,17 @@ struct NetworkInterfacesTab: View {
                     .foregroundStyle(connected ? SBColor.status.success.text : SBColor.text.tertiary)
             }
             VStack(alignment: .leading, spacing: 4) {
-                SBKVRow(label: "网关", value: gateway ?? "—（非默认路由接口）", labelWidth: 64)
-                SBKVRow(label: "MTU", value: iface.mtu.map { "\($0)" } ?? "—", labelWidth: 64)
-                SBKVRow(label: "MAC", value: iface.macAddress ?? "—", labelWidth: 64)
-                SBKVRow(label: "IPv6", value: iface.ipv6Addresses.isEmpty ? "—" : iface.ipv6Addresses.map { $0.address }.joined(separator: "  "), labelWidth: 64, selectable: false)
+                // selectable: false —— 卡片内不再逐行开文本选择（滚动/悬停时的选择器开销是 R4 的次要来源）。
+                SBKVRow(label: "网关", value: gateway ?? "—（非默认路由接口）", labelWidth: 64, selectable: false)
+                SBKVRow(label: "MTU", value: iface.mtu.map { "\($0)" } ?? "—", labelWidth: 64, selectable: false)
+                SBKVRow(label: "MAC", value: iface.macAddress ?? "—", labelWidth: 64, selectable: false)
+                SBKVRow(label: "IPv6", value: ipv6Text.isEmpty ? "—" : ipv6Text, labelWidth: 64, selectable: false)
+                    .help(ipv6Text.isEmpty ? "该接口没有 IPv6 地址" : "点击复制完整 IPv6：\(ipv6Text)")
+                    .onTapGesture {
+                        guard !ipv6Text.isEmpty else { return }
+                        sbCopyToPasteboard(ipv6Text)
+                        toasts.show(kind: .info, title: "已复制 IPv6 地址", message: iface.name, mergeKey: "copy-ipv6")
+                    }
                 if iface.ipv4Addresses.count > 1 {
                     SBKVRow(label: "其他 IPv4",
                             value: iface.ipv4Addresses.dropFirst().map { "\($0.address)/\(cidrSuffix($0.netmask))" }.joined(separator: "  "),

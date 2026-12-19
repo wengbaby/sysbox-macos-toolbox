@@ -56,6 +56,8 @@ struct LaunchItemsView: View {
     @State private var rows: [LaunchItem] = []
     /// chip 计数（一次遍历算出，替代 body 里 4 次全量 filter）。
     @State private var counts = LaunchCounts()
+    /// 页面内容宽度：决定 6 来源分段是否降级为紧凑下拉（P2-1，960 最小窗放不下 6 个标签）。
+    @State private var pageWidth: CGFloat = 0
 
     // 弹层
     @State private var confirm: SBConfirmRequest? = nil
@@ -161,6 +163,7 @@ struct LaunchItemsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(SBColor.bg.canvas)
+        .sbMeasureWidth(into: $pageWidth)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: drawerShown)
         .task {
             guard !didLoad else { return }
@@ -267,15 +270,32 @@ struct LaunchItemsView: View {
     private var scopeSubheader: some View {
         SBPageSubheader {
             SBSubheaderText(text: "六类来源 · 共 \(store.launchItems.count) 项 · 失效 \(counts.orphans)")
-            SBSegmentedTabs(options: scopeOptions,
-                            selection: Binding(get: { scopeFilter?.rawValue ?? "all" },
-                                               set: { scopeFilter = LaunchItemScope(rawValue: $0) }))
+            // P2-1：960 最小窗（内容宽 728）放不下 6 个标签 → 降级为紧凑下拉，禁止换行 / 挤压裁切。
+            if pageWidth >= 880 {
+                SBSegmentedTabs(options: scopeOptions,
+                                selection: scopeBinding)
+            } else {
+                Picker("来源", selection: scopeBinding) {
+                    ForEach(scopeOptions, id: \.id) { option in
+                        Text(option.title).tag(option.id)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 148)
+                .help("按来源筛选启动项（窄窗紧凑下拉）")
+            }
         } right: {
             SBIconButton(systemImage: "arrow.clockwise", label: "刷新启动项",
                          help: "重新枚举六类来源（⌘R）") {
                 sbRun { await store.refreshLaunchItems() }
             }
         }
+    }
+
+    private var scopeBinding: Binding<String> {
+        Binding(get: { scopeFilter?.rawValue ?? "all" },
+                set: { scopeFilter = LaunchItemScope(rawValue: $0) })
     }
 
     private var scopeOptions: [SBSegmentedOption<String>] {
@@ -510,9 +530,8 @@ struct LaunchItemsView: View {
                     }
                 }
                 .onChange(of: scrollTopToken) { _, _ in
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) {
-                        proxy.scrollTo(Self.topID, anchor: .top)
-                    }
+                    // 回顶瞬切不带动画（与进程页一致，避免滚动期掉帧）。
+                    proxy.scrollTo(Self.topID, anchor: .top)
                 }
             }
         }

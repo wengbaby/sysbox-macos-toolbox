@@ -1,6 +1,7 @@
 // CommandPalette.swift — ⌘K 命令面板（DESIGN-SYSTEM §5.6；MOTION-SPEC §4.12.3）
 
 import SwiftUI
+import AppKit
 import MacToolboxCore
 
 struct PaletteResult: Identifiable {
@@ -17,6 +18,7 @@ struct PaletteResult: Identifiable {
 struct CommandPaletteOverlay: View {
     @EnvironmentObject private var store: ToolboxStore
     @Environment(AppModel.self) private var app
+    @Environment(SBToastCenter.self) private var toasts
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -24,6 +26,8 @@ struct CommandPaletteOverlay: View {
     @State private var query = ""
     @State private var selectedIndex = 0
     @State private var headerHeight: CGFloat = 22
+    /// 当前可视窗口的首行下标（只有键盘越界时才滚动，H.4）。
+    @State private var firstVisibleIndex = 0
 
     private var results: [PaletteResult] { buildResults(query: query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) }
 
@@ -45,6 +49,7 @@ struct CommandPaletteOverlay: View {
         }
         .onChange(of: query) { _, _ in
             selectedIndex = 0
+            firstVisibleIndex = 0
         }
     }
 
@@ -63,9 +68,10 @@ struct CommandPaletteOverlay: View {
                     .foregroundStyle(SBColor.text.primary)
                     .focused($searchFocused)
                     .onSubmit { executeSelected() }
-                    .onKeyPress(.downArrow) { move(1); return .handled }
-                    .onKeyPress(.upArrow) { move(-1); return .handled }
-                    .onKeyPress(.escape) { app.closeCommandPalette(); return .handled }
+                    // H.6：中文候选态（hasMarkedText）时方向键 / 回车 / esc 交回输入法，不误触面板。
+                    .onKeyPress(.downArrow) { guard !imeComposing else { return .ignored }; move(1); return .handled }
+                    .onKeyPress(.upArrow) { guard !imeComposing else { return .ignored }; move(-1); return .handled }
+                    .onKeyPress(.escape) { guard !imeComposing else { return .ignored }; app.closeCommandPalette(); return .handled }
             }
             .padding(.horizontal, SBSpace.s4)
             .frame(height: 48)
@@ -99,6 +105,8 @@ struct CommandPaletteOverlay: View {
                         .padding(.vertical, SBSpace.s1_5)
                         .padding(.horizontal, SBSpace.s2)
                     }
+                    // H.3：本机系统偏好是「始终显示滚动条」，`.hidden` 仍会画出 overlay 滚动条，必须用 `.never`。
+                    .scrollIndicators(.never)
                     // 视口按「整行 + 实际分组头高度」精确计算，不再露出半行。
                     .frame(height: viewportHeight)
                     .overlay(alignment: .bottom) {
@@ -110,10 +118,7 @@ struct CommandPaletteOverlay: View {
                         }
                     }
                     .onChange(of: selectedIndex) { _, newValue in
-                        guard newValue >= 0, newValue < results.count else { return }
-                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) {
-                            proxy.scrollTo(results[newValue].id, anchor: .center)
-                        }
+                        revealSelection(newValue, proxy: proxy)
                     }
                 }
             }
@@ -121,7 +126,7 @@ struct CommandPaletteOverlay: View {
             Rectangle().fill(SBColor.border.hairline).frame(height: 1)
 
             HStack(spacing: SBSpace.s4) {
-                hint("↑↓", "选择")
+                hint("↑↓", "选择（仅键盘）")
                 hint("↵", "执行")
                 hint("esc", "关闭")
                 Spacer()
@@ -146,6 +151,8 @@ struct CommandPaletteOverlay: View {
         .clipShape(RoundedRectangle(cornerRadius: SBRadius.xl, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: SBRadius.xl, style: .continuous).strokeBorder(SBColor.border.hairline, lineWidth: 1))
         .sbShadow(SBShadow.l3(scheme))
+        // H.1/H.2：面板存在期间吞掉本窗口的全部滚轮 / 双指滑事件（列表与背后页面都不动，且不穿透）。
+        .background { ScrollWheelBlocker(isActive: true) }
         .onPreferenceChange(PaletteHeaderHeightKey.self) { headerHeight = $0 }
         .accessibilityAddTraits(.isModal)
         .accessibilityLabel("命令面板")
@@ -249,6 +256,27 @@ struct CommandPaletteOverlay: View {
         selectedIndex = (selectedIndex + offset + count) % count
     }
 
+    /// 只有选中行越出可视窗口才滚动（H.4）：可视区内移动零滚动，零多余重绘。
+    private func revealSelection(_ index: Int, proxy: ScrollViewProxy) {
+        guard index >= 0, index < results.count else { return }
+        let id = results[index].id
+        if index < firstVisibleIndex {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) { proxy.scrollTo(id, anchor: .top) }
+            firstVisibleIndex = index
+        } else if index >= firstVisibleIndex + Self.visibleRows {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) { proxy.scrollTo(id, anchor: .bottom) }
+            firstVisibleIndex = max(0, index - Self.visibleRows + 1)
+        }
+    }
+
+    /// 一次可见的行数：行高 36 pt、视口按 8 行算，取 7 保证分组头也吃进去后选中行仍完整可见。
+    private static let visibleRows = 7
+
+    /// 中文输入法候选态：第一响应者是 field editor（NSTextView）且有未上屏的候选词。
+    private var imeComposing: Bool {
+        (NSApp.keyWindow?.firstResponder as? NSTextView)?.hasMarkedText() ?? false
+    }
+
     private func executeSelected() {
         guard selectedIndex >= 0, selectedIndex < results.count else { return }
         execute(results[selectedIndex])
@@ -322,7 +350,15 @@ struct CommandPaletteOverlay: View {
             for sample in matched {
                 out.append(PaletteResult(id: "proc-\(sample.pid)-\(sample.name)", title: sample.name,
                                          subtitle: "PID \(sample.pid) · \(sample.user) · CPU \(SBFormat.percent(sample.cpuPercent))",
-                                         symbol: "app", kindLabel: "进程", group: "进程与端口") { [app] in
+                                         symbol: "app", kindLabel: "进程", group: "进程与端口") { [app, toasts, store] in
+                    // H.9：回车瞬间进程可能已退出——提示并刷新结果，不做无效跳转。
+                    guard store.processes.contains(where: { $0.pid == sample.pid }) else {
+                        toasts.show(kind: .warning, title: "目标进程已退出",
+                                    message: "PID \(sample.pid) 已不在当前进程列表中，正在刷新结果。",
+                                    mergeKey: "palette-process-gone")
+                        sbRun { await store.refreshProcesses() }
+                        return
+                    }
                     app.openProcess(pid: sample.pid)
                 })
             }
@@ -335,5 +371,47 @@ private struct PaletteHeaderHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 22
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = nextValue()
+    }
+}
+
+// MARK: - 滚轮拦截（H.1 / H.2 / H.7）
+
+/// 命令面板打开期间，把本窗口的 `.scrollWheel` 事件直接吞掉：列表不滚、背后页面也不穿透滚动。
+/// 只在面板视图存在时注册（面板关闭 → 视图销毁 → `removeMonitor`），因此不影响其它窗口与弹窗。
+private struct ScrollWheelBlocker: NSViewRepresentable {
+    var isActive: Bool
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        context.coordinator.hostView = view
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.hostView = nsView
+        context.coordinator.setActive(isActive)
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        weak var hostView: NSView?
+        private var monitor: Any?
+
+        func setActive(_ active: Bool) {
+            if active, monitor == nil {
+                monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                    guard let window = self?.hostView?.window, event.window === window else { return event }
+                    return nil   // 吞掉：既不滚面板列表，也不穿透到背后页面
+                }
+            } else if !active, let monitor {
+                NSEvent.removeMonitor(monitor)
+                self.monitor = nil
+            }
+        }
+
+        deinit {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+        }
     }
 }

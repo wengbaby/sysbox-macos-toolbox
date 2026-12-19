@@ -34,7 +34,6 @@ struct OverviewView: View {
     }
     private var memUsed: UInt64 { snap.memUsed }
     private var memTotal: UInt64 { snap.memTotal }
-    private var memPercent: Double { snap.memPercent }
 
 
     private var greeting: String {
@@ -160,21 +159,46 @@ struct OverviewView: View {
     }
 
     private var memCard: some View {
-        SBMetricCard(overline: "02 · MEM",
-                     value: SBReadout(value: String(format: "%.1f", Double(memUsed) / 1_073_741_824), unit: "/ \(SBFormat.bytes(Double(memTotal)))", size: .xl),
+        let loaded = snap.hasMemorySample
+        return SBMetricCard(overline: "02 · MEM",
+                     value: SBReadout(value: loaded ? String(format: "%.1f", Double(memUsed) / 1_073_741_824) : "—",
+                                      unit: "/ \(SBFormat.bytes(Double(memTotal)))", size: .xl),
                      graphic: SBSparkline(values: snap.memHistory, height: 34, valueRange: 0...100, capacity: 48),
-                     footer: memoryFooter,
-                     help: "内存：物理内存已用（Active + Wired + Compressed）/ 总物理内存，与系统「内存已用」口径一致",
+                     footer: memoryFooterDetail,
+                     badgeAlternates: loaded ? memoryBadgeAlternates : [],
+                     footerAlternates: loaded ? memoryFooterAlternates : ["正在采样内存…"],
+                     help: "内存：已使用 = App 内存 + 联动内存 + 被压缩（与「活动监视器 → 已使用内存」同口径）；\(memorySwapLine)",
                      accessibilityLabel: "内存使用",
-                     accessibilityValue: "\(SBFormat.bytes(Double(memUsed)))，共 \(SBFormat.bytes(Double(memTotal)))，\(SBFormat.percent(memPercent))",
+                     accessibilityValue: loaded
+                        ? "已使用 \(SBFormat.bytes(Double(memUsed)))，共 \(SBFormat.bytes(Double(memTotal)))，App 内存 \(gb(snap.memApp)) GB，联动内存 \(gb(snap.memWired)) GB，被压缩 \(gb(snap.memCompressed)) GB，\(memorySwapLine)"
+                        : "内存采样中，共 \(SBFormat.bytes(Double(memTotal)))",
                      action: { app.select(.processes) })
     }
 
-    private var memoryFooter: String {
-        if let mp = snap.memoryPressure {
-            return "交换 \(SBFormat.bytesInt(mp.swapUsedBytes ?? 0)) · 压力 \(mp.levelDescription)"
-        }
-        return "内存压力 未知（待采样）"
+    private func gb(_ bytes: UInt64) -> String {
+        String(format: "%.1f", Double(bytes) / 1_073_741_824)
+    }
+
+    /// 副行三项（I.2）：首选全称；4 列窄卡放不下时依次降级为紧凑文案，最后一级永远能放下。
+    private var memoryFooterAlternates: [String] {
+        let app = gb(snap.memApp), wired = gb(snap.memWired), compressed = gb(snap.memCompressed)
+        return ["App 内存 \(app) GB · 联动内存 \(wired) GB · 被压缩 \(compressed) GB",
+                "App \(app) · 联动 \(wired) · 压缩 \(compressed) GB",
+                "\(app) · \(wired) · \(compressed) GB"]
+    }
+
+    private var memoryFooterDetail: String { memoryFooterAlternates.first ?? "内存" }
+
+    /// 交换 / 压力上移到卡片右上角（PRD P0-1），窄卡只留压力。
+    private var memoryBadgeAlternates: [String] {
+        let pressure = snap.memoryPressure?.levelDescription ?? "未知"
+        guard let mp = snap.memoryPressure else { return ["压力 \(pressure)"] }
+        return ["交换 \(SBFormat.bytesInt(mp.swapUsedBytes ?? 0)) · 压力 \(pressure)", "压力 \(pressure)"]
+    }
+
+    private var memorySwapLine: String {
+        guard let mp = snap.memoryPressure else { return "内存压力未知（待采样）" }
+        return "交换 \(SBFormat.bytesInt(mp.swapUsedBytes ?? 0)) · 压力 \(mp.levelDescription)"
     }
 
     private var diskCard: some View {
@@ -587,6 +611,10 @@ struct SBMetricCard<Value: View, Graphic: View>: View {
     let value: Value
     let graphic: Graphic
     let footer: String
+    /// 右上角轻量角标（如内存卡的「交换 · 压力」）：按顺序降级，第一个能放下的才显示。
+    var badgeAlternates: [String] = []
+    /// 副行降级文案（如内存三项）：为空时直接渲染 `footer`；非空时第一项即 `footer`。
+    var footerAlternates: [String] = []
     var help: String = ""
     var accessibilityLabel: String = ""
     var accessibilityValue: String = ""
@@ -600,9 +628,19 @@ struct SBMetricCard<Value: View, Graphic: View>: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: SBSpace.s3) {
-                HStack {
+                HStack(spacing: SBSpace.s2) {
                     SBOverlineText(text: overline)
-                    Spacer()
+                    Spacer(minLength: SBSpace.s1)
+                    if !badgeAlternates.isEmpty {
+                        ViewThatFits(in: .horizontal) {
+                            ForEach(badgeAlternates, id: \.self) { text in
+                                Text(text)
+                                    .font(SBFont.caption)
+                                    .foregroundStyle(SBColor.text.tertiary)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
                     Image(systemName: "chevron.right")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(hovering ? SBColor.text.secondary : SBColor.text.tertiary)
@@ -612,11 +650,25 @@ struct SBMetricCard<Value: View, Graphic: View>: View {
                     .frame(maxWidth: .infinity, minHeight: 42, alignment: .bottomLeading)
                 graphic
                     .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34, alignment: .leading)
-                Text(footer)
-                    .font(SBFont.caption)
-                    .foregroundStyle(SBColor.text.tertiary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                if footerAlternates.isEmpty {
+                    Text(footer)
+                        .font(SBFont.caption)
+                        .foregroundStyle(SBColor.text.tertiary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.9)
+                        .truncationMode(.tail)
+                } else {
+                    // 宽度不够时换更短的文案，绝不截断（验收 I.2 的 960 档要求单行完整）。
+                    ViewThatFits(in: .horizontal) {
+                        ForEach(footerAlternates, id: \.self) { text in
+                            Text(text)
+                                .font(SBFont.caption)
+                                .foregroundStyle(SBColor.text.tertiary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .help(footer)
+                }
             }
             .padding(SBSpace.s5)
             .frame(maxWidth: .infinity, minHeight: 156, alignment: .topLeading)

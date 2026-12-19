@@ -161,7 +161,7 @@ extension ToolboxStore {
             return .failure(message)
         }
         guard item.scope == .userAgent else {
-            let message = "过渡态未安装特权助手：/Library 下的系统级启动项为只读，请在系统设置或 launchctl 中管理"
+            let message = "当前为系统授权对话框模式（未部署持久化 Helper）：/Library 下的系统级启动项为只读，请在系统设置或 launchctl 中管理"
             recordAudit(module: "D1 启动项", action: actionName, target: item.label, result: .degraded, rollback: .notApplicable, privilege: .L2, authorization: .degradedNotExecuted, detail: message)
             showToast(.warning, "系统级启动项只读", detail: message)
             return .failure(message)
@@ -207,7 +207,7 @@ extension ToolboxStore {
             return .failure(message)
         }
         guard item.scope == .userAgent else {
-            let message = "过渡态不提供系统级 plist 删除；请经 Finder 认证后手动移入废纸篓：\(item.plistPath)"
+            let message = "当前为系统授权对话框模式（未部署持久化 Helper）：不提供系统级 plist 删除；请经 Finder 认证后手动移入废纸篓：\(item.plistPath)"
             recordAudit(module: "D1 启动项", action: "删除系统级启动项", target: item.plistPath, result: .degraded, privilege: .L2, authorization: .degradedNotExecuted, detail: message)
             showToast(.warning, "系统级启动项只读", detail: message)
             return .failure(message)

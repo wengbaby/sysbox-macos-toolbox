@@ -1,0 +1,24 @@
+# 工具自测（对运行中的 v0.7 构建 pid=16391，只读；**非 v0.8 证据**）
+# 2026-12-20 06:22:29
+
+## windows
+ax[0] 175,225 1440x900 title=«SysBox» cgid=9361
+
+## getframe
+175,225 1440x900
+
+## offset
+scroll_value=0 bar_frame=1573,361 19x655 first_row=«-zsh，PID 27378» first_y=364
+
+## rows (head 5)
+0	-zsh，PID 27378	364	32
+1	-zsh，PID 27405	396	32
+2	<defunct>，PID 1212	428	32
+3	<defunct>，PID 3950	460	32
+4	抖音，PID 5066	492	32
+
+## findtext 内存
+count=42 first=1491,339 88x14
+
+## scrollpos
+AXScrollBar	0	[1573,361 19x655]

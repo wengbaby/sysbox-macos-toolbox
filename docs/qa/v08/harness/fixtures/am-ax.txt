@@ -1,0 +1,3 @@
+AXStaticText value=«App Memory: 20.00 GB» [200,600 200x14]
+AXStaticText value=«Wired Memory: 5.00 GB» [200,618 200x14]
+AXStaticText value=«Compressed: 3.00 GB» [200,636 200x14]

@@ -31,7 +31,7 @@ public enum LaunchItemError: Error, LocalizedError, Equatable {
         case .unsupportedScope: return "该来源不支持此操作"
         case .registrationFailed(let reason): return "登录项注册失败：\(reason)"
         case .deletionNotAvailableInTransitionState(let path):
-            return "过渡态（未安装特权助手）不提供系统级 plist 删除；请经 Finder 认证后手动移入废纸篓：\(path)"
+            return "当前为系统授权对话框模式（未部署持久化 Helper）：不提供系统级 plist 删除；请经 Finder 认证后手动移入废纸篓：\(path)"
         case .unsafePrivilegedPath(let path, let reason):
             return "拒绝以管理员权限操作该 plist（\(reason)）：\(InputValidator.sanitizeForLog(path))"
         }

@@ -1,0 +1,4 @@
+AXGroup desc=«内存使用» value=«已使用 28.0 GB，共 96.0 GB，App 内存 20.0 GB，联动内存 5.0 GB，被压缩 3.0 GB，交换 0 B · 压力 充裕» [400,200 260x120]
+AXStaticText value=«28.0» [430,230 90x32]
+AXStaticText value=«/ 96.0 GB» [522,238 70x14]
+AXStaticText value=«App 内存 20.0 GB · 联动内存 5.0 GB · 被压缩 3.0 GB» [430,270 300x14]

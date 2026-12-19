@@ -391,7 +391,7 @@ struct DiskToolsTab: View {
                 }
             }
             largeFileCard
-            cacheHintCard
+            DiskCleanupSection()
             SBInlineBanner(kind: .info, title: "清理边界（不静默删除）",
                            message: "SysBox 不会在后台静默删除文件，也不提供通用 shell 清理；受保护目录的读取受「完全磁盘访问」授权约束，未授权时扫描会跳过并说明。")
         }
@@ -536,36 +536,6 @@ struct DiskToolsTab: View {
         if case .scanning = scanState { scanState = .idle }
     }
 
-    private var cacheHintCard: some View {
-        SBCard(overline: "常见可清理位置（只读提示）", title: "由你在 Finder 中决定是否清理", padding: SBSpace.s5, spacing: SBSpace.s2_5) {
-            VStack(alignment: .leading, spacing: SBSpace.s2) {
-                cacheRow("用户缓存目录", "~/Library/Caches", "应用可重建的缓存；部分应用运行中可能占用文件")
-                cacheRow("Xcode DerivedData", "~/Library/Developer/Xcode/DerivedData", "开发构建中间产物；删除后需重新编译")
-                cacheRow("下载目录", "~/Downloads", "旧安装包与大文件；建议人工复核后移入废纸篓")
-                cacheRow("废纸篓", "~/.Trash", "确认无误后可清空；清空后不可恢复")
-            }
-            Text("本版本不提供自动「移入废纸篓」删除；请在 Finder 中人工确认。系统显示可用空间包含可清除估算，不代表可立即写入的容量。")
-                .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary).fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func cacheRow(_ title: String, _ path: String, _ note: String) -> some View {
-        let expanded = NSString(string: path).expandingTildeInPath
-        return HStack(spacing: SBSpace.s2_5) {
-            Image(systemName: "folder").font(.system(size: 12, weight: .medium)).foregroundStyle(SBColor.text.secondary).frame(width: 16)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(SBFont.bodyMedium).foregroundStyle(SBColor.text.primary)
-                Text("\(path) · \(note)").font(SBFont.monoS).foregroundStyle(SBColor.text.tertiary).lineLimit(1).truncationMode(.middle)
-            }
-            Spacer(minLength: SBSpace.s2)
-            SBButton(title: "在 Finder 中打开", systemImage: "arrow.up.right.square", kind: .ghost, size: .small,
-                     isEnabled: FileManager.default.fileExists(atPath: expanded),
-                     help: FileManager.default.fileExists(atPath: expanded) ? "在 Finder 中打开该目录" : "目录不存在或不可访问") {
-                NSWorkspace.shared.open(URL(fileURLWithPath: expanded))
-            }
-        }
-        .frame(minHeight: 36)
-    }
 }
 
 /// 只读大文件扫描器（Task.detached 后台枚举；可取消；跳过不可读条目并计数）。

@@ -1,9 +1,11 @@
-// SBAppIcon.swift — 18×18 应用图标（PRD v0.7 §3.7）
+// SBAppIcon.swift — 18×18 应用图标（PRD v0.7 §3.7；v0.8 验收 P2-5 同步实现说明）
 //
-// 约束：
-// ① 按 `.app` 包路径缓存，同一个包只读一次盘；翻页 / 滚动命中缓存不再碰磁盘。
-// ② 读盘与解码都在后台（包内 `.icns` 优先，取不到再问 LaunchServices），主线程只接收 Data 建 NSImage。
-// ③ 没有 `.app` 的守护进程 / 无图标包回退 SF Symbol，绝不出现空白占位。
+// 实现要点（与验收 C11 同口径：缓存键 = `bundlePath`，键空间本就有界）：
+// ① 缓存键是 `.app` 包路径，键空间 ≈ 已安装 app 数，天然有界；同一包只读一次盘。
+// ② 缓存的是「按像素尺寸降采样后的小图」：18 pt @4x = 72 px，512 个也不会顶起 footprint。
+// ③ 读盘与解码都在后台（包内 `.icns` 优先，取不到再问 LaunchServices），主线程只接收 Data 建 NSImage。
+// ④ 取不到图标的包写入负缓存，只查一次盘；超过容量上限按最近使用顺序淘汰。
+// ⑤ 没有 `.app` 的守护进程 / 无图标包回退 SF Symbol，绝不出现空白占位。
 
 import SwiftUI
 import AppKit
@@ -13,12 +15,12 @@ import ImageIO
 final class SBAppIconStore {
     static let shared = SBAppIconStore()
 
-    /// 缓存上限（R8.3 LRU ≤512）：只保留最近用过的 512 个 bundle，翻页不会把内存顶起来。
+    /// 容量上限：只保留最近用过的 512 个包（键空间本就有界，这里再兜一道），翻页不会把内存顶起来。
     private let capacity = 512
     private var cache: [String: NSImage] = [:]
     /// 最近使用顺序：末尾为最新，超出容量从头部淘汰。
     private var order: [String] = []
-    /// 取不到图标的包：只记一次，避免每次翻页重复读盘。
+    /// 负缓存：取不到图标的包只记一次，避免每次翻页重复读盘。
     private var missing: Set<String> = []
 
     func icon(for bundlePath: String?) async -> NSImage? {
@@ -28,7 +30,7 @@ final class SBAppIconStore {
             return hit
         }
         if missing.contains(bundlePath) { return nil }
-        guard let data = await Self.iconData(bundlePath), let image = NSImage(data: data) else {
+        guard let image = await Self.iconImage(bundlePath) else {
             missing.insert(bundlePath)
             return nil
         }
@@ -46,23 +48,27 @@ final class SBAppIconStore {
         order.append(bundlePath)
     }
 
-    /// 后台取图标字节：先读包内 `.icns`（纯文件 I/O），再回退 LaunchServices（Assets.car 类应用）。
-    /// 无论来源多大，都先用 ImageIO 缩成 72×72（18 pt @4x）再返回：缓存的是小图，
+    /// 后台取图标：先读包内 `.icns`（纯文件 I/O），再回退 LaunchServices（Assets.car 类应用）。
+    /// **解码与 NSImage 构造都在后台完成**：返回的位图已物化，主线程只做 `Image(nsImage:)` 绘制。
+    /// 无论来源多大，都先缩成 72×72（18 pt @4x）：缓存的是小图，
     /// 否则 512 个全尺寸位图会让 footprint 涨到 GB 级（实测 10 页翻页 445 MB → 1.9 GB）。
-    nonisolated private static func iconData(_ bundlePath: String) async -> Data? {
-        await Task.detached(priority: .utility) { () -> Data? in
+    nonisolated private static func iconImage(_ bundlePath: String) async -> NSImage? {
+        await Task.detached(priority: .utility) { () -> NSImage? in
             // 直接给 ImageIO 文件 URL，不再整包读成 Data：只解码 72 px 缩略图，避免大块瞬时分配。
-            if let url = icnsURL(bundlePath), let thumbnail = thumbnailPNG(url: url) {
-                return thumbnail
+            if let url = icnsURL(bundlePath), let cgImage = thumbnailCGImage(url: url) {
+                return NSImage(cgImage: cgImage, size: NSSize(width: 72, height: 72))
             }
             // shortcut: Assets.car 图标只能经 LaunchServices 取；单次后台调用，命中后走缓存
             let image = NSWorkspace.shared.icon(forFile: bundlePath)
-            return drawPNG(image)
+            guard let rep = rasterize(image, pixels: 72) else { return nil }
+            let result = NSImage(size: NSSize(width: 72, height: 72))
+            result.addRepresentation(rep)
+            return result
         }.value
     }
 
-    /// ImageIO 缩略图：按 URL 惰性解码并编码成 PNG，主线程只解码 72 px 小图。
-    nonisolated private static func thumbnailPNG(url: URL, maxPixel: Int = 72) -> Data? {
+    /// ImageIO 缩略图：按 URL 惰性解码并立即缓存位图（`ShouldCacheImmediately`），主线程不再解码。
+    nonisolated private static func thumbnailCGImage(url: URL, maxPixel: Int = 72) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL,
                                                       [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
         let options: [CFString: Any] = [
@@ -71,13 +77,12 @@ final class SBAppIconStore {
             kCGImageSourceThumbnailMaxPixelSize: maxPixel,
             kCGImageSourceShouldCacheImmediately: true
         ]
-        guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        return NSBitmapImageRep(cgImage: thumbnail).representation(using: .png, properties: [:])
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
     /// 无 `.icns` 时（Assets.car 类应用）：把 LaunchServices 图标直接画进 72×72 位图，
     /// 而不是先 `tiffRepresentation`（后者会物化全尺寸位图，翻页时造成 GB 级瞬时内存）。
-    nonisolated private static func drawPNG(_ image: NSImage, pixels: Int = 72) -> Data? {
+    nonisolated private static func rasterize(_ image: NSImage, pixels: Int = 72) -> NSBitmapImageRep? {
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels,
                                          bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                          colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
@@ -86,7 +91,7 @@ final class SBAppIconStore {
         image.draw(in: NSRect(x: 0, y: 0, width: pixels, height: pixels),
                    from: .zero, operation: .copy, fraction: 1)
         NSGraphicsContext.restoreGraphicsState()
-        return rep.representation(using: .png, properties: [:])
+        return rep
     }
 
     nonisolated private static func icnsURL(_ bundlePath: String) -> URL? {

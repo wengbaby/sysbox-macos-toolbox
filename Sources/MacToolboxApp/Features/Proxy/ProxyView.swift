@@ -26,6 +26,8 @@ struct ProxyView: View {
     @State private var preview: SBPreviewPayload? = nil
     @State private var rolledBackIDs: Set<UUID> = []
     @State private var didLoad = false
+    /// 页面内容宽度（窗宽 − 侧栏）：决定方案网格列数与编辑器单/双栏（v0.8 验收 G.1–G.6）。
+    @State private var pageWidth: CGFloat = 0
 
     // MARK: - 派生状态
 
@@ -51,18 +53,12 @@ struct ProxyView: View {
                 }
             }
             summaryCard
-            // 空态只保留一张引导卡与一个「新建方案」，不再同时摊开编辑区与 3 个重复按钮。
-            if store.proxyProfiles.isEmpty {
-                profilesCard
-                if editorActive { editorCard }
-            } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 360), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
-                    profilesCard
-                    editorCard
-                }
-            }
+            // 方案网格吃满内容宽（960 → 2 列，1180/1440 → 2–3 列，1920 封顶 4 列）；编辑器单独占满一行。
+            profilesSection
+            if editorActive { editorCard }
             snapshotsCard
         }
+        .sbMeasureWidth(into: $pageWidth)
         .task {
             guard !didLoad else { return }
             didLoad = true
@@ -231,28 +227,46 @@ struct ProxyView: View {
 
     // MARK: - 方案列表
 
-    private var profilesCard: some View {
-        SBCard(overline: "方案 PROFILES", title: "命名方案 · \(store.proxyProfiles.count) 个", padding: SBSpace.s5, spacing: SBSpace.s3, fillsHeight: true) {
-            if store.proxyProfiles.isEmpty {
-                SBEmptyState(kind: .noData, title: "还没有代理方案",
-                             message: "新建一个方案来快速切换系统代理；例如本地抓包 127.0.0.1:8888 或公司内网代理。",
-                             primaryTitle: "新建方案", primaryImage: "plus",
-                             primaryAction: { newProfile() })
-            } else {
-                VStack(spacing: 6) {
-                    ForEach(store.proxyProfiles) { profile in
-                        profileRow(profile)
-                    }
-                }
-            }
-            Spacer(minLength: 0)
-            if !store.proxyProfiles.isEmpty {
-                HStack(spacing: SBSpace.s2) {
+    /// G.1–G.4：内容宽 728/900 → 2 列；1068/1160 → 3 列；≥1300（1920 窗）→ 4 列，封顶 4（不得出现 5 列）。
+    private var profileColumnCount: Int {
+        if pageWidth >= 1400 { return 4 }   // 1640 内容宽 → 4 列；再窄会跌破 320pt 单卡宽
+        if pageWidth >= 1040 { return 3 }   // 1180 收起（1068）→ 3 列
+        return 2
+    }
+
+    private var profileColumns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: SBSpace.s3), count: profileColumnCount)
+    }
+
+    /// 方案区：网格直接吃满卡片区宽度（960 卡片区 680 → 2 列 ≥320 pt），不再套一层卡片内边距；
+    /// 空态仍保留引导卡（P2 非目标：不改空态引导卡）。
+    private var profilesSection: some View {
+        VStack(alignment: .leading, spacing: SBSpace.s3) {
+            HStack(alignment: .firstTextBaseline, spacing: SBSpace.s3) {
+                SBOverlineText(text: "方案 PROFILES")
+                Text("命名方案 · \(store.proxyProfiles.count) 个")
+                    .font(SBFont.section)
+                    .foregroundStyle(SBColor.text.primary)
+                Spacer(minLength: SBSpace.s2)
+                if !store.proxyProfiles.isEmpty {
                     SBButton(title: "新建方案", systemImage: "plus", kind: .secondary, size: .small) { newProfile() }
                     SBButton(title: "导出（不含凭据）", systemImage: "square.and.arrow.up", kind: .ghost, size: .small) {
                         exportProfiles()
                     }
-                    Spacer(minLength: 0)
+                }
+            }
+            if store.proxyProfiles.isEmpty {
+                SBCard(padding: SBSpace.s5, spacing: SBSpace.s3) {
+                    SBEmptyState(kind: .noData, title: "还没有代理方案",
+                                 message: "新建一个方案来快速切换系统代理；例如本地抓包 127.0.0.1:8888 或公司内网代理。",
+                                 primaryTitle: "新建方案", primaryImage: "plus",
+                                 primaryAction: { newProfile() })
+                }
+            } else {
+                LazyVGrid(columns: profileColumns, alignment: .leading, spacing: SBSpace.s3) {
+                    ForEach(store.proxyProfiles) { profile in
+                        profileTile(profile)
+                    }
                 }
             }
             Text("当前版本不支持需要用户名/密码的代理认证：方案不包含凭据字段，也不会写入系统钥匙串。需要认证的代理请在「系统设置 → 网络 → 代理」中配置；本页导出的 JSON 不含任何凭据。")
@@ -262,52 +276,51 @@ struct ProxyView: View {
         }
     }
 
-    private func profileRow(_ profile: ProxyProfile) -> some View {
+    private func profileTile(_ profile: ProxyProfile) -> some View {
         let isSelected = selectedProfileID == profile.id
         let isActiveProfile = activeProfile?.id == profile.id
-        return HStack(spacing: SBSpace.s2) {
-            Button {
-                loadIntoEditor(profile)
-            } label: {
-                HStack(spacing: SBSpace.s2) {
-                    if isSelected {
-                        Capsule().fill(SBColor.accent.text).frame(width: 3, height: 22)
-                    } else {
-                        Color.clear.frame(width: 3, height: 22)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(profile.name)
-                            .font(isSelected ? SBFont.bodyStrong : SBFont.bodyMedium)
-                            .foregroundStyle(SBColor.text.primary)
-                            .lineLimit(1)
-                        Text(configSummaryLine(profile.configuration))
-                            .font(SBFont.monoS)
-                            .foregroundStyle(SBColor.text.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                    Spacer(minLength: SBSpace.s2)
+        return VStack(alignment: .leading, spacing: SBSpace.s2) {
+            HStack(spacing: SBSpace.s2) {
+                Circle()
+                    .fill(isActiveProfile ? SBColor.accent.fill : SBColor.border.control)
+                    .frame(width: 7, height: 7)
+                    .accessibilityHidden(true)
+                Text(profile.name)
+                    .font(isSelected ? SBFont.bodyStrong : SBFont.bodyMedium)
+                    .foregroundStyle(SBColor.text.primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 0)
+                if isActiveProfile {
+                    SBStatusBadge(text: "当前生效", kind: .accent, systemImage: "checkmark.circle.fill", compact: true)
                 }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("方案 \(profile.name)")
-            .accessibilityValue(isActiveProfile ? "当前生效" : (isSelected ? "正在编辑" : "未选中"))
-            .accessibilityHint("按下载入编辑区")
-
-            if isActiveProfile {
-                SBStatusBadge(text: "当前生效", kind: .accent, systemImage: "checkmark.circle.fill", compact: true)
-            } else {
-                SBButton(title: "切换", kind: .secondary, size: .small, help: "切换前自动保存快照；写入需管理员授权") {
-                    askSwitch(profile)
+            Text(configSummaryLine(profile.configuration))
+                .font(SBFont.monoS)
+                .foregroundStyle(SBColor.text.secondary)
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: SBSpace.s2) {
+                SBButton(title: "编辑", kind: .secondary, size: .small) { loadIntoEditor(profile) }
+                if !isActiveProfile {
+                    SBButton(title: "切换", kind: .ghost, size: .small, help: "切换前自动保存快照；写入需管理员授权") {
+                        askSwitch(profile)
+                    }
                 }
+                Spacer(minLength: 0)
             }
         }
-        .padding(.horizontal, SBSpace.s2)
-        .padding(.vertical, 6)
-        .background(isSelected ? SBColor.accent.selection(for: colorScheme) : Color.clear,
+        .padding(SBSpace.s3)
+        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        .background(isSelected ? SBColor.accent.selection(for: colorScheme) : SBColor.bg.sunken,
                     in: RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous).strokeBorder(isSelected ? SBColor.accent.border : Color.clear, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous)
+            .strokeBorder(isSelected ? SBColor.accent.border : SBColor.border.hairline, lineWidth: 1))
+        .contentShape(RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("方案 \(profile.name)")
+        .accessibilityValue(isActiveProfile ? "当前生效" : (isSelected ? "正在编辑" : "未选中"))
     }
 
     @Environment(\.colorScheme) private var colorScheme
@@ -344,7 +357,7 @@ struct ProxyView: View {
 
     private var editorCard: some View {
         SBCard(overline: editorActive ? (selectedProfileID == nil ? "新建方案" : "编辑方案") : "编辑",
-               title: editorTitle, padding: SBSpace.s5, spacing: SBSpace.s3, fillsHeight: true) {
+               title: editorTitle, padding: SBSpace.s5, spacing: SBSpace.s3) {
             if !editorActive {
                 SBEmptyState(kind: .noData, title: "选择一个方案或新建",
                              message: "从左侧选择一个方案载入编辑区，或新建一个命名方案。",
@@ -360,7 +373,81 @@ struct ProxyView: View {
         return draftName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未命名新方案" : draftName
     }
 
+    /// G.6：960（内容宽 728）单栏；≥1180（900+）双栏。表单内部可滚，底部操作栏固定吸底（G.7）。
+    private var editorUsesTwoColumns: Bool { pageWidth >= 820 }
+
     @ViewBuilder private var editorForm: some View {
+        ScrollView {
+            Group {
+                if editorUsesTwoColumns {
+                    HStack(alignment: .top, spacing: SBSpace.s4) {
+                        editorIdentityColumn
+                        editorEndpointColumn
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: SBSpace.s3) {
+                        editorIdentityColumn
+                        editorEndpointColumn
+                    }
+                }
+            }
+            .frame(maxWidth: editorUsesTwoColumns ? 960 : .infinity, alignment: .leading)
+        }
+        .frame(maxHeight: 320)
+
+        editorMessages
+
+        Rectangle().fill(SBColor.border.hairline).frame(height: 1)
+
+        HStack(spacing: SBSpace.s2) {
+            SBButton(title: "取消", kind: .secondary, size: .small) { cancelEditing() }
+            SBButton(title: "保存方案", systemImage: "square.and.arrow.down", kind: .secondary, size: .small,
+                     isEnabled: liveValidationError == nil,
+                     help: liveValidationError ?? "保存为命名方案（本机偏好，不写系统代理）") {
+                saveProfile()
+            }
+            Spacer(minLength: 0)
+            SBButton(title: "应用到 \(draftServices.count) 个服务", systemImage: "checkmark.circle", kind: .primary, size: .small,
+                     isEnabled: !draftServices.isEmpty && !enabledServices.isEmpty,
+                     help: draftServices.isEmpty ? "至少选择一个网络服务" : "写入前展示影响清单并调用系统管理员授权") {
+                askApplyDraft()
+            }
+        }
+        .padding(.top, SBSpace.s1)
+        Text("写入经系统管理员授权，每次认证、不缓存密码；写入后自动回读校验，不一致时尝试自动恢复修改前快照。Host、端口、PAC URL 与忽略条目均在本机校验。")
+            .font(SBFont.caption)
+            .foregroundStyle(SBColor.text.tertiary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// G.9：校验失败给行内提示，并让「保存方案」保持 disabled。
+    private var liveValidationError: String? {
+        if draftName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "方案名称不能为空。" }
+        return validateConfig(finalConfiguration(), requireName: false)
+    }
+
+    @ViewBuilder private var editorMessages: some View {
+        if let editorError {
+            Label(editorError, systemImage: "exclamationmark.circle.fill")
+                .font(SBFont.caption)
+                .foregroundStyle(SBColor.status.danger.text)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if let liveValidationError {
+            Label(liveValidationError, systemImage: "info.circle")
+                .font(SBFont.caption)
+                .foregroundStyle(SBColor.text.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if let editorNote {
+            Label(editorNote, systemImage: "checkmark.circle.fill")
+                .font(SBFont.caption)
+                .foregroundStyle(SBColor.status.success.text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// 左栏：名称 + 生效服务 + 协议开关。
+    @ViewBuilder private var editorIdentityColumn: some View {
         // 名称 + 应用到服务
         VStack(alignment: .leading, spacing: 6) {
             SBTextField("方案名称", placeholder: "例如：本地抓包", text: $draftName, help: "唯一名称，不超过 64 个字符")
@@ -397,7 +484,10 @@ struct ProxyView: View {
             SBCheckbox(title: "PAC", isOn: $draft.pacEnabled)
             SBCheckbox(title: "自动代理发现（WPAD）", isOn: $draft.autoDiscoveryEnabled)
         }
+    }
 
+    /// 右栏：端点 + PAC URL + 忽略列表。
+    @ViewBuilder private var editorEndpointColumn: some View {
         // HTTP
         if draft.http.enabled || draft.https.enabled || draft.socks.enabled {
             VStack(alignment: .leading, spacing: SBSpace.s2) {
@@ -449,35 +539,6 @@ struct ProxyView: View {
                 .overlay(RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous).strokeBorder(SBColor.border.control, lineWidth: 1))
                 .accessibilityLabel("忽略列表，每行一项")
         }
-
-        if let editorError {
-            Label(editorError, systemImage: "exclamationmark.circle.fill")
-                .font(SBFont.caption)
-                .foregroundStyle(SBColor.status.danger.text)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        if let editorNote {
-            Label(editorNote, systemImage: "checkmark.circle.fill")
-                .font(SBFont.caption)
-                .foregroundStyle(SBColor.status.success.text)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-
-        HStack(spacing: SBSpace.s2) {
-            SBButton(title: "取消", kind: .secondary, size: .small) { cancelEditing() }
-            SBButton(title: "保存方案", systemImage: "square.and.arrow.down", kind: .secondary, size: .small) { saveProfile() }
-            Spacer(minLength: 0)
-            SBButton(title: "应用到 \(draftServices.count) 个服务", systemImage: "checkmark.circle", kind: .primary, size: .small,
-                     isEnabled: !draftServices.isEmpty && !enabledServices.isEmpty,
-                     help: draftServices.isEmpty ? "至少选择一个网络服务" : "写入前展示影响清单并调用系统管理员授权") {
-                askApplyDraft()
-            }
-        }
-        .padding(.top, SBSpace.s1)
-        Text("写入经系统管理员授权，每次认证、不缓存密码；写入后自动回读校验，不一致时尝试自动恢复修改前快照。Host、端口、PAC URL 与忽略条目均在本机校验。")
-            .font(SBFont.caption)
-            .foregroundStyle(SBColor.text.tertiary)
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private var probeLine: some View {
