@@ -1,0 +1,29 @@
+# 核心数据交叉核对（2026-12-19T19:08:09+08:00）
+
+## 磁盘 / 内存
+/dev/disk3s1s1   1.8Ti    12Gi   110Gi    10%    459k  1.2G    0%   /
+Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                                   214100.
+Pages active:                                2886321.
+Pages inactive:                              2711017.
+Pages speculative:                            175043.
+Pages throttled:                                   0.
+
+## 默认路由与 en0
+    gateway: 192.168.50.1
+  interface: en0
+	inet 192.168.50.66 netmask 0xffffff00 broadcast 192.168.50.255
+	status: active
+
+## 进程 CPU 前 5（ps，单核基准）
+  PID  %CPU COMM
+ 1839 126.6 /Applications/DeepSeek Harness.app/Contents/Frameworks/DeepSeek Harness Helper (Renderer).app/Contents/MacOS/DeepSeek Harness Helper (Renderer)
+ 8990 101.5 /System/Library/Frameworks/Virtualization.framework/Versions/A/XPCServices/com.apple.Virtualization.VirtualMachine.xpc/Contents/MacOS/com.apple.Virtualization.VirtualMachine
+ 1157  65.5 /Library/Apple/System/Library/PrivateFrameworks/RemotePairing.framework/Versions/A/XPCServices/remotepairingd.xpc/Contents/MacOS/remotepairingd
+  403  56.6 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+ 6176  38.5 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159.0.8154.108/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)
+
+## PID 1 / WindowServer
+  PID COMM
+    1 /sbin/launchd
+403

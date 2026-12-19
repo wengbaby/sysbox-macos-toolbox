@@ -1,0 +1,25 @@
+build/MacToolbox.app: valid on disk
+build/MacToolbox.app: satisfies its Designated Requirement
+Executable=/Users/wpc/code/deepseek-harness/mac工具箱/build/MacToolbox.app/Contents/MacOS/MacToolboxApp
+Identifier=com.sysbox.mactoolbox
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20400 size=25198 flags=0x2(adhoc) hashes=781+3 location=embedded
+VersionPlatform=1
+VersionMin=917504
+VersionSDK=1705216
+Hash type=sha256 size=32
+CandidateCDHash sha256=6d9651b1e1d5108295d5d2c37f169fbaa9d91162
+CandidateCDHashFull sha256=6d9651b1e1d5108295d5d2c37f169fbaa9d911626c2620396cd0803db495dd2f
+Hash choices=sha256
+CMSDigest=6d9651b1e1d5108295d5d2c37f169fbaa9d911626c2620396cd0803db495dd2f
+CMSDigestType=2
+Executable Segment base=0
+Executable Segment limit=4079616
+Executable Segment flags=0x1
+Page size=16384
+CDHash=6d9651b1e1d5108295d5d2c37f169fbaa9d91162
+Signature=adhoc
+Info.plist entries=21
+TeamIdentifier=not set
+Sealed Resources version=2 rules=13 files=3
+Internal requirements count=0 size=12

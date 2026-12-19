@@ -1,0 +1,143 @@
+Processes: 1115 total, 6 running, 1109 sleeping, 8335 threads 
+2026/12/19 18:45:18
+Load Avg: 13.79, 14.29, 12.62 
+CPU usage: 38.64% user, 21.40% sys, 39.95% idle 
+SharedLibs: 1156M resident, 227M data, 460M linkedit.
+MemRegions: 1492229 total, 29G resident, 1693M private, 21G shared.
+PhysMem: 92G used (4095M wired, 7600K compressor), 3097M unused.
+VM: 574T vsize, 6144M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 187756166/102G in, 164745052/53G out.
+Disks: 7492116/110G read, 10590698/184G written.
+
+PID    COMMAND       %CPU TIME     #TH #WQ #PORTS MEM PURG  CMPRS PGRP  PPID STATE    BOOSTS  %CPU_ME %CPU_OTHRS UID FAULTS COW MSGSENT MSGRECV SYSBSD SYSMACH CSW   PAGEINS IDLEW POWER INSTRS CYCLES JETPRI USER #MREGS RPRVT VPRVT VSIZE KPRVT KSHRD
+40597  MacToolboxApp 0.0  00:10.62 6   4   291    98M 5120K 0B    40597 1    sleeping *0[181] 0.00000 0.00000    501 26203  465 21530   5199    421755 64917   35867 19      0     0.0   0      0      100    wpc  N/A    N/A   N/A   N/A   N/A   N/A  
+Processes: 1118 total, 10 running, 1108 sleeping, 8262 threads 
+2026/12/19 18:45:21
+Load Avg: 13.79, 14.29, 12.62 
+CPU usage: 45.64% user, 16.34% sys, 38.0% idle 
+SharedLibs: 1156M resident, 227M data, 460M linkedit.
+MemRegions: 36310 total, 63M resident, 1693M private, 21G shared.
+PhysMem: 92G used (4118M wired, 7600K compressor), 3052M unused.
+VM: 580T vsize, 6144M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 187772960/102G in, 164758670/53G out.
+Disks: 7492141/110G read, 10591365/184G written.
+
+PID    COMMAND       %CPU TIME     #TH #WQ #PORTS MEM PURG  CMPRS PGRP  PPID STATE    BOOSTS  %CPU_ME %CPU_OTHRS UID FAULTS COW MSGSENT MSGRECV SYSBSD  SYSMACH CSW    PAGEINS IDLEW POWER INSTRS CYCLES  JETPRI USER #MREGS RPRVT VPRVT VSIZE KPRVT KSHRD
+40597  MacToolboxApp 0.0  00:10.62 6   4   291    98M 5120K 0B    40597 1    sleeping *0[181] 1.52840 0.00000    501 26203  465 21532+  5199    421792+ 64932+  35894+ 19      0     0.0   829539 1717388 100    wpc  N/A    N/A   N/A   N/A   N/A   N/A  
+Processes: 1122 total, 13 running, 1109 sleeping, 8274 threads 
+2026/12/19 18:45:24
+Load Avg: 14.12, 14.35, 12.65 
+CPU usage: 41.60% user, 15.63% sys, 42.76% idle 
+SharedLibs: 1156M resident, 227M data, 460M linkedit.
+MemRegions: 184 total, 6128K resident, 1693M private, 21G shared.
+PhysMem: 92G used (4097M wired, 7600K compressor), 2967M unused.
+VM: 582T vsize, 6144M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 187787006/102G in, 164770601/53G out.
+Disks: 7492161/110G read, 10591491/184G written.
+
+PID    COMMAND       %CPU TIME     #TH #WQ #PORTS MEM PURG   CMPRS PGRP  PPID STATE    BOOSTS  %CPU_ME %CPU_OTHRS UID FAULTS COW MSGSENT MSGRECV SYSBSD  SYSMACH CSW    PAGEINS IDLEW POWER INSTRS CYCLES  JETPRI USER #MREGS RPRVT VPRVT VSIZE KPRVT KSHRD
+40597  MacToolboxApp 0.0  00:10.62 6   4   290-   98M 5104K- 0B    40597 1    sleeping *0[181] 0.00363 0.00000    501 26203  465 21540+  5199    421821+ 64955+  35912+ 19      0     0.0   718133 1636816 100    wpc  N/A    N/A   N/A   N/A   N/A   N/A  
+Processes: 1125 total, 9 running, 1 stuck, 1115 sleeping, 8284 threads 
+2026/12/19 18:45:27
+Load Avg: 13.31, 14.18, 12.60 
+CPU usage: 39.17% user, 15.0% sys, 45.81% idle 
+SharedLibs: 1156M resident, 227M data, 460M linkedit.
+MemRegions: 12302 total, 31M resident, 1693M private, 21G shared.
+PhysMem: 92G used (4249M wired, 7600K compressor), 2799M unused.
+VM: 584T vsize, 6144M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 187800397/102G in, 164781923/53G out.
+Disks: 7492182/110G read, 10592411/184G written.
+
+PID    COMMAND       %CPU TIME     #TH #WQ #PORTS MEM PURG   CMPRS PGRP  PPID STATE    BOOSTS  %CPU_ME %CPU_OTHRS UID FAULTS COW MSGSENT MSGRECV SYSBSD  SYSMACH CSW    PAGEINS IDLEW POWER INSTRS CYCLES  JETPRI USER #MREGS RPRVT VPRVT VSIZE KPRVT KSHRD
+40597  MacToolboxApp 0.0  00:10.62 6   4   290    98M 5040K- 0B    40597 1    sleeping *0[181] 0.00191 0.00000    501 26203  465 21542+  5199    421849+ 64965+  35931+ 19      0     0.0   595913 1446459 100    wpc  N/A    N/A   N/A   N/A   N/A   N/A  
+Processes: 1125 total, 8 running, 1117 sleeping, 8285 threads 
+2026/12/19 18:45:31
+Load Avg: 13.31, 14.18, 12.60 
+CPU usage: 43.83% user, 15.66% sys, 40.50% idle 
+SharedLibs: 1156M resident, 227M data, 460M linkedit.
+MemRegions: 97 total, 3600K resident, 1693M private, 21G shared.
+PhysMem: 92G used (4271M wired, 7600K compressor), 2816M unused.
+VM: 584T vsize, 6144M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 187814958/102G in, 164793493/53G out.
+Disks: 7492190/110G read, 10592712/184G written.
+
+PID    COMMAND       %CPU TIME     #TH #WQ #PORTS MEM PURG   CMPRS PGRP  PPID STATE    BOOSTS  %CPU_ME %CPU_OTHRS UID FAULTS COW MSGSENT MSGRECV SYSBSD  SYSMACH CSW    PAGEINS IDLEW POWER INSTRS CYCLES  JETPRI USER #MREGS RPRVT VPRVT VSIZE KPRVT KSHRD
+40597  MacToolboxApp 0.0  00:10.62 6   4   290    98M 5040K  0B    40597 1    sleeping *0[181] 0.00000 0.00000    501 26203  465 21543+  5199    421861+ 64969+  35942+ 19      0     0.0   252075 500439  100    wpc  N/A    N/A   N/A   N/A   N/A   N/A  
+Processes: 1123 total, 35 running, 1088 sleeping, 8441 threads 
+2026/12/19 18:45:34
+Load Avg: 13.37, 14.17, 12.61 
+CPU usage: 43.20% user, 18.60% sys, 38.18% idle 
+SharedLibs: 1156M resident, 227M data, 460M linkedit.
+MemRegions: 12164 total, 24M resident, 1693M private, 21G shared.
+PhysMem: 92G used (4298M wired, 7600K compressor), 2862M unused.
+VM: 585T vsize, 6144M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 187828876/102G in, 164804911/53G out.
+Disks: 7492219/110G read, 10592775/184G written.
+
+PID    COMMAND       %CPU TIME     #TH #WQ #PORTS MEM PURG   CMPRS PGRP  PPID STATE    BOOSTS   %CPU_ME %CPU_OTHRS UID FAULTS COW MSGSENT MSGRECV SYSBSD  SYSMACH CSW    PAGEINS IDLEW POWER INSTRS   CYCLES   JETPRI USER #MREGS RPRVT VPRVT VSIZE KPRVT KSHRD
+40597  MacToolboxApp 0.1  00:10.63 5   3   290    98M 5040K  0B    40597 1    sleeping *0[194+] 0.01058 0.03346    501 26242+ 465 21569+  5224+   422107+ 65085+  36071+ 19      0     0.1   11287709 13646410 100    wpc  N/A    N/A   N/A   N/A   N/A   N/A  
+Processes: 1126 total, 11 running, 1115 sleeping, 8493 threads 
+2026/12/19 18:45:37
+Load Avg: 13.42, 14.17, 12.62 
+CPU usage: 48.31% user, 18.38% sys, 33.29% idle 
+SharedLibs: 1156M resident, 227M data, 460M linkedit.
+MemRegions: 36671 total, 131M resident, 1693M private, 21G shared.
+PhysMem: 92G used (4120M wired, 7600K compressor), 3036M unused.
+VM: 590T vsize, 6144M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 187842276/102G in, 164816059/53G out.
+Disks: 7492321/110G read, 10594235/184G written.
+
+PID    COMMAND       %CPU TIME     #TH #WQ #PORTS MEM PURG   CMPRS PGRP  PPID STATE    BOOSTS   %CPU_ME %CPU_OTHRS UID FAULTS COW MSGSENT MSGRECV SYSBSD  SYSMACH CSW    PAGEINS IDLEW POWER INSTRS   CYCLES   JETPRI USER #MREGS RPRVT VPRVT VSIZE KPRVT KSHRD
+40597  MacToolboxApp 0.0  00:10.63 6   4   290    98M 5040K  0B    40597 1    sleeping *0[194]  0.00000 0.00000    501 26242  465 21570+  5224    422119+ 65089+  36079+ 19      0     0.0   286709   510932   100    wpc  N/A    N/A   N/A   N/A   N/A   N/A  
+Processes: 1127 total, 6 running, 1121 sleeping, 8382 threads 
+2026/12/19 18:45:40
+Load Avg: 13.42, 14.17, 12.62 
+CPU usage: 40.28% user, 16.76% sys, 42.95% idle 
+SharedLibs: 1156M resident, 227M data, 460M linkedit.
+MemRegions: 121 total, 6416K resident, 1693M private, 21G shared.
+PhysMem: 92G used (4061M wired, 7600K compressor), 3123M unused.
+VM: 591T vsize, 6144M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 187855463/102G in, 164826800/53G out.
+Disks: 7492356/110G read, 10594543/184G written.
+
+PID    COMMAND       %CPU TIME     #TH #WQ #PORTS MEM PURG   CMPRS PGRP  PPID STATE    BOOSTS   %CPU_ME %CPU_OTHRS UID FAULTS COW MSGSENT MSGRECV SYSBSD  SYSMACH CSW    PAGEINS IDLEW POWER INSTRS   CYCLES   JETPRI USER #MREGS RPRVT VPRVT VSIZE KPRVT KSHRD
+40597  MacToolboxApp 0.0  00:10.63 6   4   290    98M 5040K  0B    40597 1    sleeping *0[194]  0.00000 0.00000    501 26242  465 21572+  5224    422145+ 65097+  36090+ 19      0     0.0   467588   968710   100    wpc  N/A    N/A   N/A   N/A   N/A   N/A  
+Processes: 1127 total, 13 running, 1114 sleeping, 8354 threads 
+2026/12/19 18:45:43
+Load Avg: 13.70, 14.22, 12.64 
+CPU usage: 39.31% user, 15.31% sys, 45.37% idle 
+SharedLibs: 1156M resident, 227M data, 460M linkedit.
+MemRegions: 42 total, 2816K resident, 1693M private, 21G shared.
+PhysMem: 92G used (4036M wired, 7600K compressor), 3107M unused.
+VM: 591T vsize, 6144M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 187869311/102G in, 164837388/53G out.
+Disks: 7492408/110G read, 10594625/184G written.
+
+PID    COMMAND       %CPU TIME     #TH #WQ #PORTS MEM PURG   CMPRS PGRP  PPID STATE    BOOSTS   %CPU_ME %CPU_OTHRS UID FAULTS COW MSGSENT MSGRECV SYSBSD  SYSMACH CSW    PAGEINS IDLEW POWER INSTRS   CYCLES   JETPRI USER #MREGS RPRVT VPRVT VSIZE KPRVT KSHRD
+40597  MacToolboxApp 0.0  00:10.63 6   4   290    98M 5040K  0B    40597 1    sleeping *0[194]  0.00000 0.00000    501 26242  465 21573+  5224    422159+ 65101+  36096+ 19      0     0.0   237137   440767   100    wpc  N/A    N/A   N/A   N/A   N/A   N/A  
+Processes: 1126 total, 7 running, 1119 sleeping, 8342 threads 
+2026/12/19 18:45:47
+Load Avg: 13.70, 14.22, 12.64 
+CPU usage: 40.71% user, 15.35% sys, 43.93% idle 
+SharedLibs: 1156M resident, 227M data, 460M linkedit.
+MemRegions: 0 total, 0B resident, 1693M private, 21G shared.
+PhysMem: 92G used (4127M wired, 7600K compressor), 3064M unused.
+VM: 590T vsize, 6144M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 187882480/102G in, 164848198/53G out.
+Disks: 7492429/110G read, 10595460/184G written.
+
+PID    COMMAND       %CPU TIME     #TH #WQ #PORTS MEM  PURG   CMPRS PGRP  PPID STATE    BOOSTS   %CPU_ME %CPU_OTHRS UID FAULTS COW MSGSENT MSGRECV SYSBSD  SYSMACH CSW    PAGEINS IDLEW POWER INSTRS   CYCLES   JETPRI USER #MREGS RPRVT VPRVT VSIZE KPRVT KSHRD
+40597  MacToolboxApp 0.0  00:10.63 5   3   289-   98M- 5040K  0B    40597 1    sleeping *0[194]  0.00000 0.00000    501 26242  465 21575+  5224    422188+ 65109+  36115+ 19      0     0.0   559268   1077461  100    wpc  N/A    N/A   N/A   N/A   N/A   N/A  
+Processes: 1126 total, 8 running, 1118 sleeping, 8356 threads 
+2026/12/19 18:45:50
+Load Avg: 13.65, 14.20, 12.64 
+CPU usage: 41.62% user, 15.76% sys, 42.60% idle 
+SharedLibs: 1156M resident, 227M data, 460M linkedit.
+MemRegions: 132 total, 6640K resident, 624K private, 21G shared.
+PhysMem: 92G used (4185M wired, 7600K compressor), 2925M unused.
+VM: 589T vsize, 6144M framework vsize, 0(0) swapins, 0(0) swapouts.
+Networks: packets: 187896586/102G in, 164860327/53G out.
+Disks: 7492446/110G read, 10595842/184G written.
+
+PID    COMMAND       %CPU TIME     #TH #WQ #PORTS MEM  PURG   CMPRS PGRP  PPID STATE    BOOSTS   %CPU_ME %CPU_OTHRS UID FAULTS COW MSGSENT MSGRECV SYSBSD  SYSMACH CSW    PAGEINS IDLEW POWER INSTRS   CYCLES   JETPRI USER #MREGS RPRVT VPRVT VSIZE KPRVT KSHRD
+40597  MacToolboxApp 0.0  00:10.63 5   3   290+   98M+ 5040K  0B    40597 1    sleeping *0[194]  0.00000 0.00000    501 26243+ 465 21576+  5224    422203+ 65113+  36122+ 19      0     0.0   295111   557796   100    wpc  N/A    N/A   N/A   N/A   N/A   N/A  

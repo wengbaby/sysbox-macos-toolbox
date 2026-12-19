@@ -1,0 +1,24 @@
+# 安全/正确性单测证据（从 docs/qa/polish/logs/test-final.log 提取）
+
+'-[MacToolboxCoreTests.DNSServiceTests testSetDNSAbortsWhenPreReadFails]' passed (0.000 seconds).
+'-[MacToolboxCoreTests.ParserTests testPrivilegedPlistPathGuardRejectsUnsafeTargets]' passed (0.003 seconds).
+'-[MacToolboxCoreTests.ProcessArchitectureReaderLiveTests testPIDReuseProtectionWithSpawnedProcess]' passed (0.255 seconds).
+'-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalBlockedByLiveProtectionCheck]' passed (0.000 seconds).
+'-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalBlockedWhenPrivilegedRecheckSeesProtection]' passed (0.000 seconds).
+'-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalRefusedWhenExpectedStartTimeMissing]' passed (0.001 seconds).
+'-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalRefusedWhenLiveStartTimeMissing]' passed (0.001 seconds).
+'-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalRefusedWhenStartTimeShiftedBeyondHalfSecond]' passed (0.000 seconds).
+'-[MacToolboxCoreTests.ProxyServiceTests testApplyAbortsWhenPreReadFails]' passed (0.001 seconds).
+'-[MacToolboxCoreTests.ProxyServiceTests testReadConfigurationsThrowsInsteadOfFakingDirect]' passed (0.000 seconds).
+'-[MacToolboxCoreTests.ValidatorAndQuotingTests testBypassEntryRejectsLeadingDashAndLeadingSpace]' passed (0.000 seconds).
+'-[MacToolboxCoreTests.ValidatorAndQuotingTests testExecutableFileRejectsSpecialFilesAndFollowsSafeSymlinks]' passed (0.001 seconds).
+'-[MacToolboxCoreTests.ValidatorAndQuotingTests testPACURLRejectsUserInfoAndUnsafeFileURLs]' passed (0.000 seconds).
+'-[MacToolboxCoreTests.ValidatorAndQuotingTests testPACURLValidation]' passed (0.000 seconds).
+'-[MacToolboxCoreTests.ValidatorAndQuotingTests testPrivilegedBatchErrorIsLabelledAndRedacted]' passed (0.000 seconds).
+'-[MacToolboxCoreTests.ValidatorAndQuotingTests testPrivilegedCommandValidation]' passed (0.000 seconds).
+'-[MacToolboxCoreTests.ValidatorAndQuotingTests testPrivilegedScriptChainsWithAndAndIgnoresOnlyMarkedCommands]' passed (0.000 seconds).
+'-[MacToolboxCoreTests.ValidatorAndQuotingTests testPrivilegedSubcommandWhitelistIsNarrowed]' passed (0.000 seconds).
+'-[MacToolboxCoreTests.ValidatorAndQuotingTests testServiceLabelAndPathValidation]' passed (0.000 seconds).
+'-[MacToolboxCoreTests.ValidatorAndQuotingTests testTrailingNewlineIsRejectedByAnchoredPatterns]' passed (0.000 seconds).
+
+全量：98 条 passed；失败 0 条
