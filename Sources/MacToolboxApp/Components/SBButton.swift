@@ -160,6 +160,7 @@ struct SBIconButton: View {
     var tint: Color? = nil
     let action: () -> Void
     @State private var hovering = false
+    @FocusState private var focused: Bool
 
     var body: some View {
         Button {
@@ -174,6 +175,8 @@ struct SBIconButton: View {
         }
         .buttonStyle(SBButtonStyle(kind: .ghost, size: .small, iconOnly: true))
         .disabled(!isEnabled)
+        .focused($focused)
+        .sbFocusRing(focused && isEnabled, radius: SBRadius.sm)
         .onHover { hovering = $0 && isEnabled }
         .help(help ?? label)
         .accessibilityLabel(label)

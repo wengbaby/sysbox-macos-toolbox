@@ -20,6 +20,9 @@ struct SysBoxApp: App {
         }
         .defaultSize(width: 1180, height: 760)
         .windowResizability(.contentMinSize)
+        // 隐藏系统标题栏：页头由内容区自绘 52 pt Header（UI-REDESIGN §1），
+        // 避免 macOS 26 给 NSToolbar 注入玻璃胶囊与滚动横线。
+        .windowStyle(.hiddenTitleBar)
         .commands {
             SysBoxCommands(app: app, store: store)
         }
@@ -67,6 +70,11 @@ struct SysBoxCommands: Commands {
                 .keyboardShortcut("k", modifiers: .command)
             Button("页内搜索") { app.searchFocusToken &+= 1 }
                 .keyboardShortcut("f", modifiers: .command)
+            Divider()
+            Button("上一页") { NotificationCenter.default.post(name: .sbPagerPrev, object: nil) }
+                .keyboardShortcut(.leftArrow, modifiers: .option)
+            Button("下一页") { NotificationCenter.default.post(name: .sbPagerNext, object: nil) }
+                .keyboardShortcut(.rightArrow, modifiers: .option)
             Button("刷新当前页") {
                 app.refreshToken &+= 1
                 Task {

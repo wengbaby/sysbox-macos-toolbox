@@ -25,6 +25,11 @@ struct LaunchItemsView: View {
     @State private var focusSearchFlag = false
     @State private var didLoad = false
     @State private var didRestorePageState = false
+    /// 分页（默认 50 条/页；列表只渲染当前页切片）。
+    @State private var pager = SBPager()
+    @State private var scrollTopToken = 0
+
+    private static let topID = "launch-list-top"
 
     private var filtered: [LaunchItem] {
         var list = store.launchItems
@@ -54,6 +59,19 @@ struct LaunchItemsView: View {
     private var selectedItem: LaunchItem? {
         guard let selectedID else { return nil }
         return store.launchItems.first(where: { $0.id == selectedID })
+    }
+
+    /// 当前页切片。
+    private var pageItems: [LaunchItem] { Array(pager.slice(filtered)) }
+
+    /// 搜索 / 筛选变化：回到第 1 页并滚回顶部。
+    private func resetPaging() {
+        pager.page = 1
+        scrollTopToken &+= 1
+    }
+
+    private func goPage(_ target: Int) {
+        pager = SBPager(pageSize: pager.pageSize, page: target).clamped(total: filtered.count)
     }
 
     private var anyFilterActive: Bool {
@@ -102,6 +120,16 @@ struct LaunchItemsView: View {
         }
         .onChange(of: app.searchFocusToken) { _, _ in focusSearchFlag = true }
         .onChange(of: app.refreshToken) { _, _ in sbRun { await store.refreshLaunchItems() } }
+        .onChange(of: searchText) { _, _ in resetPaging() }
+        .onChange(of: scopeFilter) { _, _ in resetPaging() }
+        .onChange(of: thirdPartyOnly) { _, _ in resetPaging() }
+        .onChange(of: orphanedOnly) { _, _ in resetPaging() }
+        .onChange(of: runningOnly) { _, _ in resetPaging() }
+        .onChange(of: recentOnly) { _, _ in resetPaging() }
+        .onChange(of: filtered.count) { _, total in pager = pager.clamped(total: total) }
+        .onChange(of: pager.page) { _, _ in scrollTopToken &+= 1 }
+        .onReceive(NotificationCenter.default.publisher(for: .sbPagerPrev)) { _ in goPage(pager.page - 1) }
+        .onReceive(NotificationCenter.default.publisher(for: .sbPagerNext)) { _ in goPage(pager.page + 1) }
         .sheet(item: $confirm) { request in SBConfirmSheet(request: request) }
         .sheet(item: $preview) { payload in
             SBTextPreviewSheet(title: payload.title, subtitle: payload.subtitle, systemImage: payload.systemImage, text: payload.text)
@@ -184,30 +212,46 @@ struct LaunchItemsView: View {
     // MARK: - 内容
 
     @ViewBuilder private var content: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: SBSpace.s4) {
-                loginItemCard
-                if store.launchItemsLoaded && store.launchItems.isEmpty {
-                    SBEmptyState(kind: .noData, title: "未读取到任何启动项",
-                                 message: store.launchItemsError ?? "六个来源目录均不可读或为空。",
-                                 primaryTitle: "重新读取", primaryImage: "arrow.clockwise",
-                                 primaryAction: { sbRun { await store.refreshLaunchItems() } })
-                } else if filtered.isEmpty && store.launchItemsLoaded {
-                    SBEmptyState(kind: .noResults,
-                                 title: anyFilterActive ? "没有符合筛选条件的启动项" : "此来源下没有启动项",
-                                 message: anyFilterActive ? "当前来源与筛选组合下没有匹配项。可以清除筛选查看全部。" : "该来源目录当前为空。",
-                                 primaryTitle: anyFilterActive ? "清除筛选" : nil,
-                                 primaryImage: anyFilterActive ? "xmark.circle" : nil,
-                                 primaryAction: anyFilterActive ? {
-                                     thirdPartyOnly = false; orphanedOnly = false; runningOnly = false; recentOnly = false
-                                     searchText = ""
-                                 } : nil)
-                } else {
-                    listContainer
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: SBSpace.s4) {
+                    Color.clear.frame(height: 0).id(Self.topID)
+                    loginItemCard
+                    if store.launchItemsLoaded && store.launchItems.isEmpty {
+                        SBEmptyState(kind: .noData, title: "未读取到任何启动项",
+                                     message: store.launchItemsError ?? "六个来源目录均不可读或为空。",
+                                     primaryTitle: "重新读取", primaryImage: "arrow.clockwise",
+                                     primaryAction: { sbRun { await store.refreshLaunchItems() } })
+                    } else if filtered.isEmpty && store.launchItemsLoaded {
+                        SBEmptyState(kind: .noResults,
+                                     title: anyFilterActive ? "没有符合筛选条件的启动项" : "此来源下没有启动项",
+                                     message: anyFilterActive ? "当前来源与筛选组合下没有匹配项。可以清除筛选查看全部。" : "该来源目录当前为空。",
+                                     primaryTitle: anyFilterActive ? "清除筛选" : nil,
+                                     primaryImage: anyFilterActive ? "xmark.circle" : nil,
+                                     primaryAction: anyFilterActive ? {
+                                         thirdPartyOnly = false; orphanedOnly = false; runningOnly = false; recentOnly = false
+                                         searchText = ""
+                                     } : nil)
+                    } else {
+                        listContainer
+                    }
+                }
+                .padding(.horizontal, SBSpace.s6)
+                .padding(.bottom, SBSpace.s6)
+            }
+            .onChange(of: scrollTopToken) { _, _ in
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) {
+                    proxy.scrollTo(Self.topID, anchor: .top)
                 }
             }
-            .padding(.horizontal, SBSpace.s6)
-            .padding(.bottom, SBSpace.s6)
+            // 粘性分页栏：固定在视口底部（40 pt），不随列表滚动（UI-REDESIGN §2）。
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !pageItems.isEmpty {
+                    SBPaginationBar(total: filtered.count, pager: pager.clamped(total: filtered.count)) { newPager in
+                        pager = newPager.clamped(total: filtered.count)
+                    }
+                }
+            }
         }
         .background(SBColor.bg.canvas)
     }
@@ -251,22 +295,24 @@ struct LaunchItemsView: View {
     }
 
     private var listContainer: some View {
-        LazyVStack(spacing: 0) {
-            ForEach(Array(filtered.enumerated()), id: \.element.id) { index, item in
-                LaunchItemRow(
-                    item: item,
-                    isSelected: selectedID == item.id,
-                    onSelect: {
-                        selectedID = item.id
-                        inspectorShown = true
-                    },
-                    onToggle: { enabled in
-                        toggle(item, enabled: enabled)
-                    },
-                    onAction: { action in handleRowAction(action, item: item) }
-                )
-                if index < filtered.count - 1 {
-                    Rectangle().fill(SBColor.border.hairline).frame(height: 1).padding(.leading, 40)
+        VStack(spacing: 0) {
+            LazyVStack(spacing: 0) {
+                ForEach(Array(pageItems.enumerated()), id: \.element.id) { index, item in
+                    LaunchItemRow(
+                        item: item,
+                        isSelected: selectedID == item.id,
+                        onSelect: {
+                            selectedID = item.id
+                            inspectorShown = true
+                        },
+                        onToggle: { enabled in
+                            toggle(item, enabled: enabled)
+                        },
+                        onAction: { action in handleRowAction(action, item: item) }
+                    )
+                    if index < pageItems.count - 1 {
+                        Rectangle().fill(SBColor.border.hairline).frame(height: 1).padding(.leading, 40)
+                    }
                 }
             }
         }

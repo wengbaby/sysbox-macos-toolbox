@@ -23,6 +23,13 @@ struct ProcessesView: View {
     @State private var rows: [ProcessSample] = []
     @State private var highCPUCount: Int = 0
     @State private var didRestorePageState = false
+    /// 分页（默认 50 条/页；表格只渲染当前页切片）。
+    @State private var pager = SBPager()
+    @State private var scrollTopToken = 0
+    /// 跨页跳转（命令面板 / 端口详情）时把页码跟到目标进程所在页。
+    @State private var pendingRevealPID: Int32?
+
+    private static let tableTopID = "process-table-top"
 
     private var highCPUThreshold: Double {
         if store.cpuBasis == .perCore { return 20 }
@@ -56,6 +63,24 @@ struct ProcessesView: View {
         let threshold = highCPUThreshold
         highCPUCount = base.reduce(0) { $0 + (displayedCPU($1) >= threshold ? 1 : 0) }
         rows = highCPUOnly ? base.filter { displayedCPU($0) >= threshold } : base
+        pager = pager.clamped(total: rows.count)
+        if let reveal = pendingRevealPID, let index = rows.firstIndex(where: { $0.pid == reveal }) {
+            pendingRevealPID = nil
+            pager.page = index / max(1, pager.pageSize) + 1
+        }
+    }
+
+    /// 当前页切片：分页后表格只渲染这些行。
+    private var pageRows: [ProcessSample] { Array(pager.slice(rows)) }
+
+    /// 搜索 / 筛选 / 排序变化：回到第 1 页并滚回表格顶部。
+    private func resetPaging() {
+        pager.page = 1
+        scrollTopToken &+= 1
+    }
+
+    private func goPage(_ target: Int) {
+        pager = SBPager(pageSize: pager.pageSize, page: target).clamped(total: rows.count)
     }
 
     private var selected: ProcessSample? {
@@ -77,7 +102,7 @@ struct ProcessesView: View {
             GeometryReader { geo in
                 let reserve: CGFloat = (inspectorShown && geo.size.width >= 860) ? 344 : 0
                 ZStack(alignment: .topTrailing) {
-                    tableContainer(rows: rows)
+                    tableContainer(rows: pageRows)
                         .padding(.trailing, reserve)
                     if inspectorShown {
                         inspectorColumn
@@ -109,13 +134,14 @@ struct ProcessesView: View {
             // 进程退出后不自动收起检查器：selected 会变为 nil，检查器显示已退出提示
         }
         .onReceive(store.$processSummary) { _ in refreshRows() }
-        .onChange(of: store.processSearchText) { _, _ in refreshRows() }
-        .onChange(of: store.processSort) { _, _ in refreshRows() }
-        .onChange(of: store.processSortAscending) { _, _ in refreshRows() }
-        .onChange(of: store.processOnlyOwned) { _, _ in refreshRows() }
-        .onChange(of: store.processArchitectureFilter) { _, _ in refreshRows() }
-        .onChange(of: store.cpuBasis) { _, _ in refreshRows() }
-        .onChange(of: highCPUOnly) { _, _ in refreshRows() }
+        .onChange(of: store.processSearchText) { _, _ in refreshRows(); resetPaging() }
+        .onChange(of: store.processSort) { _, _ in refreshRows(); resetPaging() }
+        .onChange(of: store.processSortAscending) { _, _ in refreshRows(); resetPaging() }
+        .onChange(of: store.processOnlyOwned) { _, _ in refreshRows(); resetPaging() }
+        .onChange(of: store.processArchitectureFilter) { _, _ in refreshRows(); resetPaging() }
+        .onChange(of: store.cpuBasis) { _, _ in refreshRows(); resetPaging() }
+        .onChange(of: highCPUOnly) { _, _ in refreshRows(); resetPaging() }
+        .onChange(of: pager.page) { _, _ in scrollTopToken &+= 1 }
         .onChange(of: app.searchFocusToken) { _, _ in focusSearchFlag = true }
         .onChange(of: app.pendingProcessPID) { _, _ in handlePendingPID() }
         .onChange(of: app.refreshToken) { _, _ in
@@ -127,6 +153,8 @@ struct ProcessesView: View {
         .sheet(item: $confirm) { request in
             SBConfirmSheet(request: request)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .sbPagerPrev)) { _ in goPage(pager.page - 1) }
+        .onReceive(NotificationCenter.default.publisher(for: .sbPagerNext)) { _ in goPage(pager.page + 1) }
     }
 
     private func handlePageAppear() {
@@ -211,14 +239,15 @@ struct ProcessesView: View {
 
     // MARK: - 表格
 
-    private func tableContainer(rows: [ProcessSample]) -> some View {
+    private func tableContainer(rows pageRows: [ProcessSample]) -> some View {
         VStack(spacing: 0) {
             headerRow
             Rectangle().fill(SBColor.border.strong).frame(height: 1)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, sample in
+                        Color.clear.frame(height: 0).id(Self.tableTopID)
+                        ForEach(Array(pageRows.enumerated()), id: \.element.id) { index, sample in
                             ProcessRow(
                                 sample: sample,
                                 isSelected: selectedPID == sample.pid,
@@ -226,8 +255,9 @@ struct ProcessesView: View {
                                 networkRate: networkRate(for: sample.pid),
                                 networkAvailable: store.perProcessNetwork.isAvailable,
                                 highlighted: highlightPID == sample.pid,
-                                showsDivider: index < rows.count - 1,
+                                showsDivider: index < pageRows.count - 1,
                                 compact: compactColumns,
+                                wide: wideColumns,
                                 cpuBasis: store.cpuBasis,
                                 logicalCPUCount: store.logicalCPUCount
                             ) {
@@ -235,11 +265,17 @@ struct ProcessesView: View {
                             }
                             .id(sample.pid)
                         }
-                        if rows.isEmpty {
+                        if pageRows.isEmpty {
                             emptyState
                         }
                     }
                     .padding(.vertical, 2)
+                }
+                .onChange(of: scrollTopToken) { _, _ in
+                    // 搜索 / 筛选 / 排序 / 翻页后回到表格顶部（分页器的固定行为）。
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) {
+                        proxy.scrollTo(Self.tableTopID, anchor: .top)
+                    }
                 }
                 .onChange(of: selectedPID) { _, pid in
                     guard let pid else { return }
@@ -261,8 +297,15 @@ struct ProcessesView: View {
                     }
                 }
             }
-            Rectangle().fill(SBColor.border.hairline).frame(height: 1)
-            statusBar(rowsCount: rows.count)
+            if rows.isEmpty {
+                Rectangle().fill(SBColor.border.hairline).frame(height: 1)
+            } else {
+                // 粘性分页栏：固定 40 pt，仅渲染当前页（UI-REDESIGN §2）。
+                SBPaginationBar(total: rows.count, pager: pager.clamped(total: rows.count)) { newPager in
+                    pager = newPager.clamped(total: rows.count)
+                }
+            }
+            statusBar(rowsCount: pageRows.count)
         }
         .background(GeometryReader { geo in
             Color.clear.preference(key: ProcessTableWidthKey.self, value: geo.size.width)
@@ -280,21 +323,29 @@ struct ProcessesView: View {
         store.processNetworkRates[pid]
     }
 
-    /// 检查器打开或内容区变窄时隐藏次要列（架构 / 网络 / 用户），保证名称列仍可读；
-    /// 完整信息可在检查器查看（含架构与 CPU 口径）。
-    // 网络列固定 168 pt（审计要求下限）；非紧凑列总宽约 800 pt，窄于此优先隐藏次要列。
+    /// 列分层：名称 + 应用 + PID + CPU + 内存 为必守列（≥ 800 pt）；
+    /// 架构 / 网络 / 用户 仅在 ≥ 1040 pt 的宽表出现，否则名称列会被挤成省略号。
     private var compactColumns: Bool { inspectorShown || tableWidth < 800 }
+    private var wideColumns: Bool { !inspectorShown && tableWidth >= 1040 }
 
     private var headerRow: some View {
         HStack(spacing: 0) {
             sortHeader("名称", key: .name, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             sortHeader("PID", key: .pid, alignment: .trailing).frame(width: 56)
+            if !compactColumns {
+                Text("应用")
+                    .font(SBFont.captionMedium)
+                    .foregroundStyle(SBColor.text.secondary)
+                    .frame(width: 156, alignment: .leading)
+                    .padding(.leading, 12)
+                    .help("进程所属应用：App 名优先，取不到时回退可执行名")
+            }
             sortHeader(store.cpuBasis == .perCore ? "CPU % · 单核" : "CPU % · 整机", key: .cpu, alignment: .trailing)
                 .frame(width: 96)
                 .help("当前口径：\(store.cpuBasis.displayName)")
             sortHeader("内存", key: .memory, alignment: .trailing).frame(width: 88)
-            if !compactColumns {
+            if wideColumns {
                 sortHeader("架构", key: .architecture, alignment: .leading).frame(width: 108).padding(.leading, 10)
                 Text("网络")
                     .font(SBFont.captionMedium)
@@ -366,7 +417,7 @@ struct ProcessesView: View {
 
     private func statusBar(rowsCount: Int) -> some View {
         HStack(spacing: SBSpace.s2) {
-            Text("共 \(store.processSummary.totalCount) 个进程 · 已显示 \(rowsCount) · 上次更新 \(store.lastRefreshAt.map { SBFormat.time($0) } ?? "—")")
+            Text("共 \(store.processSummary.totalCount) 个进程 · 本页 \(rowsCount) 行 · 上次更新 \(store.lastRefreshAt.map { SBFormat.time($0) } ?? "—")")
                 .font(SBFont.caption)
                 .foregroundStyle(SBColor.text.tertiary)
                 .monospacedDigit()
@@ -675,6 +726,8 @@ struct ProcessesView: View {
         if let sample = store.processes.first(where: { $0.pid == pid }) {
             selectedPID = pid
             inspectorShown = true
+            // 目标进程可能不在当前页：把页码跟过去（在 refreshRows 里消费）。
+            pendingRevealPID = pid
             if app.selection == .processes {
                 highlightPID = pid
             }
@@ -686,6 +739,7 @@ struct ProcessesView: View {
             highCPUOnly = false
             selectedPID = pid
             inspectorShown = true
+            pendingRevealPID = pid
             sbRun { await store.refreshProcesses() }
         }
     }
@@ -782,6 +836,7 @@ struct ProcessRow: View {
     let highlighted: Bool
     let showsDivider: Bool
     var compact: Bool = false
+    var wide: Bool = false
     var cpuBasis: CPUBasis = .perCore
     var logicalCPUCount: Int = max(1, ProcessInfo.processInfo.activeProcessorCount)
     let action: () -> Void
@@ -829,6 +884,19 @@ struct ProcessRow: View {
                     .foregroundStyle(SBColor.text.secondary)
                     .frame(width: 56, alignment: .trailing)
 
+                // 应用（检查器打开 / 表格变窄时隐藏，保证名称列可读）
+                if !compact {
+                    // 核心层 `appDisplayName` = appName ?? name（取不到 GUI 应用名时回退可执行名）。
+                    Text(sample.appDisplayName)
+                        .font(SBFont.body)
+                        .foregroundStyle(SBColor.text.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(width: 156, alignment: .leading)
+                        .padding(.leading, 12)
+                        .help("应用：\(sample.appDisplayName)\n可执行：\(sample.name)")
+                }
+
                 // CPU%：mini 条形背景 + 等宽数字（固定宽度推算比例，避免每行 GeometryReader 触发布局）
                 let cpu = sample.cpuPercent(basis: cpuBasis, logicalCPUCount: logicalCPUCount)
                 ZStack(alignment: .trailing) {
@@ -853,8 +921,8 @@ struct ProcessRow: View {
                     .monospacedDigit()
                     .frame(width: 88, alignment: .trailing)
 
-                // 架构（检查器打开时隐藏，完整信息在检查器）
-                if !compact {
+                // 架构（窄表隐藏，完整信息在检查器）
+                if wide {
                     Text(sample.architectureSummary)
                         .font(SBFont.monoS)
                         .foregroundStyle(sample.isTranslated ? SBColor.status.warning.text : (sample.architecture == .unknown ? SBColor.text.tertiary : SBColor.text.secondary))
@@ -865,8 +933,8 @@ struct ProcessRow: View {
                         .help(sample.isTranslated ? "在 Apple Silicon 上以 Rosetta 2 翻译运行（x86_64）" : "进程实际运行架构：\(sample.architecture.displayName)")
                 }
 
-                // 网络（检查器打开时隐藏，避免挤掉名称列）
-                if !compact {
+                // 网络（窄表隐藏，避免挤掉名称列）
+                if wide {
                 Group {
                     if networkAvailable {
                         if let rate = networkRate {
@@ -891,8 +959,8 @@ struct ProcessRow: View {
                 .frame(width: 168, alignment: .trailing)
                 }
 
-                // 用户（检查器打开时隐藏）；悬停显示完整用户名（QA D-07）
-                if !compact {
+                // 用户（窄表隐藏）；悬停显示完整用户名（QA D-07）
+                if wide {
                     Text(sample.user)
                         .font(SBFont.monoS)
                         .foregroundStyle(SBColor.text.secondary)
@@ -944,6 +1012,7 @@ struct ProcessRow: View {
 
     private var accessibilitySummary: String {
         var parts = ["CPU \(SBFormat.percent(sample.cpuPercent(basis: cpuBasis, logicalCPUCount: logicalCPUCount)))", "内存 \(SBFormat.bytes(Double(sample.memoryBytes)))", "架构 \(sample.architectureSummary)"]
+        if let appName = sample.appName, appName != sample.name { parts.insert("应用 \(appName)", at: 0) }
         if let rate = networkRate, networkAvailable {
             parts.append("网络下载 \(SBFormat.rate(rate.bytesInPerSecond))，上传 \(SBFormat.rate(rate.bytesOutPerSecond))")
         } else {

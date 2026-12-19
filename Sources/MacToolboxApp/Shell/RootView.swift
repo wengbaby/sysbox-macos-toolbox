@@ -29,6 +29,8 @@ struct RootView: View {
     @State private var settings = AppSettings()
     @State private var launchOrphans = 0
     @State private var activityMonitor = WindowActivityMonitor()
+    /// 内容区是否已滚动离开顶部：仅此时页头显示 1 pt 分隔线（UI-REDESIGN §1）。
+    @State private var headerScrolled = false
 
     var body: some View {
         @Bindable var app = app
@@ -40,10 +42,15 @@ struct RootView: View {
                         accessBadge: accessBadge,
                         onToggleSampling: toggleSampling)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 232, max: 280)
+                // 内容顶到窗口上沿：页头与交通灯同一水平带（SidebarView 自行留 28 pt）。
+                .ignoresSafeArea(.container, edges: .top)
         } detail: {
             detailContent
         }
         .navigationSplitViewStyle(.balanced)
+        // 保留系统 toolbar 行（交通灯与侧栏折叠按钮在这一行），但隐藏其不透明背景：
+        // 内容区由此可以顶到窗口上沿，页头与交通灯同一水平带，不再出现第二条顶栏。
+        .toolbarBackground(.hidden, for: .windowToolbar)
         .frame(minWidth: 960, minHeight: 640)
         .background(SBColor.bg.canvas)
         .preferredColorScheme(preferredScheme)
@@ -67,6 +74,13 @@ struct RootView: View {
         }
         .background(WindowAccessor { window in
             activityMonitor.attach(window)
+            // 隐藏系统标题：页头改由内容区自绘，避免 macOS 26 工具栏玻璃胶囊与滚动横线。
+            window?.titleVisibility = .hidden
+            window?.titlebarAppearsTransparent = true
+            window?.styleMask.insert(.fullSizeContentView)
+            // 摘掉 split view 自动创建的 NSToolbar（只留标题栏与交通灯），
+            // 否则它会以 52 pt 不透明带盖住自绘页头。
+            window?.toolbar = nil
         })
         .onChange(of: app.selection) { _, module in
             // 进程页不可见时不发布 1000+ 行数组（核心层只更新 processSummary），避免布局风暴。
@@ -122,16 +136,35 @@ struct RootView: View {
         store.settingsStore.update { $0.autoRefreshEnabled.toggle() }
     }
 
+    private func toggleSidebar() {
+        withAnimation(reduceMotion ? nil : SBMotion.standard) {
+            columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly
+        }
+    }
+
     // MARK: - 详情区（仅渲染当前页）
 
     private var detailContent: some View {
         ZStack {
             SBColor.bg.canvas.ignoresSafeArea()
 
-            pageView(app.selection)
-                .id(app.selection)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 6)))
+            VStack(spacing: 0) {
+                SBPageHeader(title: app.selection.title,
+                             badge: contextChip,
+                             scrolled: headerScrolled,
+                             showsRefresh: showsGlobalRefresh,
+                             permission: headerPermission,
+                             onToggleSidebar: toggleSidebar,
+                             onSearch: { app.openCommandPalette() },
+                             onRefresh: refreshCurrent,
+                             onPermission: { app.select(.access) })
+
+                pageView(app.selection)
+                    .id(app.selection)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 6)))
+            }
+            .ignoresSafeArea(.container, edges: .top)
 
             SBToastHost()
                 .zIndex(20)
@@ -143,7 +176,7 @@ struct RootView: View {
             }
         }
         .background(SBColor.bg.canvas)
-        .toolbar { toolbarContent }
+        .background(SBContentScrollMonitor(pageKey: app.selection.rawValue) { headerScrolled = $0 })
         .animation(reduceMotion ? SBMotion.reduceFade : SBMotion.page, value: app.selection)
         .animation(reduceMotion ? SBMotion.reduceFade : SBMotion.standard, value: app.commandPaletteVisible)
     }
@@ -161,45 +194,7 @@ struct RootView: View {
         }
     }
 
-    // MARK: - 工具栏
-
-    @ToolbarContentBuilder
-    private var toolbarContent: some ToolbarContent {
-        ToolbarItem(placement: .principal) {
-            HStack(spacing: SBSpace.s2) {
-                Text(app.selection.title)
-                    .font(SBFont.pageTitle)
-                    .foregroundStyle(SBColor.text.primary)
-                    .lineLimit(1)
-                if let chip = contextChip {
-                    SBStatusBadge(text: chip.text, kind: chip.kind, systemImage: chip.symbol, compact: true)
-                }
-            }
-        }
-        ToolbarItemGroup(placement: .primaryAction) {
-            // 命令面板：图标按钮（220 pt 搜索框在 macOS 26 工具栏中会被系统压缩隐藏）
-            SBIconButton(systemImage: "magnifyingglass", label: "命令面板",
-                         help: "搜索进程、端口、动作…（⌘K）") {
-                app.openCommandPalette()
-            }
-
-            // 页内已有上下文刷新按钮的模块不再重复放全局刷新（保留 ⌘R 菜单快捷键）；
-            // 采样状态全站只保留侧栏底部一处，工具栏不再重复「采样中 · 2s」。
-            if showsGlobalRefresh {
-                SBIconButton(systemImage: "arrow.clockwise", label: "刷新", help: "重新读取当前页数据（⌘R）") {
-                    refreshCurrent()
-                }
-            }
-
-            Button {
-                app.select(.access)
-            } label: {
-                permissionChip
-            }
-            .buttonStyle(.plain)
-            .help(permissionHelp)
-        }
-    }
+    // MARK: - 页头数据
 
     private var contextChip: (text: String, kind: SBStatusKind, symbol: String?)? {
         if isDemoMode { return ("演示", .info, "sparkles") }
@@ -230,22 +225,17 @@ struct RootView: View {
         return locBad || fdaBad
     }
 
-    private var permissionChip: some View {
-        Group {
-            if isDemoMode {
-                SBStatusBadge(text: "演示数据", kind: .info, systemImage: "sparkles", compact: true)
-            } else if needsAttention {
-                SBStatusBadge(text: "需授权", kind: .warning, systemImage: "lock.shield", compact: true)
-            } else {
-                SBStatusBadge(text: "权限正常", kind: .success, systemImage: "checkmark.shield", compact: true)
-            }
+    private var headerPermission: SBHeaderPermission {
+        if isDemoMode {
+            return SBHeaderPermission(text: "演示数据", kind: .info, symbol: "sparkles",
+                                      help: "演示模式：仅展示示例数据")
         }
-    }
-
-    private var permissionHelp: String {
-        if isDemoMode { return "演示模式：仅展示示例数据" }
-        if needsAttention { return "部分权限未授予，点击查看权限与审计" }
-        return "权限状态正常，点击查看权限与审计"
+        if needsAttention {
+            return SBHeaderPermission(text: "需授权", kind: .warning, symbol: "lock.shield",
+                                      help: "部分权限未授予，点击查看权限与审计")
+        }
+        return SBHeaderPermission(text: "权限正常", kind: .success, symbol: "checkmark.shield",
+                                  help: "权限状态正常，点击查看权限与审计")
     }
 
     private func refreshCurrent() {

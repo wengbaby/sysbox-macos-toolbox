@@ -110,7 +110,8 @@ struct SidebarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            brandHeader
+            // 窗口标题栏已隐藏：侧栏顶部让出 28 pt，避开红黄绿交通灯。
+            brandHeader.padding(.top, 28)
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(SBModuleGroup.all) { group in
