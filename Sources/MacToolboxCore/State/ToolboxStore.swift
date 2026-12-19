@@ -28,9 +28,19 @@ public final class ToolboxStore: ObservableObject {
     private var throughputTracker = ThroughputTracker()
     private var perProcessNetworkBusy = false
     private var refreshInFlight = false
+    private var processRefreshInFlight = false
+    private var throughputRefreshInFlight = false
+    private var wifiRefreshInFlight = false
     private var periodicTick = 0
     var lastKnownProxyConfigurations: [String: ProxyConfiguration] = [:]
-    var isApplyingProxy = false
+    /// 代理变更嵌套计数：Bool 在并发写入时会被提前清掉，导致 ProxyChangeMonitor 把自家写入
+    /// 误报为「外部变更」并触发并发写。计数保证只有最外层结束才算真正结束。
+    private var proxyMutationDepth = 0
+    var isApplyingProxy: Bool { proxyMutationDepth > 0 }
+
+    func beginProxyMutation() { proxyMutationDepth += 1 }
+
+    func endProxyMutation() { proxyMutationDepth = max(0, proxyMutationDepth - 1) }
 
     // MARK: 全局状态
 
@@ -298,6 +308,10 @@ public final class ToolboxStore: ObservableObject {
             loadDemoData()
             return
         }
+        // 防重入：前一次全量刷新未结束时不再叠加一轮。
+        // 与周期刷新重叠本身无副作用，真正的共享状态（ProcessSampler.previous、吞吐基线）
+        // 由各域自己的 in-flight 守卫保护，所以这里只挡住「全量 × 全量」。
+        guard !isRefreshing else { return }
         isRefreshing = true
         defer {
             isRefreshing = false
@@ -318,6 +332,10 @@ public final class ToolboxStore: ObservableObject {
 
     public func refreshProcesses() async {
         guard !isDemoMode else { return }
+        // `ProcessSampler.previous` 是跨调用共享状态：两次并发采样会乱序覆盖，产生虚假 CPU 尖峰。
+        guard !processRefreshInFlight else { return }
+        processRefreshInFlight = true
+        defer { processRefreshInFlight = false }
         let samples = await processSampler.sample()
         guard !samples.isEmpty else {
             errorMessage = "进程列表采集失败（ps 不可用或超时）"
@@ -334,6 +352,9 @@ public final class ToolboxStore: ObservableObject {
 
     public func refreshThroughput() async {
         guard !isDemoMode else { return }
+        guard !throughputRefreshInFlight else { return }
+        throughputRefreshInFlight = true
+        defer { throughputRefreshInFlight = false }
         let counters = InterfaceCounterReader.read()
         let sample = throughputTracker.sample(counters: counters, at: Date())
         latestThroughput = sample
@@ -389,7 +410,8 @@ public final class ToolboxStore: ObservableObject {
             let services = try await proxyService.listServices()
             proxyServices = services
             let enabledNames = services.filter { $0.isEnabled }.map { $0.name }
-            let configs = await proxyService.readConfigurations(for: enabledNames)
+            // 读取失败即报错，不再用 `.direct` 冒充真实配置（那会让「外部变更」提示与回滚都基于假数据）。
+            let configs = try await proxyService.readConfigurations(for: enabledNames)
             proxyConfigurations = configs
             if !isApplyingProxy {
                 lastKnownProxyConfigurations = configs
@@ -409,6 +431,9 @@ public final class ToolboxStore: ObservableObject {
             wifi = DemoDataProvider.wifiSnapshot()
             return
         }
+        guard !wifiRefreshInFlight else { return }
+        wifiRefreshInFlight = true
+        defer { wifiRefreshInFlight = false }
         wifi = wifiService.readCurrent(previous: wifi)
         permissions.locationAuthorization = wifi.locationAuthorization
     }
@@ -453,7 +478,10 @@ public final class ToolboxStore: ObservableObject {
         }
         let enabledNames = proxyServices.filter { $0.isEnabled }.map { $0.name }
         if !enabledNames.isEmpty {
-            dnsServiceServers = await networkService.readDNSServers(for: enabledNames)
+            // 只读展示路径：失败时保留上一次成功结果并标注，不伪造空配置。
+            if let servers = try? await networkService.readDNSServers(for: enabledNames) {
+                dnsServiceServers = servers
+            }
         }
         let routeEntries = await networkService.routes()
         routes = routeEntries

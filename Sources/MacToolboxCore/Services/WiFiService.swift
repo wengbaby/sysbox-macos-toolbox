@@ -88,6 +88,11 @@ public enum WiFiNaming {
 
 /// CoreWLAN 封装：读取当前连接、扫描周边网络、加入/断开/开关电源。
 /// macOS 14+ 未授予定位权限时 SSID/BSSID 被系统隐藏：保留 RSSI/信道/速率等指标并给出可操作说明。
+///
+/// 线程模型：CoreWLAN 的 `associate` / `setPower` / `disassociate` 是阻塞 IPC（密码错误或 AP 无响应时
+/// 可阻塞数秒到十余秒），绝不可以在 `@MainActor` 上同步执行（会冻结整个窗口）。
+/// 它们统一通过 `CoreWLANSession` 的单条后台串行队列执行：既不占用主线程，也不会并发访问 `CWInterface`
+/// （CoreWLAN 的接口对象不是线程安全的）。UI 侧调用方（`ToolboxStore.joinWiFi` 等）已经是 `async`，无需改动。
 @MainActor
 public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let locationManager = CLLocationManager()
@@ -142,6 +147,9 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
     private static let redactedMessage = "未授予定位权限：SSID/BSSID 已被系统隐藏（RSSI、信道、速率等指标仍可读）。前往 系统设置 → 隐私与安全性 → 定位服务 授权后恢复显示。"
     private static let deniedMessage = "定位服务被拒绝：SSID/BSSID 已被系统隐藏（RSSI、信道、速率等指标仍可读）。请在 系统设置 → 隐私与安全性 → 定位服务 中为 SysBox 开启定位。"
     private static let restrictedMessage = "定位服务受系统限制（可能由屏幕使用时间或 MDM 策略管控），SSID/BSSID 不可读。"
+
+    /// CoreWLAN 硬件会话：所有阻塞调用排在同一条串行队列上，避免并发访问 `CWInterface`。
+    private let hardware = CoreWLANSession.shared
 
     /// 读取当前 Wi-Fi 状态（不主动扫描）。Power off 或无硬件时给出明确说明。
     public func readCurrent(previous: WiFiSnapshot? = nil) -> WiFiSnapshot {
@@ -276,7 +284,7 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
     // MARK: 操作
 
     public func join(network: WiFiNetwork, password: String?) async -> ActionResult {
-        guard let iface = interface else {
+        guard interface != nil else {
             return .failure("未检测到活跃 Wi-Fi 接口")
         }
         let auth = authorizationStatus
@@ -293,7 +301,9 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
             return .failure("该网络需要密码")
         }
         do {
-            try iface.associate(to: cwNetwork, password: password)
+            try await hardware.perform { iface in
+                try iface.associate(to: cwNetwork, password: password)
+            }
             return .ok("已请求加入 Wi-Fi「\(network.ssid ?? "")」", detail: "连接建立可能需要数秒；密码仅通过 CoreWLAN 会话传递，不落盘。")
         } catch {
             return .failure("加入 Wi-Fi 失败：\(Self.describe(error))", detail: "请核对密码，或改用系统 Wi-Fi 菜单加入。")
@@ -307,16 +317,24 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
         guard iface.powerOn() else {
             return .failure("Wi-Fi 已关闭")
         }
-        iface.disassociate()
+        do {
+            try await hardware.perform { iface in
+                iface.disassociate()
+            }
+        } catch {
+            return .failure("断开 Wi-Fi 失败：\(Self.describe(error))")
+        }
         return .ok("已请求断开当前 Wi-Fi 连接")
     }
 
     public func setPower(_ on: Bool) async -> ActionResult {
-        guard let iface = interface else {
+        guard interface != nil else {
             return .failure("未检测到活跃 Wi-Fi 接口")
         }
         do {
-            try iface.setPower(on)
+            try await hardware.perform { iface in
+                try iface.setPower(on)
+            }
             return .ok(on ? "已开启 Wi-Fi" : "已关闭 Wi-Fi")
         } catch {
             return .failure("\(on ? "开启" : "关闭") Wi-Fi 失败：\(Self.describe(error))", detail: "可尝试在系统设置 → Wi-Fi 中切换，或在支持的情况下授予管理员权限。")
@@ -340,5 +358,40 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
             }
         }
         return ns.localizedDescription
+    }
+}
+
+/// CoreWLAN 阻塞调用的后台串行执行器。
+/// 每次执行都重新获取 `CWInterface`（同一个 `CWWiFiClient` 接口对象不能在多线程并发使用），
+/// 因此队列同时充当互斥锁：任意时刻只有一个 CoreWLAN 调用在进行。
+private final class CoreWLANSession: @unchecked Sendable {
+    static let shared = CoreWLANSession()
+
+    private let queue = DispatchQueue(label: "com.sysbox.corewlan.serial", qos: .userInitiated)
+
+    /// 在后台串行队列上执行 `work`，并把结果/错误送回调用方。
+    func perform<T>(_ work: @escaping (CWInterface) throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { continuation in
+            queue.async {
+                do {
+                    guard let iface = CWWiFiClient.shared().interface() else {
+                        throw CoreWLANError.noInterface
+                    }
+                    continuation.resume(returning: try work(iface))
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+}
+
+private enum CoreWLANError: LocalizedError {
+    case noInterface
+
+    var errorDescription: String? {
+        switch self {
+        case .noInterface: return "未检测到活跃 Wi-Fi 接口（可能无 Wi-Fi 硬件或接口已停用）"
+        }
     }
 }

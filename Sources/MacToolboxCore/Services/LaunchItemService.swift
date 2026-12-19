@@ -15,6 +15,7 @@ public enum LaunchItemError: Error, LocalizedError, Equatable {
     case unsupportedScope
     case registrationFailed(String)
     case deletionNotAvailableInTransitionState(String)
+    case unsafePrivilegedPath(path: String, reason: String)
 
     public var errorDescription: String? {
         switch self {
@@ -31,6 +32,8 @@ public enum LaunchItemError: Error, LocalizedError, Equatable {
         case .registrationFailed(let reason): return "登录项注册失败：\(reason)"
         case .deletionNotAvailableInTransitionState(let path):
             return "过渡态（未安装特权助手）不提供系统级 plist 删除；请经 Finder 认证后手动移入废纸篓：\(path)"
+        case .unsafePrivilegedPath(let path, let reason):
+            return "拒绝以管理员权限操作该 plist（\(reason)）：\(InputValidator.sanitizeForLog(path))"
         }
     }
 }
@@ -217,10 +220,8 @@ public final class LaunchItemService: @unchecked Sendable {
         guard !item.scope.isSystemProtected else { throw LaunchItemError.systemLocked }
         guard item.scope == .globalAgent || item.scope == .globalDaemon else { throw LaunchItemError.unsupportedScope }
         guard InputValidator.isValidLaunchLabel(item.label) else { throw LaunchItemError.invalidLabel(item.label) }
-        guard InputValidator.isValidAbsolutePath(item.plistPath),
-              item.plistPath.hasPrefix(item.scope.directoryPath + "/") else {
-            throw LaunchItemError.invalidPath(item.plistPath)
-        }
+        // 系统级启停会以 root 加载 plist：路径、类型、属主必须全部通过校验，否则直接拒绝。
+        let plistPath = try Self.validatedPrivilegedPlistPath(item.plistPath, directory: item.scope.directoryPath)
         let domain = item.scope == .globalDaemon ? "system" : guiDomain
         var commands: [PrivilegedCommand] = []
         if enabled {
@@ -228,11 +229,12 @@ public final class LaunchItemService: @unchecked Sendable {
             if item.state == .running || item.state == .loaded {
                 commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["kickstart", "-k", "\(domain)/\(item.label)"]))
             } else {
-                commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["bootstrap", domain, item.plistPath]))
+                commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["bootstrap", domain, plistPath]))
             }
         } else {
             commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["disable", "\(domain)/\(item.label)"]))
-            commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["bootout", "\(domain)/\(item.label)"]))
+            // 未加载时 bootout 必然失败：显式允许忽略，但不能吞掉 disable 的失败。
+            commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["bootout", "\(domain)/\(item.label)"], allowsFailure: true))
         }
         let result = try await executor.runPrivilegedBatch(commands, timeout: 30)
         if result.timedOut { throw CommandError.timedOut(executable: "launchctl", seconds: 30) }
@@ -272,6 +274,41 @@ public final class LaunchItemService: @unchecked Sendable {
     }
 
     // MARK: 路径护栏
+
+    /// 校验「将以 root 加载」的系统级 plist 路径。返回标准化后的路径供 launchctl 使用。
+    /// 规则（任一不满足即拒绝）：
+    /// 1. 绝对路径、无 `..`、无控制字符；
+    /// 2. `standardizedFileURL` 的父目录严格等于目标目录（不是 `hasPrefix`）；
+    /// 3. 扩展名为 `.plist`；
+    /// 4. `lstat` 判定为常规文件（拒绝符号链接、FIFO、目录）；
+    /// 5. 属主为 root，且组/其他用户不可写。
+    public static func validatedPrivilegedPlistPath(_ path: String, directory: String) throws -> String {
+        guard InputValidator.isValidAbsolutePath(path) else {
+            throw LaunchItemError.invalidPath(path)
+        }
+        let dirURL = URL(fileURLWithPath: directory).standardizedFileURL
+        let fileURL = URL(fileURLWithPath: path).standardizedFileURL
+        guard fileURL.pathExtension.lowercased() == "plist" else {
+            throw LaunchItemError.unsafePrivilegedPath(path: path, reason: "扩展名不是 .plist")
+        }
+        guard fileURL.deletingLastPathComponent().path == dirURL.path else {
+            throw LaunchItemError.unsafePrivilegedPath(path: path, reason: "不在系统级目录 \(directory) 内")
+        }
+        var info = stat()
+        guard lstat(fileURL.path, &info) == 0 else {
+            throw LaunchItemError.unsafePrivilegedPath(path: path, reason: "无法读取文件属性（lstat 失败）")
+        }
+        guard (info.st_mode & S_IFMT) == S_IFREG else {
+            throw LaunchItemError.unsafePrivilegedPath(path: path, reason: "不是常规文件（可能是符号链接或特殊文件）")
+        }
+        guard info.st_uid == 0 else {
+            throw LaunchItemError.unsafePrivilegedPath(path: path, reason: "属主不是 root")
+        }
+        guard (info.st_mode & (S_IWGRP | S_IWOTH)) == 0 else {
+            throw LaunchItemError.unsafePrivilegedPath(path: path, reason: "文件对组或其他用户可写")
+        }
+        return fileURL.path
+    }
 
     private func validateUserAgentLocation(_ path: String) throws {
         guard InputValidator.isValidAbsolutePath(path) else { throw LaunchItemError.invalidPath(path) }

@@ -123,6 +123,144 @@ final class ValidatorAndQuotingTests: XCTestCase {
         XCTAssertNoThrow(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .networksetup, arguments: ["-setwebproxy", "Wi-Fi", "127.0.0.1", "8888"])))
     }
 
+    // MARK: 审计修复回归（Ponytail P1-3 / P1-6 / P2-1 / P2-2 / P2-6）
+
+    func testTrailingNewlineIsRejectedByAnchoredPatterns() {
+        // 回归守卫：标签/主机名只允许整串匹配，尾随换行不得通过（改用 \A...\z 后行为保持不变）。
+        XCTAssertFalse(InputValidator.isValidLaunchLabel("com.foo\n"))
+        XCTAssertFalse(InputValidator.isValidLaunchLabel("com.foo\nbar"))
+        XCTAssertTrue(InputValidator.isValidLaunchLabel("com.foo.bar"))
+        XCTAssertFalse(InputValidator.isValidHostname("example.com\n"))
+        XCTAssertTrue(InputValidator.isValidHostname("example.com"))
+        XCTAssertFalse(InputValidator.isValidHost("example.com\n"))
+    }
+
+    func testBypassEntryRejectsLeadingDashAndLeadingSpace() {
+        XCTAssertTrue(InputValidator.isValidBypassEntry("localhost"))
+        XCTAssertTrue(InputValidator.isValidBypassEntry("*.local"))
+        XCTAssertTrue(InputValidator.isValidBypassEntry("10.0.0.0/8"))
+        // 前导 `-` 会被 networksetup 当成新选项（选项注入）。
+        XCTAssertFalse(InputValidator.isValidBypassEntry("-setwebproxy"))
+        XCTAssertFalse(InputValidator.isValidBypassEntry("-Empty"))
+        // 不做静默 trim：带前后空白的条目与写回系统的字符串不一致。
+        XCTAssertFalse(InputValidator.isValidBypassEntry(" localhost"))
+        XCTAssertFalse(InputValidator.isValidBypassEntry("localhost "))
+        XCTAssertFalse(InputValidator.isValidBypassEntry("foo; touch /tmp/x"))
+        XCTAssertEqual(InputValidator.parseBypassDomains("localhost\n-setsocksfirewallproxy\n127.0.0.0/8\n"), ["localhost", "127.0.0.0/8"])
+    }
+
+    func testPACURLRejectsUserInfoAndUnsafeFileURLs() {
+        XCTAssertTrue(InputValidator.isValidPACURL("http://127.0.0.1:8080/proxy.pac"))
+        XCTAssertTrue(InputValidator.isValidPACURL("https://example.com/a.pac?x=1"))
+        XCTAssertTrue(InputValidator.isValidPACURL("file:///Users/me/proxy.pac"))
+        XCTAssertTrue(InputValidator.isValidPACURL("file://localhost/Users/me/proxy.pac"))
+        // 内嵌凭据会随快照 JSON/错误日志落盘。
+        XCTAssertFalse(InputValidator.isValidPACURL("https://user:pass@example.com/a.pac"))
+        XCTAssertFalse(InputValidator.isValidPACURL("https://user@example.com/a.pac"))
+        // 静默 trim 会让界面显示与实际写入不一致。
+        XCTAssertFalse(InputValidator.isValidPACURL(" http://example.com/a.pac"))
+        XCTAssertFalse(InputValidator.isValidPACURL("http://example.com/a.pac "))
+        // file:// 只允许本机路径，且不允许目录穿越。
+        XCTAssertFalse(InputValidator.isValidPACURL("file://evil.example.com/etc/passwd"))
+        XCTAssertFalse(InputValidator.isValidPACURL("file:///../../etc/passwd"))
+        XCTAssertFalse(InputValidator.isValidPACURL("javascript:alert(1)"))
+    }
+
+    func testExecutableFileRejectsSpecialFilesAndFollowsSafeSymlinks() throws {
+        XCTAssertTrue(InputValidator.isExecutableFile("/usr/bin/true"))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("sysbox-link-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let link = directory.appendingPathComponent("true-link")
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "/usr/bin/true")
+        // Homebrew 的 bin 本身就是软链：解析到常规可执行文件后应通过。
+        XCTAssertTrue(InputValidator.isExecutableFile(link.path), "指向常规可执行文件的软链应被允许（Homebrew 场景）")
+
+        // FIFO 必须被拒绝：否则可以把 /dev 里的特殊文件写成 LaunchAgent 目标。
+        let fifo = directory.appendingPathComponent("pipe")
+        XCTAssertEqual(mkfifo(fifo.path, 0o600), 0)
+        XCTAssertFalse(InputValidator.isExecutableFile(fifo.path), "FIFO 不是常规文件")
+        let fifoLink = directory.appendingPathComponent("pipe-link")
+        try FileManager.default.createSymbolicLink(atPath: fifoLink.path, withDestinationPath: fifo.path)
+        XCTAssertFalse(InputValidator.isExecutableFile(fifoLink.path), "指向 FIFO 的软链必须被拒绝")
+
+        // 环状软链：realpath 失败 → 拒绝。
+        let loop = directory.appendingPathComponent("loop")
+        let loop2 = directory.appendingPathComponent("loop2")
+        try FileManager.default.createSymbolicLink(atPath: loop.path, withDestinationPath: loop2.path)
+        try FileManager.default.createSymbolicLink(atPath: loop2.path, withDestinationPath: loop.path)
+        XCTAssertFalse(InputValidator.isExecutableFile(loop.path))
+
+        let dangling = directory.appendingPathComponent("dangling")
+        try FileManager.default.createSymbolicLink(atPath: dangling.path, withDestinationPath: directory.appendingPathComponent("nope").path)
+        XCTAssertFalse(InputValidator.isExecutableFile(dangling.path))
+
+        XCTAssertFalse(InputValidator.isExecutableFile(directory.path), "目录不是可执行文件")
+    }
+
+    func testParsePortRejectsNonASCIIDigits() {
+        XCTAssertEqual(InputValidator.parsePort("8080"), 8080)
+        // 全角/阿拉伯-印度数字不是 shell 与 networksetup 认可的端口字面量。
+        XCTAssertNil(InputValidator.parsePort("８０８０"))
+        XCTAssertNil(InputValidator.parsePort("٨٠٨٠"))
+        XCTAssertNil(InputValidator.parsePort("+80"))
+        XCTAssertNil(InputValidator.parsePort("-80"))
+    }
+
+    func testPrivilegedScriptChainsWithAndAndIgnoresOnlyMarkedCommands() throws {
+        let strict = try SafeProcessRunner.privilegedScript([
+            PrivilegedCommand(tool: .networksetup, arguments: ["-setwebproxystate", "Wi-Fi", "off"]),
+            PrivilegedCommand(tool: .networksetup, arguments: ["-setproxyautodiscovery", "Wi-Fi", "off"])
+        ])
+        XCTAssertTrue(strict.contains(" && "), "命令之间必须用 && 串联，否则前序失败会被末条成功掩盖")
+        XCTAssertFalse(strict.contains("|| true"))
+        XCTAssertFalse(strict.contains(";"), "批次里不得再出现 `;` 分隔符")
+
+        let tolerant = try SafeProcessRunner.privilegedScript([
+            PrivilegedCommand(tool: .dscacheutil, arguments: ["-flushcache"]),
+            PrivilegedCommand(tool: .killall, arguments: ["-HUP", "mDNSResponder"], allowsFailure: true)
+        ])
+        XCTAssertTrue(tolerant.contains("(/usr/bin/killall '-HUP' 'mDNSResponder' || true)"), "显式允许忽略的命令应包成子 shell：\(tolerant)")
+        XCTAssertTrue(tolerant.contains(" && "), "可忽略命令不得让其他命令的失败被吞掉")
+
+        XCTAssertThrowsError(try SafeProcessRunner.privilegedScript([]))
+    }
+
+    func testPrivilegedBatchErrorIsLabelledAndRedacted() {
+        let url = "http://alice:s3cr3t@example.com/proxy.pac?token=TOP-SECRET-XYZ"
+        let error = SafeProcessRunner.privilegedFailure(exitCode: 1, stderr: "** Error: \(url) unreachable")
+        guard case .nonZeroExit(let executable, let code, let stderr) = error else {
+            return XCTFail("应为 nonZeroExit：\(error)")
+        }
+        XCTAssertEqual(executable, "privileged-batch", "批次错误不得把完整命令行塞进 executable")
+        XCTAssertEqual(code, 1)
+        XCTAssertFalse(stderr.contains("TOP-SECRET-XYZ"), "PAC 查询令牌必须脱敏：\(stderr)")
+        XCTAssertFalse(stderr.contains("s3cr3t"), "URL 内嵌凭据必须脱敏：\(stderr)")
+        XCTAssertFalse(error.errorDescription?.contains("TOP-SECRET-XYZ") ?? true)
+        XCTAssertEqual(InputValidator.redactURLsForLog("see \(url) now"), "see http://redacted@example.com/proxy.pac?redacted now")
+        XCTAssertEqual(InputValidator.redactURLsForLog("file:///Users/me/a.pac"), "file:///Users/me/a.pac", "无凭据/查询的 URL 不应被改写")
+    }
+
+    func testPrivilegedSubcommandWhitelistIsNarrowed() {
+        // networksetup：只放行本项目真实使用的子命令与参数形状。
+        XCTAssertNoThrow(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .networksetup, arguments: ["-setproxyautodiscovery", "Wi-Fi", "on"])))
+        XCTAssertNoThrow(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .networksetup, arguments: ["-setdnsservers", "Wi-Fi", "223.5.5.5"])))
+        XCTAssertNoThrow(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .networksetup, arguments: ["-setproxybypassdomains", "Wi-Fi", "Empty"])))
+        XCTAssertThrowsError(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .networksetup, arguments: ["-setairportpower", "en0", "off"])))
+        XCTAssertThrowsError(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .networksetup, arguments: ["-setwebproxy", "Wi-Fi", "-x", "8888"])))
+        XCTAssertThrowsError(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .networksetup, arguments: ["-setproxybypassdomains", "Wi-Fi", "-evil"])))
+        XCTAssertThrowsError(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .networksetup, arguments: ["-setdnsservers", "Wi-Fi", "1.1.1.1", "Empty"])))
+        XCTAssertThrowsError(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .networksetup, arguments: ["-setwebproxystate", "Wi-Fi", "yes"])))
+        // killall / dscacheutil：只允许刷新 DNS 缓存用到的那一种调用。
+        XCTAssertNoThrow(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .killall, arguments: ["-HUP", "mDNSResponder"])))
+        XCTAssertThrowsError(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .killall, arguments: ["-9", "mDNSResponder"])))
+        XCTAssertThrowsError(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .killall, arguments: ["-HUP", "Finder"])))
+        XCTAssertNoThrow(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .dscacheutil, arguments: ["-flushcache"])))
+        XCTAssertThrowsError(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .dscacheutil, arguments: ["-q", "user"])))
+        // pmset 只有只读调用方，不应留在提权白名单里。
+        XCTAssertThrowsError(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .pmset, arguments: ["-g", "batt"])))
+    }
+
     func testSanitizeAndMask() {
         XCTAssertEqual(InputValidator.sanitizeForLog("abc\ndef\u{07}ghi"), "abcdefghi")
         XCTAssertEqual(InputValidator.maskSecret("password"), "••••••••")
@@ -131,6 +269,69 @@ final class ValidatorAndQuotingTests: XCTestCase {
 }
 
 final class ParserTests: XCTestCase {
+
+    // MARK: 系统级 plist 路径护栏（Ponytail P1-1）
+
+    func testPrivilegedPlistPathGuardRejectsUnsafeTargets() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("sysbox-plist-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let regular = directory.appendingPathComponent("regular.plist")
+        try Data("<?xml version=\"1.0\"?><plist/>".utf8).write(to: regular)
+        // 测试进程不是 root：属主校验必须拒绝（真实系统级 plist 属主是 root）。
+        XCTAssertThrowsError(try LaunchItemService.validatedPrivilegedPlistPath(regular.path, directory: directory.path)) { error in
+            guard case LaunchItemError.unsafePrivilegedPath(_, let reason) = error else {
+                return XCTFail("应为 unsafePrivilegedPath：\(error)")
+            }
+            XCTAssertTrue(reason.contains("root"), "应指出属主不是 root：\(reason)")
+        }
+
+        let symlink = directory.appendingPathComponent("link.plist")
+        try FileManager.default.createSymbolicLink(atPath: symlink.path, withDestinationPath: regular.path)
+        XCTAssertThrowsError(try LaunchItemService.validatedPrivilegedPlistPath(symlink.path, directory: directory.path)) { error in
+            guard case LaunchItemError.unsafePrivilegedPath(_, let reason) = error else {
+                return XCTFail("软链必须被拒绝：\(error)")
+            }
+            XCTAssertTrue(reason.contains("不是常规文件"), "错误原因应说明类型问题：\(reason)")
+        }
+
+        let notPlist = directory.appendingPathComponent("agent.txt")
+        try Data("x".utf8).write(to: notPlist)
+        XCTAssertThrowsError(try LaunchItemService.validatedPrivilegedPlistPath(notPlist.path, directory: directory.path)) { error in
+            guard case LaunchItemError.unsafePrivilegedPath(_, let reason) = error else {
+                return XCTFail("非 .plist 必须被拒绝：\(error)")
+            }
+            XCTAssertTrue(reason.contains(".plist"))
+        }
+
+        let nestedDir = directory.appendingPathComponent("nested", isDirectory: true)
+        try FileManager.default.createDirectory(at: nestedDir, withIntermediateDirectories: true)
+        let nested = nestedDir.appendingPathComponent("agent.plist")
+        try Data("x".utf8).write(to: nested)
+        XCTAssertThrowsError(try LaunchItemService.validatedPrivilegedPlistPath(nested.path, directory: directory.path)) { error in
+            guard case LaunchItemError.unsafePrivilegedPath(_, let reason) = error else {
+                return XCTFail("子目录必须被拒绝：\(error)")
+            }
+            XCTAssertTrue(reason.contains("不在系统级目录"))
+        }
+
+        // 目录前缀相同但不是同一目录（`/Library/LaunchAgents-evil/x.plist`）不得靠 hasPrefix 通过。
+        let sibling = directory.deletingLastPathComponent().appendingPathComponent(directory.lastPathComponent + "-evil", isDirectory: true)
+        try FileManager.default.createDirectory(at: sibling, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: sibling) }
+        let siblingPlist = sibling.appendingPathComponent("agent.plist")
+        try Data("x".utf8).write(to: siblingPlist)
+        XCTAssertThrowsError(try LaunchItemService.validatedPrivilegedPlistPath(siblingPlist.path, directory: directory.path))
+
+        XCTAssertThrowsError(try LaunchItemService.validatedPrivilegedPlistPath(directory.appendingPathComponent("missing.plist").path, directory: directory.path)) { error in
+            guard case LaunchItemError.unsafePrivilegedPath(_, let reason) = error else {
+                return XCTFail("缺失文件必须被拒绝：\(error)")
+            }
+            XCTAssertTrue(reason.contains("lstat"))
+        }
+        XCTAssertThrowsError(try LaunchItemService.validatedPrivilegedPlistPath("/usr/bin/true", directory: directory.path))
+    }
 
     func testSCUtilDNSParse() {
         let output = """
@@ -270,6 +471,33 @@ final class ParserTests: XCTestCase {
         XCTAssertEqual(battery?.isPluggedIn, true)
         XCTAssertEqual(battery?.isCharging, false)
         XCTAssertEqual(PMSetBatteryParser.parse("Now drawing from 'AC Power'\n"), nil)
+    }
+
+    func testPMSetParserDoesNotMisreportDischargingAsCharging() {
+        // `"discharging".contains("charging")` 为真：旧实现把放电误报为正在充电。
+        let discharging = "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=4653155)\t85%; discharging; 4:12 remaining present: true\n"
+        let battery = PMSetBatteryParser.parse(discharging)
+        XCTAssertEqual(battery?.currentCapacityPercent, 85)
+        XCTAssertEqual(battery?.isCharging, false, "放电状态不得报为充电")
+        XCTAssertEqual(battery?.isPluggedIn, false)
+        XCTAssertEqual(battery?.isFullyCharged, false)
+        XCTAssertEqual(battery?.powerSource, "Battery Power")
+
+        let charging = "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t75%; charging; 1:00 remaining present: true\n"
+        XCTAssertEqual(PMSetBatteryParser.parse(charging)?.isCharging, true)
+        XCTAssertEqual(PMSetBatteryParser.parse(charging)?.isPluggedIn, true)
+
+        let charged = "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged; 0:00 remaining present: true\n"
+        XCTAssertEqual(PMSetBatteryParser.parse(charged)?.isCharging, false)
+        XCTAssertEqual(PMSetBatteryParser.parse(charged)?.isFullyCharged, true)
+
+        let finishing = "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t99%; finishing charge; 0:10 remaining present: true\n"
+        XCTAssertEqual(PMSetBatteryParser.parse(finishing)?.isCharging, true)
+
+        // 拔掉电源但系统暂时仍显示 "not charging"：不得报为充电。
+        let notCharging = "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t60%; not charging present: true\n"
+        XCTAssertEqual(PMSetBatteryParser.parse(notCharging)?.isCharging, false)
+        XCTAssertEqual(PMSetBatteryParser.parse(notCharging)?.isPluggedIn, false)
     }
 
     func testInterfaceTypeDescriptions() {

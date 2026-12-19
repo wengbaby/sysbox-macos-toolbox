@@ -103,7 +103,152 @@ final class ProcessParsingTests: XCTestCase {
         XCTAssertNotNil(own?.threadCount, "自有进程应能通过 libproc 读取线程数")
         XCTAssertGreaterThan(own?.memoryBytes ?? 0, 0)
         XCTAssertNotNil(own?.startTime)
+        XCTAssertEqual(own?.startTimeIsPrecise, true, "全量采样应对自有进程使用内核微秒启动时间")
         XCTAssertTrue(samples.contains(where: { $0.isProtected }), "应识别系统关键进程护栏")
+    }
+
+    func testSampleSingleUsesKernelStartTime() async throws {
+        // 真实 PID 走 libproc：微秒精度 + 与全量采样一致（同一进程不得因精度差异被判定为复用）。
+        let sampler = ProcessSampler()
+        let samples = await sampler.sample()
+        guard let own = samples.first(where: { $0.pid == getpid() }) else {
+            return XCTFail("全量采样应包含测试进程")
+        }
+        let single = await sampler.sampleSingle(pid: getpid())
+        let live = try XCTUnwrap(single)
+        XCTAssertEqual(live.pid, getpid())
+        XCTAssertEqual(live.startTimeIsPrecise, true)
+        let singleStart = try XCTUnwrap(live.startTime)
+        let listStart = try XCTUnwrap(own.startTime)
+        XCTAssertEqual(singleStart.timeIntervalSince1970, listStart.timeIntervalSince1970, accuracy: 0.5, "两个采样路径必须给出同一启动时间")
+        XCTAssertEqual(ProcessSampler.libprocStartTime(pid: getpid())?.timeIntervalSince1970 ?? 0, singleStart.timeIntervalSince1970, accuracy: 0.001)
+        let missing = await sampler.sampleSingle(pid: 4_000_000)
+        XCTAssertNil(missing, "不存在的 PID 必须返回 nil")
+    }
+}
+
+/// 确定性进程身份采样器：用于验证 PID 复用 fail-closed 逻辑（不触碰真实进程）。
+final class FakeIdentitySampler: ProcessIdentitySampling, @unchecked Sendable {
+    var samples: [Int32: ProcessSample]
+
+    init(_ samples: [ProcessSample]) {
+        self.samples = Dictionary(uniqueKeysWithValues: samples.map { ($0.pid, $0) })
+    }
+
+    func sampleSingle(pid: Int32) async -> ProcessSample? {
+        samples[pid]
+    }
+}
+
+final class ProcessControllerIdentityTests: XCTestCase {
+
+    private let targetPID: Int32 = 424242
+
+    private func sample(
+        name: String = "node",
+        uid: UInt32 = 987_654,
+        startOffset: TimeInterval = 0,
+        precise: Bool = true,
+        startTime: Date? = nil
+    ) -> ProcessSample {
+        ProcessSample(
+            pid: targetPID,
+            name: name,
+            user: "someone",
+            uid: uid,
+            startTime: startTime ?? Date(timeIntervalSince1970: 1_700_000_000 + startOffset),
+            startTimeIsPrecise: precise,
+            isOwnedByCurrentUser: false
+        )
+    }
+
+    func testSignalRefusedWhenExpectedStartTimeMissing() async {
+        let live = sample()
+        let controller = ProcessController(sampler: FakeIdentitySampler([live]))
+        var anonymous = live
+        anonymous.startTime = nil
+        let outcome = await controller.sendSignal(to: anonymous, signal: .terminate, allowPrivileged: false)
+        guard case .failed(let message) = outcome else {
+            return XCTFail("startTime 缺失必须 fail-closed，实际：\(outcome)")
+        }
+        XCTAssertTrue(message.contains("启动时间"))
+    }
+
+    func testSignalRefusedWhenLiveStartTimeMissing() async {
+        var live = sample()
+        live.startTime = nil
+        let controller = ProcessController(sampler: FakeIdentitySampler([live]))
+        let outcome = await controller.sendSignal(to: sample(), signal: .terminate, allowPrivileged: false)
+        guard case .failed = outcome else {
+            return XCTFail("实时启动时间缺失必须 fail-closed，实际：\(outcome)")
+        }
+    }
+
+    func testSignalRefusedWhenStartTimeShiftedBeyondHalfSecond() async {
+        let expected = sample()
+        let live = sample(startOffset: 0.6, precise: true)
+        let controller = ProcessController(sampler: FakeIdentitySampler([live]))
+        let outcome = await controller.sendSignal(to: expected, signal: .terminate, allowPrivileged: false)
+        guard case .failed(let message) = outcome else {
+            return XCTFail("启动时间变化必须中止，实际：\(outcome)")
+        }
+        XCTAssertTrue(message.contains("复用") || message.contains("启动时间"))
+    }
+
+    func testSignalAcceptsPreciseMatchWithinHalfSecond() async {
+        let expected = sample()
+        let live = sample(startOffset: 0.4, precise: true)
+        let controller = ProcessController(sampler: FakeIdentitySampler([live]))
+        // 属主不是当前用户 + 不允许提权 → 身份校验通过后停在「需要管理员授权」。
+        let outcome = await controller.sendSignal(to: expected, signal: .terminate, allowPrivileged: false)
+        guard case .requiresAdminAuthorization = outcome else {
+            return XCTFail("0.4s 误差（两侧都是内核精度）应视为同一进程，实际：\(outcome)")
+        }
+    }
+
+    func testSignalUsesCoarseToleranceWhenStartTimeIsApproximate() async {
+        let expected = sample()
+        // 实时侧降级为 ps 秒级 etime：0.8s 误差在 1s 容差内，仍应视为同一进程。
+        let live = sample(startOffset: 0.8, precise: false)
+        let controller = ProcessController(sampler: FakeIdentitySampler([live]))
+        let outcome = await controller.sendSignal(to: expected, signal: .terminate, allowPrivileged: false)
+        guard case .requiresAdminAuthorization = outcome else {
+            return XCTFail("降级精度下应放宽到 1s 容差，实际：\(outcome)")
+        }
+    }
+
+    func testSignalBlockedByLiveProtectionCheck() async {
+        // 旧快照叫 "node"，实时进程已变成受保护的关键进程：必须按实时名称拦截。
+        let expected = sample(name: "node")
+        let live = sample(name: "WindowServer")
+        let controller = ProcessController(sampler: FakeIdentitySampler([live]))
+        let outcome = await controller.sendSignal(to: expected, signal: .forceKill, allowPrivileged: false)
+        guard case .blocked(let reason) = outcome else {
+            return XCTFail("实时进程名命中护栏必须拦截，实际：\(outcome)")
+        }
+        XCTAssertTrue(reason.contains("WindowServer"))
+    }
+
+    func testSignalBlockedWhenPrivilegedRecheckSeesProtection() async {
+        // 提权分支会再次采样：第二次采样发现目标已变成关键进程 → 拦截（而不是直接下发 kill）。
+        let expected = sample()
+        let sampler = FakeIdentitySampler([expected])
+        let controller = ProcessController(sampler: sampler)
+        sampler.samples[targetPID] = sample(name: "loginwindow")
+        let outcome = await controller.sendSignal(to: expected, signal: .terminate, allowPrivileged: true)
+        guard case .blocked(let reason) = outcome else {
+            return XCTFail("提权前复核命中护栏必须拦截，实际：\(outcome)")
+        }
+        XCTAssertTrue(reason.contains("loginwindow"))
+    }
+
+    func testSignalReportsNotFoundWhenProcessDisappeared() async {
+        let expected = sample()
+        let controller = ProcessController(sampler: FakeIdentitySampler([]))
+        let outcome = await controller.sendSignal(to: expected, signal: .terminate, allowPrivileged: false)
+        guard case .notFound = outcome else {
+            return XCTFail("进程已消失应返回 notFound，实际：\(outcome)")
+        }
     }
 }
 
@@ -275,7 +420,7 @@ final class FakeCommandExecutor: SystemCommandExecuting, @unchecked Sendable {
     }
 
     func run(_ tool: SystemTool, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
-        lock.lock(); recorded.append((tool, arguments)); lock.unlock()
+        lock.withLock { recorded.append((tool, arguments)) }
         return handler(tool, arguments, timeout)
     }
 

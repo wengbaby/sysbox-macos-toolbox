@@ -140,6 +140,8 @@ final class FakeProxyExecutor: SystemCommandExecuting, @unchecked Sendable {
     var state: [String: ProxyConfiguration]
     var denyAuthorization = false
     var mismatchOnce = false
+    /// 让指定的读命令失败，用于验证「预读失败必须中止写入」。
+    var failReadFlag: String?
     private(set) var privilegedBatches: [[PrivilegedCommand]] = []
     private let lock = NSLock()
 
@@ -173,9 +175,13 @@ final class FakeProxyExecutor: SystemCommandExecuting, @unchecked Sendable {
     }
 
     func run(_ tool: SystemTool, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
-        lock.lock()
-        defer { lock.unlock() }
-        return CommandResult(executable: tool.rawValue, arguments: arguments, exitCode: 0, stdout: output(for: arguments), stderr: "")
+        // NSLock.lock() 在 async 上下文里是 noasync 诊断；统一用 withLock 的作用域形式。
+        lock.withLock {
+            if let failReadFlag, arguments.first == failReadFlag {
+                return CommandResult(executable: tool.rawValue, arguments: arguments, exitCode: 1, stdout: "", stderr: "** Error: Command timed out.")
+            }
+            return CommandResult(executable: tool.rawValue, arguments: arguments, exitCode: 0, stdout: output(for: arguments), stderr: "")
+        }
     }
 
     func runPrivileged(_ tool: SystemTool, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
@@ -183,16 +189,16 @@ final class FakeProxyExecutor: SystemCommandExecuting, @unchecked Sendable {
     }
 
     func runPrivilegedBatch(_ commands: [PrivilegedCommand], timeout: TimeInterval) async throws -> CommandResult {
-        lock.lock()
-        defer { lock.unlock() }
-        if denyAuthorization { throw CommandError.authorizationCancelled }
-        privilegedBatches.append(commands)
-        if mismatchOnce {
-            mismatchOnce = false
+        try lock.withLock {
+            if denyAuthorization { throw CommandError.authorizationCancelled }
+            privilegedBatches.append(commands)
+            if mismatchOnce {
+                mismatchOnce = false
+                return CommandResult(executable: "fake(privileged)", arguments: [], exitCode: 0, stdout: "", stderr: "")
+            }
+            applyLocked(commands)
             return CommandResult(executable: "fake(privileged)", arguments: [], exitCode: 0, stdout: "", stderr: "")
         }
-        applyLocked(commands)
-        return CommandResult(executable: "fake(privileged)", arguments: [], exitCode: 0, stdout: "", stderr: "")
     }
 
     private func applyLocked(_ commands: [PrivilegedCommand]) {
@@ -375,5 +381,164 @@ final class ProxyServiceTests: XCTestCase {
         XCTAssertEqual(fake.privilegedBatches.first?.count, 14, "2 服务 × 7 条命令应在一次授权内完成")
         let bridgeConfig = try await service.readConfiguration(for: "Thunderbolt Bridge")
         XCTAssertTrue(desired.normalizedEquals(bridgeConfig))
+    }
+
+    // MARK: 审计修复回归（Ponytail P1-4 / P2-5）
+
+    func testApplyAbortsWhenPreReadFails() async throws {
+        let dir = tempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = ProxyRepository(directory: dir)
+        let pre = ProxyConfiguration(http: ProxyEndpoint(enabled: true, host: "127.0.0.1", port: 1087), bypassDomains: ["localhost"])
+        let fake = FakeProxyExecutor(state: ["Wi-Fi": pre])
+        fake.failReadFlag = "-getsecurewebproxy"
+        let service = ProxyService(executor: fake, repository: repo)
+        let desired = ProxyConfiguration(http: ProxyEndpoint(enabled: true, host: "127.0.0.1", port: 8888))
+        do {
+            _ = try await service.apply(desired, to: ["Wi-Fi"])
+            XCTFail("预读失败必须中止写入")
+        } catch let error as ProxyServiceError {
+            guard case .preReadFailed = error else {
+                return XCTFail("错误类型不符：\(error)")
+            }
+        }
+        XCTAssertTrue(fake.privilegedBatches.isEmpty, "预读失败时不得进入提权写入")
+        XCTAssertEqual(fake.state["Wi-Fi"]?.http.port, 1087, "用户原配置不得被改动")
+        XCTAssertTrue(repo.loadSnapshots().isEmpty)
+    }
+
+    func testReadConfigurationsThrowsInsteadOfFakingDirect() async {
+        let dir = tempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fake = FakeProxyExecutor(state: ["Wi-Fi": .direct])
+        fake.failReadFlag = "-getproxybypassdomains"
+        let service = ProxyService(executor: fake, repository: ProxyRepository(directory: dir))
+        do {
+            _ = try await service.readConfigurations(for: ["Wi-Fi"])
+            XCTFail("读取失败必须抛错，不能返回 .direct")
+        } catch {
+            XCTAssertTrue(error is ProxyServiceError)
+        }
+    }
+
+    func testRepositoryFilesAreOwnerOnly() throws {
+        let dir = tempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = ProxyRepository(directory: dir)
+        XCTAssertTrue(repo.saveProfiles([ProxyProfile(name: "p", configuration: .direct, services: nil)]))
+        XCTAssertTrue(repo.appendSnapshot(ProxySnapshot(reason: "r", services: ["Wi-Fi"], configurations: ["Wi-Fi": .direct])))
+        XCTAssertNil(repo.lastPersistenceError)
+        let attributes = try FileManager.default.attributesOfItem(atPath: dir.path)
+        XCTAssertEqual((attributes[.posixPermissions] as? NSNumber)?.intValue, 0o700, "本地数据目录应为 0700")
+        for name in ["proxy-profiles.json", "proxy-snapshots.json"] {
+            let path = dir.appendingPathComponent(name).path
+            let fileAttributes = try FileManager.default.attributesOfItem(atPath: path)
+            XCTAssertEqual((fileAttributes[.posixPermissions] as? NSNumber)?.intValue, 0o600, "\(name) 应为 0600")
+        }
+    }
+
+    func testRepositoryReportsWriteFailureInsteadOfSwallowing() throws {
+        // 把目标目录换成一个普通文件，制造不可写场景。
+        let root = tempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let blocker = root.appendingPathComponent("blocked")
+        try Data("x".utf8).write(to: blocker)
+        let repo = ProxyRepository(directory: blocker)
+        XCTAssertFalse(repo.saveProfiles([]))
+        XCTAssertNotNil(repo.lastPersistenceError, "落盘失败必须可被调用方观察到")
+    }
+}
+
+// MARK: - DNS 写入（P1-4 DNS 预读失败 / 去重）
+
+/// 模拟 `networksetup -getdnsservers` / `-setdnsservers` 的状态机。
+final class FakeDNSServiceExecutor: SystemCommandExecuting, @unchecked Sendable {
+    var state: [String: [String]]
+    var failRead = false
+    private(set) var privilegedBatches: [[PrivilegedCommand]] = []
+    private let lock = NSLock()
+
+    init(state: [String: [String]]) {
+        self.state = state
+    }
+
+    func run(_ tool: SystemTool, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
+        lock.withLock {
+            guard arguments.first == "-getdnsservers", arguments.count == 2 else {
+                return CommandResult(executable: tool.rawValue, arguments: arguments, exitCode: 1, stdout: "", stderr: "unsupported")
+            }
+            if failRead {
+                return CommandResult(executable: tool.rawValue, arguments: arguments, exitCode: 1, stdout: "", stderr: "** Error: Command timed out.")
+            }
+            let servers = state[arguments[1]] ?? []
+            let output = servers.isEmpty ? "There aren't any DNS Servers set on \(arguments[1]).\n" : servers.joined(separator: "\n") + "\n"
+            return CommandResult(executable: tool.rawValue, arguments: arguments, exitCode: 0, stdout: output, stderr: "")
+        }
+    }
+
+    func runPrivileged(_ tool: SystemTool, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
+        try await runPrivilegedBatch([PrivilegedCommand(tool: tool, arguments: arguments)], timeout: timeout)
+    }
+
+    func runPrivilegedBatch(_ commands: [PrivilegedCommand], timeout: TimeInterval) async throws -> CommandResult {
+        lock.withLock {
+            privilegedBatches.append(commands)
+            for command in commands where command.tool == .networksetup {
+                let args = command.arguments
+                guard args.first == "-setdnsservers", args.count >= 3 else { continue }
+                let rest = Array(args.dropFirst(2))
+                state[args[1]] = (rest == ["Empty"]) ? [] : rest
+            }
+            return CommandResult(executable: "fake(privileged)", arguments: [], exitCode: 0, stdout: "", stderr: "")
+        }
+    }
+}
+
+final class DNSServiceTests: XCTestCase {
+
+    func testSetDNSDeduplicatesPreservingOrder() async throws {
+        let fake = FakeDNSServiceExecutor(state: ["Wi-Fi": ["192.168.1.1"]])
+        let service = NetworkInfoService(executor: fake)
+        try await service.setDNSServers(["1.1.1.1", "8.8.8.8", "1.1.1.1"], for: ["Wi-Fi"])
+        XCTAssertEqual(fake.privilegedBatches.first?.first?.arguments, ["-setdnsservers", "Wi-Fi", "1.1.1.1", "8.8.8.8"])
+        XCTAssertEqual(fake.state["Wi-Fi"], ["1.1.1.1", "8.8.8.8"], "重复项不得进入命令，否则读回去重会误判为不一致")
+    }
+
+    func testSetDNSAbortsWhenPreReadFails() async {
+        let fake = FakeDNSServiceExecutor(state: ["Wi-Fi": ["192.168.1.1"]])
+        fake.failRead = true
+        let service = NetworkInfoService(executor: fake)
+        do {
+            try await service.setDNSServers(["1.1.1.1"], for: ["Wi-Fi"])
+            XCTFail("预读失败必须中止写入")
+        } catch let error as NetworkServiceError {
+            guard case .preReadFailed = error else {
+                return XCTFail("错误类型不符：\(error)")
+            }
+        } catch {
+            XCTFail("错误类型不符：\(error)")
+        }
+        XCTAssertTrue(fake.privilegedBatches.isEmpty, "预读失败时不得写入 DNS")
+        XCTAssertEqual(fake.state["Wi-Fi"], ["192.168.1.1"], "用户静态 DNS 不得被清空")
+    }
+
+    func testReadDNSServersThrowsInsteadOfReturningEmpty() async {
+        let fake = FakeDNSServiceExecutor(state: ["Wi-Fi": []])
+        fake.failRead = true
+        let service = NetworkInfoService(executor: fake)
+        do {
+            _ = try await service.readDNSServers(for: ["Wi-Fi"])
+            XCTFail("读取失败必须抛错（空数组的含义是 DHCP）")
+        } catch {
+            XCTAssertTrue(error is NetworkServiceError)
+        }
+    }
+
+    func testResetToDHCPWritesEmpty() async throws {
+        let fake = FakeDNSServiceExecutor(state: ["Wi-Fi": ["192.168.1.1"]])
+        let service = NetworkInfoService(executor: fake)
+        try await service.resetDNSToDHCP(for: ["Wi-Fi"])
+        XCTAssertEqual(fake.privilegedBatches.first?.first?.arguments, ["-setdnsservers", "Wi-Fi", "Empty"])
+        XCTAssertEqual(fake.state["Wi-Fi"], [])
     }
 }

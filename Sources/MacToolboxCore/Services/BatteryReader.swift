@@ -13,9 +13,20 @@ public enum PMSetBatteryParser {
             percent = Int(line[range].replacingOccurrences(of: "%", with: ""))
         }
         let lower = line.lowercased()
-        let charging = lower.contains("charging") && !lower.contains("not charging")
-        let plugged = lower.contains("ac attached") || lower.contains("ac power")
-        let charged = lower.contains("charged") && !lower.contains("not charging")
+        // 充电状态必须按 `;` 分隔的字段逐段匹配：直接 `contains("charging")` 会把
+        // "discharging" 误判为正在充电（`pmset -g batt` 放电时只报这一行）。
+        let states = line.split(separator: ";").map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+        func hasState(_ token: String) -> Bool {
+            states.contains { $0 == token || $0.hasPrefix(token + " ") || $0.hasPrefix(token + ":") }
+        }
+        let isDischarging = hasState("discharging") || hasState("discharged")
+        let isNotCharging = hasState("not charging")
+        let isFinishingCharge = hasState("finishing charge")
+        let charging = !isDischarging && !isNotCharging && (hasState("charging") || isFinishingCharge)
+        // `Now drawing from 'AC Power'` 是外接电源的权威信号；电池行本身在部分系统版本只报 "not charging"。
+        let drawingFromAC = output.lowercased().contains("drawing from 'ac power'")
+        let plugged = hasState("ac attached") || drawingFromAC || lower.contains("ac power")
+        let charged = !isDischarging && !isNotCharging && hasState("charged")
         return BatteryInfo(
             hasBattery: true,
             currentCapacityPercent: percent,

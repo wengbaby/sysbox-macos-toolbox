@@ -29,8 +29,9 @@ public enum SystemTool: String, Sendable, CaseIterable, Hashable {
     case sleep = "/bin/sleep"
 
     /// 允许通过管理员授权（osascript 提权路径）执行的工具子集。
+    /// 注意：`.pmset` 只有只读调用方（`pmset -g batt` 走非提权路径），不进提权白名单。
     public static let privilegedAllowed: Set<SystemTool> = [
-        .networksetup, .launchctl, .dscacheutil, .killall, .kill, .pmset
+        .networksetup, .launchctl, .dscacheutil, .killall, .kill
     ]
 }
 
@@ -110,10 +111,15 @@ public enum CommandError: Error, LocalizedError, Equatable, Sendable {
 public struct PrivilegedCommand: Sendable, Equatable, Hashable {
     public let tool: SystemTool
     public let arguments: [String]
+    /// 明确允许失败的命令（如 `launchctl bootout` 目标未加载、`killall` 目标进程不存在）。
+    /// 这类命令在批次里渲染为 `(cmd || true)` 子 shell：自身失败不中断后续步骤，
+    /// 也不会掩盖其他命令的失败（区别于把整条批次末尾接 `|| true`）。
+    public let allowsFailure: Bool
 
-    public init(tool: SystemTool, arguments: [String]) {
+    public init(tool: SystemTool, arguments: [String], allowsFailure: Bool = false) {
         self.tool = tool
         self.arguments = arguments
+        self.allowsFailure = allowsFailure
     }
 }
 
@@ -175,6 +181,9 @@ public extension SystemCommandExecuting {
 public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
     public static let shared = SafeProcessRunner()
 
+    /// 提权批次的固定错误标签：绝不把拼接后的完整命令行（可能含 PAC 令牌/凭据）放进错误信息。
+    public static let privilegedBatchLabel = "privileged-batch"
+
     public let defaultTimeout: TimeInterval
     public let maxOutputBytes: Int
 
@@ -207,14 +216,7 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
         guard !commands.isEmpty else {
             throw CommandError.invalidArgument("提权命令列表为空")
         }
-        var shellFragments: [String] = []
-        for command in commands {
-            try Self.validatePrivileged(command)
-            let fraction = try ShellQuoting.join(command.tool.rawValue, command.arguments)
-            shellFragments.append(fraction)
-        }
-        let joined = shellFragments.joined(separator: "; ")
-        let script = "do shell script \"\(ShellQuoting.appleScriptEscaped(joined))\" with administrator privileges"
+        let script = try Self.privilegedScript(commands)
         let env = Self.sanitizedEnvironment()
         let raw = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<CommandResult, Error>) in
             DispatchQueue.global(qos: .userInitiated).async {
@@ -250,11 +252,12 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
                     throw CommandError.authorizationFailed(String(err.prefix(200)))
                 }
             }
-            throw CommandError.nonZeroExit(executable: joined, code: raw.exitCode, stderr: err)
+            throw Self.privilegedFailure(exitCode: raw.exitCode, stderr: err)
         }
         return CommandResult(
             executable: "osascript(privileged)",
-            arguments: shellFragments,
+            // 只保留工具名：完整参数（含 PAC URL/令牌）不留在结果对象里，避免被上层日志或错误面板带出。
+            arguments: commands.map(\.tool.rawValue),
             exitCode: 0,
             stdout: raw.stdout,
             stderr: raw.stderr,
@@ -263,13 +266,42 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
         )
     }
 
+    /// 批次非零退出的结构化错误：固定标签 + 脱敏 stderr（URL userinfo/查询串被遮蔽）。
+    public static func privilegedFailure(exitCode: Int32, stderr: String) -> CommandError {
+        .nonZeroExit(
+            executable: privilegedBatchLabel,
+            code: exitCode,
+            stderr: InputValidator.redactURLsForLog(stderr, maxLength: 400)
+        )
+    }
+
+    /// 构造提权脚本（纯函数，可单测）：
+    /// - 命令之间用 `&&` 串联，前序失败即中断，不再被末条成功掩盖；
+    /// - 显式允许忽略的命令包成 `(cmd || true)`，只吞自己的失败；
+    /// - 参数经 POSIX 单引号引用后再做 AppleScript 双引号转义。
+    public static func privilegedScript(_ commands: [PrivilegedCommand]) throws -> String {
+        guard !commands.isEmpty else {
+            throw CommandError.invalidArgument("提权命令列表为空")
+        }
+        var fragments: [String] = []
+        fragments.reserveCapacity(commands.count)
+        for command in commands {
+            try validatePrivileged(command)
+            let line = try ShellQuoting.join(command.tool.rawValue, command.arguments)
+            fragments.append(command.allowsFailure ? "(\(line) || true)" : line)
+        }
+        let joined = fragments.joined(separator: " && ")
+        return "do shell script \"\(ShellQuoting.appleScriptEscaped(joined))\" with administrator privileges"
+    }
+
     // MARK: 校验
 
     public static func validatePrivileged(_ command: PrivilegedCommand) throws {
         guard SystemTool.privilegedAllowed.contains(command.tool) else {
             throw CommandError.toolNotAllowed(command.tool.rawValue)
         }
-        guard command.arguments.count <= 64 else {
+        // bypass 域最多 64 条，加上子命令与服务名共 66 个参数，上限放到 128 留出余量。
+        guard command.arguments.count <= 128 else {
             throw CommandError.invalidArgument("参数数量过多")
         }
         for argument in command.arguments {
@@ -289,11 +321,87 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
         case .kill:
             let allowedSignals: Set<String> = ["-TERM", "-KILL", "-STOP", "-CONT", "-HUP"]
             guard command.arguments.count == 2, allowedSignals.contains(command.arguments[0]),
-                  let pid = Int32(command.arguments[1]), pid > 1 else {
+                  let pid = Int32(command.arguments[1]), pid > 1,
+                  pid != getpid() else {
                 throw CommandError.invalidArgument("kill 仅允许白名单信号与合法 PID")
+            }
+        case .networksetup:
+            try validateNetworksetupArguments(command.arguments)
+        case .killall:
+            // 目前只有刷新 DNS 缓存一个调用方：`killall -HUP mDNSResponder`。
+            guard command.arguments == ["-HUP", "mDNSResponder"] else {
+                throw CommandError.invalidArgument("killall 仅允许 -HUP mDNSResponder")
+            }
+        case .dscacheutil:
+            guard command.arguments == ["-flushcache"] else {
+                throw CommandError.invalidArgument("dscacheutil 仅允许 -flushcache")
             }
         default:
             break
+        }
+    }
+
+    /// networksetup 提权参数白名单：只放行本项目真实使用的子命令与参数形状，
+    /// 防止调用方（或未来的代码改动）把任意 networksetup 选项塞进提权批次。
+    private static func validateNetworksetupArguments(_ arguments: [String]) throws {
+        guard let flag = arguments.first else {
+            throw CommandError.invalidArgument("networksetup 缺少子命令")
+        }
+        switch flag {
+        case "-setwebproxy", "-setsecurewebproxy", "-setsocksfirewallproxy":
+            guard arguments.count == 4,
+                  InputValidator.isValidServiceName(arguments[1]),
+                  InputValidator.isValidHost(arguments[2]),
+                  InputValidator.parsePort(arguments[3]) != nil else {
+                throw CommandError.invalidArgument("networksetup 代理端点参数不合法")
+            }
+        case "-setwebproxystate", "-setsecurewebproxystate", "-setsocksfirewallproxystate",
+             "-setautoproxystate", "-setproxyautodiscovery":
+            guard arguments.count == 3,
+                  InputValidator.isValidServiceName(arguments[1]),
+                  arguments[2] == "on" || arguments[2] == "off" else {
+                throw CommandError.invalidArgument("networksetup 开关参数不合法")
+            }
+        case "-setautoproxyurl":
+            guard arguments.count == 3,
+                  InputValidator.isValidServiceName(arguments[1]),
+                  InputValidator.isValidPACURL(arguments[2]) else {
+                throw CommandError.invalidArgument("networksetup PAC URL 参数不合法")
+            }
+        case "-setproxybypassdomains":
+            guard arguments.count >= 3, InputValidator.isValidServiceName(arguments[1]) else {
+                throw CommandError.invalidArgument("networksetup 忽略列表参数不合法")
+            }
+            let entries = Array(arguments.dropFirst(2))
+            guard entries.count <= 65 else {
+                throw CommandError.invalidArgument("忽略列表条目过多")
+            }
+            guard !(entries.contains("Empty") && entries.count > 1) else {
+                throw CommandError.invalidArgument("Empty 不能与其他忽略列表条目混用")
+            }
+            for entry in entries where entry != "Empty" {
+                guard InputValidator.isValidBypassEntry(entry) else {
+                    throw CommandError.invalidArgument("忽略列表条目不在允许字符集内")
+                }
+            }
+        case "-setdnsservers":
+            guard arguments.count >= 3, InputValidator.isValidServiceName(arguments[1]) else {
+                throw CommandError.invalidArgument("networksetup DNS 参数不合法")
+            }
+            let servers = Array(arguments.dropFirst(2))
+            guard servers.count <= 9 else {
+                throw CommandError.invalidArgument("DNS 服务器数量过多")
+            }
+            guard !(servers.contains("Empty") && servers.count > 1) else {
+                throw CommandError.invalidArgument("Empty 不能与其他 DNS 服务器混用")
+            }
+            for server in servers where server != "Empty" {
+                guard InputValidator.isValidDNSServer(server) else {
+                    throw CommandError.invalidArgument("DNS 服务器地址不合法")
+                }
+            }
+        default:
+            throw CommandError.invalidArgument("networksetup 子命令不在白名单内：\(flag)")
         }
     }
 

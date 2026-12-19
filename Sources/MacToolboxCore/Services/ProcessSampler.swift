@@ -7,11 +7,21 @@ public final class ProcessSampler: @unchecked Sendable {
     private let executor: any SystemCommandExecuting
     private let ownPID: Int32
     private let ownUID: uid_t
-    private var previous: [Int32: (start: TimeInterval, cpuNanos: UInt64, at: TimeInterval)] = [:]
+    private var previous: [Int32: (start: TimeInterval, precise: Bool, cpuNanos: UInt64, at: TimeInterval)] = [:]
     private let lock = NSLock()
     private let architectureReader: ProcessArchitectureReader
 
     public static let psArguments = ["-axo", "pid=,ppid=,uid=,user=,%cpu=,rss=,etime=,comm="]
+
+    /// 读取内核提供的进程启动时间（`PROC_PIDTBSDINFO`，微秒精度）。
+    /// 失败或 start_tvsec 为 0（内核未设置）时返回 nil —— 调用方必须 fail-closed，不得用 `ps` 秒级 etime 冒充精确值。
+    public static func libprocStartTime(pid: Int32) -> Date? {
+        var bsd = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &bsd, size) == size else { return nil }
+        guard bsd.pbi_start_tvsec > 0 else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(bsd.pbi_start_tvsec) + TimeInterval(bsd.pbi_start_tvusec) / 1_000_000)
+    }
 
     public init(
         executor: any SystemCommandExecuting = SafeProcessRunner.shared,
@@ -42,7 +52,7 @@ public final class ProcessSampler: @unchecked Sendable {
         let rows = PSOutputParser.parseRows(output)
         let nowInterval = now.timeIntervalSince1970
 
-        var newPrevious: [Int32: (start: TimeInterval, cpuNanos: UInt64, at: TimeInterval)] = [:]
+        var newPrevious: [Int32: (start: TimeInterval, precise: Bool, cpuNanos: UInt64, at: TimeInterval)] = [:]
         var samples: [ProcessSample] = []
         samples.reserveCapacity(rows.count)
 
@@ -56,11 +66,13 @@ public final class ProcessSampler: @unchecked Sendable {
             var cpu = row.cpuPercent
             var hasLibprocTask = false
             var bsdStart: TimeInterval?
+            var preciseStart = false
 
             var bsd = proc_bsdinfo()
             let bsdSize = Int32(MemoryLayout<proc_bsdinfo>.size)
-            if proc_pidinfo(row.pid, PROC_PIDTBSDINFO, 0, &bsd, bsdSize) == bsdSize {
+            if proc_pidinfo(row.pid, PROC_PIDTBSDINFO, 0, &bsd, bsdSize) == bsdSize, bsd.pbi_start_tvsec > 0 {
                 bsdStart = TimeInterval(bsd.pbi_start_tvsec) + TimeInterval(bsd.pbi_start_tvusec) / 1_000_000
+                preciseStart = true
             }
             var task = proc_taskinfo()
             let taskSize = Int32(MemoryLayout<proc_taskinfo>.size)
@@ -85,7 +97,10 @@ public final class ProcessSampler: @unchecked Sendable {
             if hasLibprocTask {
                 let cpuNanos = task.pti_total_user &+ task.pti_total_system
                 let prev = lock.withLock { previous[row.pid] }
-                if let prev, abs(prev.start - startInterval) < 1.0 {
+                // 两侧都来自内核微秒启动时间时按 0.5s 判同一进程；
+                // 只要有一侧降级为 ps 秒级 etime，就必须放宽到 1s（否则合法采样会被误判为复用）。
+                let tolerance: TimeInterval = (prev?.precise == true && preciseStart) ? 0.5 : 1.0
+                if let prev, abs(prev.start - startInterval) < tolerance {
                     let dt = nowInterval - prev.at
                     if dt > 0.01 {
                         let delta = cpuNanos >= prev.cpuNanos ? cpuNanos - prev.cpuNanos : 0
@@ -93,7 +108,7 @@ public final class ProcessSampler: @unchecked Sendable {
                         cpu = Double(delta) / 1_000_000_000.0 / dt * 100.0
                     }
                 }
-                newPrevious[row.pid] = (start: startInterval, cpuNanos: cpuNanos, at: nowInterval)
+                newPrevious[row.pid] = (start: startInterval, precise: preciseStart, cpuNanos: cpuNanos, at: nowInterval)
             }
 
             let owned = row.uid == UInt32(ownUID)
@@ -115,6 +130,7 @@ public final class ProcessSampler: @unchecked Sendable {
                 footprintBytes: footprint,
                 threadCount: threads,
                 startTime: Date(timeIntervalSince1970: startInterval),
+                startTimeIsPrecise: preciseStart,
                 isOwnedByCurrentUser: owned,
                 isProtected: reason != nil,
                 protectionReason: reason,
@@ -138,8 +154,14 @@ public final class ProcessSampler: @unchecked Sendable {
         guard let row = rows.first(where: { $0.pid == pid }) else { return nil }
         let name = PSOutputParser.displayName(forCommand: row.commandPath, pid: pid)
         let reason = ProcessGuard.protectionReason(pid: pid, name: name, ownPID: ownPID)
-        let startTime = Date().timeIntervalSince1970 - row.elapsedSeconds
-        let architecture = architectureReader.architecture(forProcess: pid, executablePath: row.commandPath, startTime: startTime)
+        // 优先用内核微秒启动时间；读不到时降级为 ps 的秒级 etime 推算，并由 startTimeIsPrecise 标记精度。
+        let preciseStart = Self.libprocStartTime(pid: pid)
+        let startTime = preciseStart ?? Date(timeIntervalSince1970: Date().timeIntervalSince1970 - row.elapsedSeconds)
+        let architecture = architectureReader.architecture(
+            forProcess: pid,
+            executablePath: row.commandPath,
+            startTime: startTime.timeIntervalSince1970
+        )
         return ProcessSample(
             pid: row.pid,
             parentPID: row.ppid,
@@ -149,7 +171,8 @@ public final class ProcessSampler: @unchecked Sendable {
             uid: row.uid,
             cpuPercent: row.cpuPercent,
             memoryBytes: row.rssKilobytes * 1024,
-            startTime: Date(timeIntervalSince1970: startTime),
+            startTime: startTime,
+            startTimeIsPrecise: preciseStart != nil,
             isOwnedByCurrentUser: row.uid == UInt32(ownUID),
             isProtected: reason != nil,
             protectionReason: reason,

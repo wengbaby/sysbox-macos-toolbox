@@ -3,6 +3,8 @@ import Foundation
 public enum ProxyServiceError: Error, LocalizedError, Equatable {
     case commandTimedOut
     case commandOutputError(String)
+    case preReadFailed(String)
+    case snapshotNotPersisted(String)
     case applyFailed(message: String, rolledBack: Bool)
     case verificationFailed(services: [String], rolledBack: Bool)
     case rollbackFailed(String)
@@ -14,6 +16,10 @@ public enum ProxyServiceError: Error, LocalizedError, Equatable {
             return "系统代理命令执行超时"
         case .commandOutputError(let output):
             return "networksetup 报告错误：\(output)"
+        case .preReadFailed(let reason):
+            return "读取修改前配置失败，已中止写入（未改动任何系统设置）：\(reason)"
+        case .snapshotNotPersisted(let reason):
+            return "代理已应用并通过回读校验，但修改前快照未能写入本地存储（\(reason)）：系统设置已改变，请立即在代理页确认或手动回滚"
         case .applyFailed(let message, let rolledBack):
             return rolledBack ? "代理写入失败，已自动恢复修改前快照：\(message)" : "代理写入失败且自动回滚未完成，请在代理页手动回滚：\(message)"
         case .verificationFailed(let services, let rolledBack):
@@ -53,23 +59,31 @@ public final class ProxyService: @unchecked Sendable {
         return NetworksetupOutputParser.parseServicesList(result.stdout)
     }
 
+    /// 单个 networksetup 读取：失败/超时/错误输出一律抛错，绝不用空输出伪造「直连」配置。
+    private func readOutput(_ arguments: [String], timeout: TimeInterval = 8) async throws -> String {
+        let result = try await executor.run(.networksetup, arguments, timeout: timeout)
+        if result.timedOut {
+            throw ProxyServiceError.commandTimedOut
+        }
+        let text = result.combinedOutput
+        if result.exitCode != 0 || NetworksetupOutputParser.isErrorOutput(text) {
+            throw ProxyServiceError.commandOutputError(InputValidator.sanitizeForLog(text, maxLength: 160))
+        }
+        return result.stdout
+    }
+
     public func readConfiguration(for service: String) async throws -> ProxyConfiguration {
         guard InputValidator.isValidServiceName(service) else {
             throw ProxyValidationError.invalidServiceName(service)
         }
-        async let web = try? executor.run(.networksetup, ["-getwebproxy", service], timeout: 8)
-        async let secure = try? executor.run(.networksetup, ["-getsecurewebproxy", service], timeout: 8)
-        async let socks = try? executor.run(.networksetup, ["-getsocksfirewallproxy", service], timeout: 8)
-        async let pac = try? executor.run(.networksetup, ["-getautoproxyurl", service], timeout: 8)
-        async let auto = try? executor.run(.networksetup, ["-getproxyautodiscovery", service], timeout: 8)
-        async let bypass = try? executor.run(.networksetup, ["-getproxybypassdomains", service], timeout: 8)
+        async let web = readOutput(["-getwebproxy", service])
+        async let secure = readOutput(["-getsecurewebproxy", service])
+        async let socks = readOutput(["-getsocksfirewallproxy", service])
+        async let pac = readOutput(["-getautoproxyurl", service])
+        async let auto = readOutput(["-getproxyautodiscovery", service])
+        async let bypass = readOutput(["-getproxybypassdomains", service])
 
-        let webOut = (await web)?.stdout ?? ""
-        let secureOut = (await secure)?.stdout ?? ""
-        let socksOut = (await socks)?.stdout ?? ""
-        let pacOut = (await pac)?.stdout ?? ""
-        let autoOut = (await auto)?.stdout ?? ""
-        let bypassOut = (await bypass)?.stdout ?? ""
+        let (webOut, secureOut, socksOut, pacOut, autoOut, bypassOut) = try await (web, secure, socks, pac, auto, bypass)
 
         let pacParsed = NetworksetupOutputParser.parseAutoProxy(pacOut)
         return ProxyConfiguration(
@@ -83,17 +97,18 @@ public final class ProxyService: @unchecked Sendable {
         )
     }
 
-    /// 并发读取多个服务的配置；单个服务失败时该服务返回直连配置。
-    public func readConfigurations(for services: [String]) async -> [String: ProxyConfiguration] {
-        await withTaskGroup(of: (String, ProxyConfiguration).self) { group in
+    /// 并发读取多个服务的配置。任一服务读取失败即抛错（不再静默返回 `.direct`）。
+    /// 这条读路径同时是写入前的快照来源：伪造直连会让失败回滚把用户真实配置清空。
+    public func readConfigurations(for services: [String]) async throws -> [String: ProxyConfiguration] {
+        guard !services.isEmpty else { return [:] }
+        return try await withThrowingTaskGroup(of: (String, ProxyConfiguration).self) { group in
             for service in services {
                 group.addTask { [self] in
-                    let config = (try? await readConfiguration(for: service)) ?? ProxyConfiguration()
-                    return (service, config)
+                    (service, try await readConfiguration(for: service))
                 }
             }
             var result: [String: ProxyConfiguration] = [:]
-            for await (service, config) in group {
+            for try await (service, config) in group {
                 result[service] = config
             }
             return result
@@ -108,7 +123,13 @@ public final class ProxyService: @unchecked Sendable {
         let uniqueServices = try validatedServices(services)
         try configuration.validate()
 
-        let pre = await readConfigurations(for: uniqueServices)
+        // 预读失败 → 中止写入。绝不把「未知」当成直连快照，否则失败回滚会清空用户原配置。
+        let pre: [String: ProxyConfiguration]
+        do {
+            pre = try await readConfigurations(for: uniqueServices)
+        } catch {
+            throw ProxyServiceError.preReadFailed(InputValidator.sanitizeForLog(error.localizedDescription, maxLength: 200))
+        }
         let snapshot = ProxySnapshot(reason: reason, services: uniqueServices, configurations: pre)
 
         let commands: [PrivilegedCommand]
@@ -141,10 +162,19 @@ public final class ProxyService: @unchecked Sendable {
             throw ProxyServiceError.applyFailed(message: error.localizedDescription, rolledBack: rolled)
         }
 
-        let post = await readConfigurations(for: uniqueServices)
+        let post: [String: ProxyConfiguration]
+        do {
+            post = try await readConfigurations(for: uniqueServices)
+        } catch {
+            let rolled = await tryRestore(pre, services: uniqueServices)
+            throw ProxyServiceError.verificationFailed(services: uniqueServices, rolledBack: rolled)
+        }
         var mismatched: [String] = []
         for service in uniqueServices {
-            let actual = post[service] ?? ProxyConfiguration()
+            guard let actual = post[service] else {
+                mismatched.append(service)
+                continue
+            }
             if !configuration.normalizedEquals(actual) {
                 mismatched.append(service)
             }
@@ -154,7 +184,10 @@ public final class ProxyService: @unchecked Sendable {
             throw ProxyServiceError.verificationFailed(services: mismatched, rolledBack: rolled)
         }
         if recordSnapshot {
-            repository.appendSnapshot(snapshot)
+            let persisted = repository.appendSnapshot(snapshot)
+            if !persisted {
+                throw ProxyServiceError.snapshotNotPersisted(repository.lastPersistenceError ?? "写入本地快照文件失败")
+            }
         }
         return snapshot
     }
@@ -171,7 +204,9 @@ public final class ProxyService: @unchecked Sendable {
         let services = try validatedServices(snapshot.services)
         var commands: [PrivilegedCommand] = []
         for service in services {
-            let config = snapshot.configurations[service] ?? ProxyConfiguration.direct
+            guard let config = snapshot.configurations[service] else {
+                throw ProxyServiceError.invalidSnapshot
+            }
             try config.validate()
             for args in try ProxyCommandBuilder.commands(for: config, service: service) {
                 commands.append(PrivilegedCommand(tool: .networksetup, arguments: args))
@@ -188,10 +223,11 @@ public final class ProxyService: @unchecked Sendable {
             throw ProxyServiceError.rollbackFailed(error.localizedDescription)
         }
         // 回读验证快照是否生效
-        let post = await readConfigurations(for: services)
+        let post = try await readConfigurations(for: services)
         for service in services {
-            let expected = snapshot.configurations[service] ?? ProxyConfiguration.direct
-            let actual = post[service] ?? ProxyConfiguration()
+            guard let expected = snapshot.configurations[service], let actual = post[service] else {
+                throw ProxyServiceError.rollbackFailed("回读 \(service) 失败，无法确认快照是否生效")
+            }
             if !expected.normalizedEquals(actual) {
                 throw ProxyServiceError.rollbackFailed("回读 \(service) 与快照不一致")
             }
@@ -202,7 +238,8 @@ public final class ProxyService: @unchecked Sendable {
 
     public func loadSnapshots() -> [ProxySnapshot] { repository.loadSnapshots() }
     public func loadProfiles() -> [ProxyProfile] { repository.loadProfiles() }
-    public func saveProfiles(_ profiles: [ProxyProfile]) { repository.saveProfiles(profiles) }
+    @discardableResult
+    public func saveProfiles(_ profiles: [ProxyProfile]) -> Bool { repository.saveProfiles(profiles) }
 
     // MARK: 内部
 
@@ -229,7 +266,10 @@ public final class ProxyService: @unchecked Sendable {
     private func restoreCommands(_ configurations: [String: ProxyConfiguration], services: [String]) throws -> [PrivilegedCommand] {
         var commands: [PrivilegedCommand] = []
         for service in services {
-            let config = configurations[service] ?? ProxyConfiguration.direct
+            // 没有修改前配置就不回滚：宁可报告失败，也不把服务写成直连。
+            guard let config = configurations[service] else {
+                throw ProxyServiceError.invalidSnapshot
+            }
             try config.validate()
             for args in try ProxyCommandBuilder.commands(for: config, service: service) {
                 commands.append(PrivilegedCommand(tool: .networksetup, arguments: args))
@@ -245,10 +285,10 @@ public final class ProxyService: @unchecked Sendable {
             let result = try await executor.runPrivilegedBatch(commands, timeout: 60)
             if result.timedOut || result.exitCode != 0 { return false }
             if NetworksetupOutputParser.isErrorOutput(result.combinedOutput) { return false }
-            let post = await readConfigurations(for: services)
+            let post = try await readConfigurations(for: services)
             for service in services {
-                let expected = configurations[service] ?? ProxyConfiguration.direct
-                guard expected.normalizedEquals(post[service] ?? ProxyConfiguration()) else { return false }
+                guard let expected = configurations[service], let actual = post[service] else { return false }
+                guard expected.normalizedEquals(actual) else { return false }
             }
             return true
         } catch {

@@ -5,6 +5,7 @@ public enum NetworkServiceError: Error, LocalizedError, Equatable {
     case invalidTarget(String)
     case invalidDNSServer(String)
     case emptyServices
+    case preReadFailed(String)
     case verificationFailed(services: [String], rolledBack: Bool)
     case commandFailed(String)
     case timedOut
@@ -14,6 +15,7 @@ public enum NetworkServiceError: Error, LocalizedError, Equatable {
         case .invalidTarget(let target): return "目标不合法：\(InputValidator.sanitizeForLog(target))（仅允许合法域名或 IP）"
         case .invalidDNSServer(let server): return "DNS 服务器不合法：\(InputValidator.sanitizeForLog(server))"
         case .emptyServices: return "未选择任何网络服务"
+        case .preReadFailed(let reason): return "读取修改前 DNS 配置失败，已中止写入（未改动任何系统设置）：\(reason)"
         case .verificationFailed(let services, let rolledBack):
             let names = services.joined(separator: "、")
             return rolledBack ? "DNS 回读校验不一致（\(names)），已恢复修改前配置" : "DNS 回读校验不一致（\(names)），且自动恢复失败，请手动检查"
@@ -68,19 +70,29 @@ public final class NetworkInfoService: @unchecked Sendable {
         return SCUtilDNSParser.parse(result.stdout)
     }
 
-    public func readDNSServers(for service: String) async -> [String] {
-        guard InputValidator.isValidServiceName(service) else { return [] }
-        guard let result = try? await executor.run(.networksetup, ["-getdnsservers", service], timeout: 8) else { return [] }
+    /// 读取单个服务的 DNS。失败抛错 —— 空数组表示「恢复 DHCP」，绝不能用读取失败冒充。
+    public func readDNSServers(for service: String) async throws -> [String] {
+        guard InputValidator.isValidServiceName(service) else {
+            throw NetworkServiceError.commandFailed("网络服务名不合法：\(InputValidator.sanitizeForLog(service))")
+        }
+        let result = try await executor.run(.networksetup, ["-getdnsservers", service], timeout: 8)
+        if result.timedOut { throw NetworkServiceError.timedOut }
+        let text = result.combinedOutput
+        if result.exitCode != 0 || NetworksetupOutputParser.isErrorOutput(text) {
+            throw NetworkServiceError.commandFailed(InputValidator.sanitizeForLog(text, maxLength: 160))
+        }
         return SCUtilDNSParser.parseServiceDNSServers(result.stdout)
     }
 
-    public func readDNSServers(for services: [String]) async -> [String: [String]] {
-        await withTaskGroup(of: (String, [String]).self) { group in
+    /// 批量读取；任一服务失败即抛错（这条读路径是写入前快照的来源）。
+    public func readDNSServers(for services: [String]) async throws -> [String: [String]] {
+        guard !services.isEmpty else { return [:] }
+        return try await withThrowingTaskGroup(of: (String, [String]).self) { group in
             for service in services {
-                group.addTask { [self] in (service, await readDNSServers(for: service)) }
+                group.addTask { [self] in (service, try await readDNSServers(for: service)) }
             }
             var result: [String: [String]] = [:]
-            for await (service, servers) in group {
+            for try await (service, servers) in group {
                 result[service] = servers
             }
             return result
@@ -92,19 +104,28 @@ public final class NetworkInfoService: @unchecked Sendable {
         var seen = Set<String>()
         let unique = services.filter { seen.insert($0).inserted }
         guard !unique.isEmpty else { throw NetworkServiceError.emptyServices }
-        for server in servers where !InputValidator.isValidDNSServer(server) {
+        // 保序去重：networksetup 读回会去重，输入若有重复项会被误判为回读不一致从而触发回滚。
+        var seenServer = Set<String>()
+        let uniqueServers = servers.filter { seenServer.insert($0).inserted }
+        for server in uniqueServers where !InputValidator.isValidDNSServer(server) {
             throw NetworkServiceError.invalidDNSServer(server)
         }
         var commands: [PrivilegedCommand] = []
         for service in unique {
             do {
-                let args = try ProxyCommandBuilder.dnsArguments(servers: servers, service: service)
+                let args = try ProxyCommandBuilder.dnsArguments(servers: uniqueServers, service: service)
                 commands.append(PrivilegedCommand(tool: .networksetup, arguments: args))
             } catch let error as ProxyValidationError {
                 throw NetworkServiceError.commandFailed(error.localizedDescription)
             }
         }
-        let pre = await readDNSServers(for: unique)
+        // 预读失败即中止：绝不把「读不到」当成 DHCP 空配置写回。
+        let pre: [String: [String]]
+        do {
+            pre = try await readDNSServers(for: unique)
+        } catch {
+            throw NetworkServiceError.preReadFailed(InputValidator.sanitizeForLog(error.localizedDescription, maxLength: 200))
+        }
         do {
             let result = try await executor.runPrivilegedBatch(commands, timeout: 60)
             if result.timedOut { throw NetworkServiceError.timedOut }
@@ -122,11 +143,14 @@ public final class NetworkInfoService: @unchecked Sendable {
             }
         }
         // 回读
-        let post = await readDNSServers(for: unique)
+        let post = try await readDNSServers(for: unique)
         var mismatched: [String] = []
         for service in unique {
-            let actual = post[service] ?? []
-            if actual != servers { mismatched.append(service) }
+            guard let actual = post[service] else {
+                mismatched.append(service)
+                continue
+            }
+            if actual != uniqueServers { mismatched.append(service) }
         }
         if !mismatched.isEmpty {
             let rolled = await restoreDNS(pre, services: unique)
@@ -142,14 +166,16 @@ public final class NetworkInfoService: @unchecked Sendable {
         do {
             var commands: [PrivilegedCommand] = []
             for service in services {
-                let args = try ProxyCommandBuilder.dnsArguments(servers: configs[service] ?? [], service: service)
+                // 没有修改前配置就不恢复：宁可报告失败，也不把服务写成 DHCP。
+                guard let original = configs[service] else { return false }
+                let args = try ProxyCommandBuilder.dnsArguments(servers: original, service: service)
                 commands.append(PrivilegedCommand(tool: .networksetup, arguments: args))
             }
             let result = try await executor.runPrivilegedBatch(commands, timeout: 60)
             if result.timedOut || result.exitCode != 0 { return false }
-            let post = await readDNSServers(for: services)
+            let post = try await readDNSServers(for: services)
             for service in services {
-                if (post[service] ?? []) != (configs[service] ?? []) { return false }
+                guard let expected = configs[service], let actual = post[service], expected == actual else { return false }
             }
             return true
         } catch {
@@ -161,13 +187,14 @@ public final class NetworkInfoService: @unchecked Sendable {
     public func flushDNSCache() async throws {
         let commands: [PrivilegedCommand] = [
             PrivilegedCommand(tool: .dscacheutil, arguments: ["-flushcache"]),
-            PrivilegedCommand(tool: .killall, arguments: ["-HUP", "mDNSResponder"])
+            // mDNSResponder 不存在（精简系统/已停用）时 killall 会报错，但缓存已刷新：显式允许忽略。
+            PrivilegedCommand(tool: .killall, arguments: ["-HUP", "mDNSResponder"], allowsFailure: true)
         ]
         let result = try await executor.runPrivilegedBatch(commands, timeout: 30)
         if result.timedOut { throw NetworkServiceError.timedOut }
         if result.exitCode != 0 {
             let text = result.combinedOutput
-            // mDNSResponder 不存在时 killall 报错但缓存已刷新：仅当包含 "No matching processes" 时视为成功。
+            // 兜底：旧行为（允许忽略被上层忽略）时仍按 `No matching processes` 判定成功。
             if text.localizedCaseInsensitiveContains("No matching processes") {
                 return
             }

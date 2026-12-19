@@ -58,6 +58,9 @@ public struct ProcessSample: Identifiable, Codable, Sendable, Equatable, Hashabl
     /// 线程数；无权限读取的进程为 nil（不伪造 0）。
     public var threadCount: Int?
     public var startTime: Date?
+    /// `startTime` 是否来自内核 `PROC_PIDTBSDINFO`（微秒精度）。
+    /// 为 false 时说明只是 `ps` 秒级 `etime` 推算，PID 复用校验必须用更宽的容差。
+    public var startTimeIsPrecise: Bool
     public var isOwnedByCurrentUser: Bool
     /// 关键进程护栏：不可终止/挂起。
     public var isProtected: Bool
@@ -79,6 +82,7 @@ public struct ProcessSample: Identifiable, Codable, Sendable, Equatable, Hashabl
         footprintBytes: UInt64? = nil,
         threadCount: Int? = nil,
         startTime: Date? = nil,
+        startTimeIsPrecise: Bool = false,
         isOwnedByCurrentUser: Bool = false,
         isProtected: Bool = false,
         protectionReason: String? = nil,
@@ -97,6 +101,7 @@ public struct ProcessSample: Identifiable, Codable, Sendable, Equatable, Hashabl
         self.footprintBytes = footprintBytes
         self.threadCount = threadCount
         self.startTime = startTime
+        self.startTimeIsPrecise = startTimeIsPrecise
         self.isOwnedByCurrentUser = isOwnedByCurrentUser
         self.isProtected = isProtected
         self.protectionReason = protectionReason

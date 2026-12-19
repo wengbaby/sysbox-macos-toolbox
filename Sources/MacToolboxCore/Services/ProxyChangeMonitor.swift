@@ -6,17 +6,21 @@ import SystemConfiguration
 public final class ProxyChangeMonitor: @unchecked Sendable {
     private let onChange: @Sendable () -> Void
     private let queue = DispatchQueue(label: "com.sysbox.proxy-monitor")
+    /// 用于识别「当前是否已在监听队列上」，避免 stop() 里的排空等待自我死锁。
+    private static let queueKey = DispatchSpecificKey<Void>()
     private let lock = NSLock()
     private var store: SCDynamicStore?
+    private var stopped = false
 
     public init(onChange: @escaping @Sendable () -> Void) {
         self.onChange = onChange
+        queue.setSpecific(key: Self.queueKey, value: ())
     }
 
     public func start() {
         lock.lock()
         defer { lock.unlock() }
-        guard store == nil else { return }
+        guard store == nil, !stopped else { return }
         var context = SCDynamicStoreContext(
             version: 0,
             info: Unmanaged.passUnretained(self).toOpaque(),
@@ -41,20 +45,28 @@ public final class ProxyChangeMonitor: @unchecked Sendable {
 
     public func stop() {
         lock.lock()
-        defer { lock.unlock() }
-        if let store {
-            _ = SCDynamicStoreSetDispatchQueue(store, nil)
-        }
+        let existing = store
         store = nil
+        stopped = true
+        lock.unlock()
+        guard let existing else { return }
+        _ = SCDynamicStoreSetDispatchQueue(existing, nil)
+        // 排空已入队的回调：不这样做，deinit 之后仍可能有回调在串行队列上
+        // 执行 `Unmanaged.takeUnretainedValue()`，形成 use-after-free。
+        if DispatchQueue.getSpecific(key: Self.queueKey) == nil {
+            queue.sync {}
+        }
     }
 
     private func fire() {
+        lock.lock()
+        let isStopped = stopped
+        lock.unlock()
+        guard !isStopped else { return }
         onChange()
     }
 
     deinit {
-        if let store {
-            _ = SCDynamicStoreSetDispatchQueue(store, nil)
-        }
+        stop()
     }
 }

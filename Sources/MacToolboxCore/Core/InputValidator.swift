@@ -9,7 +9,10 @@ public enum InputValidator {
 
     public static func parsePort(_ text: String) -> Int? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.count <= 5, trimmed.allSatisfy({ $0.isNumber }),
+        // 仅接受 ASCII 数字：Unicode `isNumber` 会放过全角/阿拉伯-印度数字等字符，
+        // 它们经 Int() 解析失败或与系统工具口径不一致，必须在入口处拒绝。
+        guard !trimmed.isEmpty, trimmed.count <= 5,
+              trimmed.allSatisfy({ $0.isASCII && $0.isNumber }),
               let value = Int(trimmed), (1...65535).contains(value) else {
             return nil
         }
@@ -42,7 +45,9 @@ public enum InputValidator {
         var value = host
         if value.hasSuffix(".") { value.removeLast() }
         guard !value.isEmpty, value.count <= 253 else { return false }
-        let pattern = "^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+        // 用 `\A...\z` 显式锚定整串：不依赖 ICU 对 `$` 的具体语义（不同引擎的 `$` 对末尾换行处理不一致），
+        // 也让「只匹配整串、不做子串匹配」的意图直接可读。
+        let pattern = "\\A[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\z"
         return value.range(of: pattern, options: .regularExpression) != nil
     }
 
@@ -72,7 +77,8 @@ public enum InputValidator {
     // MARK: URL / 代理
 
     public static func isValidPACURL(_ text: String) -> Bool {
-        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let value = text
+        // 不做静默 trim：写回 networksetup 的必须是用户看到的同一串字符。
         guard !value.isEmpty, value.count <= 2048 else { return false }
         guard value.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines) == nil,
               value.rangeOfCharacter(from: CharacterSet.controlCharacters) == nil else { return false }
@@ -80,6 +86,8 @@ public enum InputValidator {
         let forbidden = CharacterSet(charactersIn: "\"'`$\\;|&<>")
         guard value.rangeOfCharacter(from: forbidden) == nil else { return false }
         guard let components = URLComponents(string: value), let scheme = components.scheme?.lowercased() else { return false }
+        // 拒绝内嵌凭据（user:pass@host）：PAC URL 会进入快照 JSON、导出与错误日志。
+        guard components.user == nil, components.password == nil else { return false }
         switch scheme {
         case "http", "https":
             guard let host = components.host, !host.isEmpty else { return false }
@@ -89,7 +97,12 @@ public enum InputValidator {
             }
             return isValidHost(unwrapped)
         case "file":
-            return !(components.path.isEmpty)
+            // 仅允许本机文件：host 必须为空或 localhost，且路径不得含 `..`。
+            let fileHost = components.host?.lowercased() ?? ""
+            guard fileHost.isEmpty || fileHost == "localhost" else { return false }
+            let path = components.percentEncodedPath
+            guard !path.isEmpty else { return false }
+            return !path.split(separator: "/", omittingEmptySubsequences: false).contains("..")
         default:
             return false
         }
@@ -97,8 +110,12 @@ public enum InputValidator {
 
     /// Bypass 条目：域名、通配域（*.local / 192.168.*）、CIDR（10.0.0.0/8）、IPv6（::1 / fe80::/10）、localhost。
     public static func isValidBypassEntry(_ entry: String) -> Bool {
-        let value = entry.trimmingCharacters(in: .whitespacesAndNewlines)
+        let value = entry
+        // 不做静默 trim：`" localhost"` 与 `"localhost"` 在 networksetup 里是两个不同条目。
+        guard value == entry else { return false }
         guard !value.isEmpty, value.count <= 253 else { return false }
+        // 前导 `-` 会被 networksetup 当成选项（口号注入），一律拒绝。
+        guard !value.hasPrefix("-") else { return false }
         guard !value.contains("..") else { return false }
         let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789*._/:~-[]")
         guard value.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return false }
@@ -146,7 +163,8 @@ public enum InputValidator {
 
     public static func isValidLaunchLabel(_ label: String) -> Bool {
         guard !label.isEmpty, label.count <= 128 else { return false }
-        let pattern = "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        // 同上：显式 `\A...\z` 锚定整串，避免标签里夹带任何多余字符进入 launchctl 参数。
+        let pattern = "\\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\\z"
         return label.range(of: pattern, options: .regularExpression) != nil
     }
 
@@ -158,12 +176,38 @@ public enum InputValidator {
         return !components.contains("..")
     }
 
-    /// 用于写 LaunchAgent 的可执行路径：必须是已存在且可执行的常规文件，不能是符号链接逃逸目标。
+    /// 用于写 LaunchAgent 的可执行路径：解析后必须是已存在且可执行的**常规文件**。
+    ///
+    /// `lstat` 先判定原始节点类型：FIFO / 设备 / 套接字 / 目录一律拒绝（防止把 `/dev/fd/3`
+    /// 之类特殊文件写成 LaunchAgent 目标）。符号链接允许，但会经 `realpath` 解析到最终目标后
+    /// 再判定类型与执行位 —— 这样既不会把 FIFO、环状链接或指向目录的链接当成可执行文件，
+    /// 也能保留 Homebrew（`/opt/homebrew/bin/*` 本身就是软链）等常见合法路径。
     public static func isExecutableFile(_ path: String, fileManager: FileManager = .default) -> Bool {
         guard isValidAbsolutePath(path) else { return false }
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return false }
+        let mode = info.st_mode & S_IFMT
+        let resolvedPath: String
+        if mode == S_IFLNK {
+            guard let resolved = realpathString(path) else { return false }
+            var target = stat()
+            guard stat(resolved, &target) == 0, (target.st_mode & S_IFMT) == S_IFREG else { return false }
+            resolvedPath = resolved
+        } else {
+            guard mode == S_IFREG else { return false }
+            resolvedPath = path
+        }
         var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: path, isDirectory: &isDirectory), !isDirectory.boolValue else { return false }
-        return fileManager.isExecutableFile(atPath: path)
+        guard fileManager.fileExists(atPath: resolvedPath, isDirectory: &isDirectory), !isDirectory.boolValue else { return false }
+        return fileManager.isExecutableFile(atPath: resolvedPath)
+    }
+
+    /// `realpath(3)` 的 Swift 封装：整条链接链一次解析，返回最终绝对路径。
+    /// 环状链接、缺失目标都会返回 nil。
+    private static func realpathString(_ path: String) -> String? {
+        guard let buffer = realpath(path, nil) else { return nil }
+        defer { free(buffer) }
+        return String(cString: buffer)
     }
 
     // MARK: 通用
@@ -185,5 +229,43 @@ public enum InputValidator {
     public static func maskSecret(_ text: String) -> String {
         guard !text.isEmpty else { return "" }
         return String(repeating: "•", count: min(max(text.count, 4), 12))
+    }
+
+    /// 日志/错误脱敏：遮蔽 URL 中的内嵌凭据（userinfo）、查询串与片段，其余保留可读。
+    /// PAC URL 常带私有令牌（如 `?token=...`），进入错误文案或审计日志前必须先脱敏。
+    public static func redactURLsForLog(_ text: String, maxLength: Int = 240) -> String {
+        guard !text.isEmpty else { return "" }
+        let pattern = #"[A-Za-z][A-Za-z0-9+.\-]*://[^\s"'<>]+"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+            return sanitizeForLog(text, maxLength: maxLength)
+        }
+        let mutable = NSMutableString(string: text)
+        let matches = regex.matches(in: text, range: NSRange(location: 0, length: mutable.length))
+        for match in matches.reversed() {
+            let raw = mutable.substring(with: match.range)
+            guard let redacted = redactSingleURL(raw), redacted != raw else { continue }
+            mutable.replaceCharacters(in: match.range, with: redacted)
+        }
+        return sanitizeForLog(mutable as String, maxLength: maxLength)
+    }
+
+    private static func redactSingleURL(_ raw: String) -> String? {
+        guard var components = URLComponents(string: raw) else { return nil }
+        var changed = false
+        if components.user != nil || components.password != nil {
+            components.user = "redacted"
+            components.password = nil
+            changed = true
+        }
+        if components.query != nil {
+            components.query = "redacted"
+            changed = true
+        }
+        if components.fragment != nil {
+            components.fragment = "redacted"
+            changed = true
+        }
+        guard changed else { return nil }
+        return components.string ?? "<redacted-url>"
     }
 }

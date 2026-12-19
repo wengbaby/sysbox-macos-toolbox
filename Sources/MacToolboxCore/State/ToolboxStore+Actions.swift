@@ -333,17 +333,17 @@ extension ToolboxStore {
             showToast(.warning, "未选择网络服务")
             return .failure("未选择任何网络服务")
         }
-        isApplyingProxy = true
+        beginProxyMutation()
         do {
             let snapshot = try await proxyService.apply(configuration, to: services, reason: reason)
-            isApplyingProxy = false
+            endProxyMutation()
             await refreshProxy()
             let message = "已应用代理配置到 \(services.joined(separator: "、"))"
             recordAudit(module: "D3 代理", action: "应用代理配置（\(reason)）", target: services.joined(separator: "、") + " · " + configuration.summary, result: .success, rollback: .rollbackAvailable, privilege: .L2, authorization: .systemAuthorizationDialog, detail: "修改前快照：\(snapshot.id.uuidString)")
             showToast(.success, message, detail: "已回读校验；可随时一键回滚到修改前快照。")
             return .ok(message)
         } catch let error as CommandError {
-            isApplyingProxy = false
+            endProxyMutation()
             await refreshProxy()
             if case .authorizationCancelled = error {
                 recordAudit(module: "D3 代理", action: "应用代理配置（\(reason)）", target: services.joined(separator: "、"), result: .cancelled, privilege: .L2, authorization: .degradedNotExecuted, detail: error.localizedDescription)
@@ -352,7 +352,7 @@ extension ToolboxStore {
             }
             return handleProxyApplyFailure(error.localizedDescription, services: services, reason: reason)
         } catch {
-            isApplyingProxy = false
+            endProxyMutation()
             await refreshProxy()
             return handleProxyApplyFailure(error.localizedDescription, services: services, reason: reason)
         }
@@ -371,7 +371,13 @@ extension ToolboxStore {
         guard !isDemoMode else { return demoBlocked() }
         guard confirmed else { return .failure("请先在预确认面板中确认代理修改") }
         guard !services.isEmpty else { return .failure("未选择任何网络服务") }
-        let current = await proxyService.readConfigurations(for: services)
+        let current: [String: ProxyConfiguration]
+        do {
+            current = try await proxyService.readConfigurations(for: services)
+        } catch {
+            showToast(.error, "读取当前代理配置失败", detail: error.localizedDescription)
+            return .failure(error.localizedDescription)
+        }
         var commandsConfigs: [(String, ProxyConfiguration)] = []
         for service in services {
             var config = current[service] ?? ProxyConfiguration()
@@ -402,19 +408,19 @@ extension ToolboxStore {
         if let first, commandsConfigs.allSatisfy({ $0.1.normalizedEquals(first) }) {
             return await applyProxy(first, to: services, confirmed: true, reason: enabled ? "开启代理开关" : "关闭代理开关")
         }
-        isApplyingProxy = true
+        beginProxyMutation()
         do {
             for (service, config) in commandsConfigs {
                 _ = try await proxyService.apply(config, to: [service], reason: enabled ? "开启代理开关" : "关闭代理开关")
             }
-            isApplyingProxy = false
+            endProxyMutation()
             await refreshProxy()
             let message = "已\(enabled ? "开启" : "关闭") \(services.joined(separator: "、")) 的系统代理"
             recordAudit(module: "D3 代理", action: enabled ? "开启代理开关" : "关闭代理开关", target: services.joined(separator: "、"), result: .success, rollback: .rollbackAvailable, privilege: .L2, authorization: .systemAuthorizationDialog)
             showToast(.success, message)
             return .ok(message)
         } catch let error as CommandError {
-            isApplyingProxy = false
+            endProxyMutation()
             await refreshProxy()
             if case .authorizationCancelled = error {
                 recordAudit(module: "D3 代理", action: "切换代理开关", target: services.joined(separator: "、"), result: .cancelled, privilege: .L2, authorization: .degradedNotExecuted, detail: error.localizedDescription)
@@ -423,7 +429,7 @@ extension ToolboxStore {
             }
             return handleProxyApplyFailure(error.localizedDescription, services: services, reason: "切换代理开关")
         } catch {
-            isApplyingProxy = false
+            endProxyMutation()
             await refreshProxy()
             return handleProxyApplyFailure(error.localizedDescription, services: services, reason: "切换代理开关")
         }
@@ -440,17 +446,17 @@ extension ToolboxStore {
     public func rollbackToSnapshot(_ snapshot: ProxySnapshot, confirmed: Bool = true) async -> ActionResult {
         guard !isDemoMode else { return demoBlocked() }
         guard confirmed else { return .failure("请先确认回滚操作") }
-        isApplyingProxy = true
+        beginProxyMutation()
         do {
             try await proxyService.rollback(to: snapshot)
-            isApplyingProxy = false
+            endProxyMutation()
             await refreshProxy()
             let message = "已回滚代理配置到快照（\(snapshot.reason)）"
             recordAudit(module: "D3 代理", action: "回滚代理快照", target: snapshot.services.joined(separator: "、"), result: .rolledBack, rollback: .rolledBack, privilege: .L2, authorization: .systemAuthorizationDialog, detail: "快照：\(snapshot.id.uuidString)")
             showToast(.success, message)
             return .ok(message)
         } catch let error as CommandError {
-            isApplyingProxy = false
+            endProxyMutation()
             await refreshProxy()
             if case .authorizationCancelled = error {
                 recordAudit(module: "D3 代理", action: "回滚代理快照", target: snapshot.services.joined(separator: "、"), result: .cancelled, privilege: .L2, authorization: .degradedNotExecuted)
@@ -459,7 +465,7 @@ extension ToolboxStore {
             }
             return handleProxyApplyFailure(error.localizedDescription, services: snapshot.services, reason: "回滚代理快照")
         } catch {
-            isApplyingProxy = false
+            endProxyMutation()
             await refreshProxy()
             return handleProxyApplyFailure(error.localizedDescription, services: snapshot.services, reason: "回滚代理快照")
         }
@@ -477,9 +483,13 @@ extension ToolboxStore {
         let result = await rollbackToSnapshot(last, confirmed: confirmed)
         if result.success {
             let remaining = Array(previousSnapshots.dropLast())
-            proxyService.repository.saveSnapshots(remaining)
             proxySnapshots = remaining
             recordAudit(module: "D3 代理", action: "回滚最近一次代理修改", target: last.services.joined(separator: "、"), result: .rolledBack, rollback: .rolledBack, privilege: .L2, authorization: .systemAuthorizationDialog, detail: "回滚前快照原因：\(last.reason)")
+            // 出栈落盘失败不能静默：界面会继续显示这条已被系统回滚的快照。
+            if !proxyService.repository.saveSnapshots(remaining) {
+                let reason = proxyService.repository.lastPersistenceError ?? "未知写入错误"
+                showToast(.warning, "快照出栈未写入本地", detail: reason)
+            }
         }
         return result
     }
@@ -503,7 +513,12 @@ extension ToolboxStore {
         } else {
             profiles.append(ProxyProfile(name: trimmed, configuration: configuration, services: (validServices?.isEmpty ?? true) ? nil : validServices))
         }
-        proxyService.saveProfiles(profiles)
+        guard proxyService.saveProfiles(profiles) else {
+            let reason = proxyService.repository.lastPersistenceError ?? "未知写入错误"
+            recordAudit(module: "D3 代理", action: "保存代理方案", target: trimmed, result: .failure, rollback: .notApplicable, privilege: .L1, authorization: .userPreconfirmation, detail: reason)
+            showToast(.error, "保存代理方案失败", detail: reason)
+            return .failure("保存代理方案失败：\(reason)")
+        }
         proxyProfiles = profiles
         recordAudit(module: "D3 代理", action: "保存代理方案", target: trimmed, result: .success, rollback: .rollbackAvailable, privilege: .L1, authorization: .userPreconfirmation, detail: configuration.summary)
         showToast(.success, "已保存代理方案「\(trimmed)」")
@@ -518,7 +533,12 @@ extension ToolboxStore {
         }
         let name = profiles[index].name
         profiles.remove(at: index)
-        proxyService.saveProfiles(profiles)
+        guard proxyService.saveProfiles(profiles) else {
+            let reason = proxyService.repository.lastPersistenceError ?? "未知写入错误"
+            recordAudit(module: "D3 代理", action: "删除代理方案", target: name, result: .failure, rollback: .notApplicable, privilege: .L1, authorization: .userPreconfirmation, detail: reason)
+            showToast(.error, "删除代理方案失败", detail: reason)
+            return .failure("删除代理方案失败：\(reason)")
+        }
         proxyProfiles = profiles
         recordAudit(module: "D3 代理", action: "删除代理方案", target: name, result: .success, rollback: .notApplicable, privilege: .L1, authorization: .userPreconfirmation)
         showToast(.success, "已删除代理方案「\(name)」")
@@ -561,12 +581,11 @@ extension ToolboxStore {
         guard !isDemoMode, !isApplyingProxy, proxyLoaded else { return }
         let enabledNames = proxyServices.filter { $0.isEnabled }.map { $0.name }
         guard !enabledNames.isEmpty else { return }
-        let current = await proxyService.readConfigurations(for: enabledNames)
+        guard let current = try? await proxyService.readConfigurations(for: enabledNames) else { return }
         var differences: [String] = []
         for name in enabledNames {
-            let old = lastKnownProxyConfigurations[name]
-            let new = current[name] ?? ProxyConfiguration()
-            if let old {
+            // 读不到某个服务就跳过它：用 `.direct` 兜底会产生假的「外部变更」。
+            if let old = lastKnownProxyConfigurations[name], let new = current[name] {
                 let diff = new.differences(from: old)
                 if !diff.isEmpty {
                     differences.append("\(name)：" + diff.joined(separator: "；"))

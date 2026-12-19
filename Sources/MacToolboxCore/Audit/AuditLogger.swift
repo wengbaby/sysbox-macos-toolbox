@@ -59,6 +59,8 @@ public struct AuditEntry: Codable, Sendable, Equatable, Identifiable {
 @MainActor
 public final class AuditLogger: ObservableObject {
     @Published public private(set) var entries: [AuditEntry] = []
+    /// 最近一次落盘失败的原因（成功时清空）。审计日志不允许「假装成功」。
+    @Published public private(set) var lastWriteError: String?
     public let fileURL: URL?
     public let maxEntries: Int
 
@@ -144,14 +146,39 @@ public final class AuditLogger: ObservableObject {
         LocalDataLocation.ensureDirectory(fileURL.deletingLastPathComponent())
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(entry), var line = String(data: data, encoding: .utf8) else { return }
-        line += "\n"
-        if let existing = try? Data(contentsOf: fileURL) {
-            var merged = existing
-            merged.append(Data(line.utf8))
-            try? merged.write(to: fileURL, options: .atomic)
-        } else {
-            try? Data(line.utf8).write(to: fileURL, options: .atomic)
+        let data: Data
+        do {
+            data = try encoder.encode(entry)
+        } catch {
+            lastWriteError = "审计条目编码失败：\(error.localizedDescription)"
+            return
+        }
+        var line = data
+        line.append(0x0A)
+        let path = fileURL.path
+        // 追加写：不再每次把整个文件读进内存重写。
+        if !FileManager.default.fileExists(atPath: path) {
+            guard FileManager.default.createFile(atPath: path, contents: line, attributes: [.posixPermissions: 0o600]) else {
+                lastWriteError = "无法创建审计日志文件：\(fileURL.lastPathComponent)"
+                return
+            }
+            LocalDataLocation.restrictFilePermissions(fileURL)
+            lastWriteError = nil
+            return
+        }
+        guard let handle = FileHandle(forWritingAtPath: path) else {
+            lastWriteError = "审计日志不可写：\(fileURL.lastPathComponent)"
+            return
+        }
+        do {
+            _ = try handle.seekToEnd()
+            try handle.write(contentsOf: line)
+            try handle.close()
+            LocalDataLocation.restrictFilePermissions(fileURL)
+            lastWriteError = nil
+        } catch {
+            try? handle.close()
+            lastWriteError = "写入审计日志失败：\(error.localizedDescription)"
         }
     }
 
@@ -166,6 +193,12 @@ public final class AuditLogger: ObservableObject {
                 lines.append(line)
             }
         }
-        try? Data((lines.joined(separator: "\n") + "\n").utf8).write(to: fileURL, options: .atomic)
+        do {
+            try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: fileURL, options: .atomic)
+            LocalDataLocation.restrictFilePermissions(fileURL)
+            lastWriteError = nil
+        } catch {
+            lastWriteError = "重写审计日志失败：\(error.localizedDescription)"
+        }
     }
 }
