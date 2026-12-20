@@ -23,7 +23,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 [ -n "${PID:-}" ] || { echo "MacToolboxApp 未运行"; exit 1; }
-[ -x "$BIN" ] || { echo "缺少 $BIN（编译方式见 README）"; exit 1; }
+[ -x "$BIN" ] || { echo "缺少 ${BIN}（编译方式见 README）"; exit 1; }
 
 OUT="$DATA/scrollcheck-$(date +%H%M%S).md"
 BASE="$TMP/base.tsv"
@@ -77,7 +77,7 @@ done
   echo
   echo "## 汇总"
   echo
-  echo "- 点击次数：$N（不同行，含检查器打开/切换）"
+  echo "- 点击次数：${N}（不同行，含检查器打开/切换）"
   echo "- max |Δy| = **$MAX pt**（判据 = 0 pt）"
   echo "- 检查器打开证据（「关闭检查器」命中次数累计）：$INSP"
   if [ "$INSP" -eq 0 ]; then

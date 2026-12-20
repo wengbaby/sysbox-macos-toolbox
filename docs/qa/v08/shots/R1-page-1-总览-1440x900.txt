@@ -1,0 +1,14 @@
+tag: R1-page-1-总览
+file: docs/qa/v08/shots/R1-page-1-总览-1440x900.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 08:11:10
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: none
+sidebar: expanded
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: 4930d76a8f4b4f7db110e1d08602be7bc3e4006814d35e6b346cb2ca50ff26c3
+captured_at: 2026-12-20 08:12:10 CST

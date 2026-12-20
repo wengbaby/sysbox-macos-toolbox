@@ -28,10 +28,11 @@ APP_PATTERNS = {
     "wired": (r"联动内存[：:]?\s*([\d.]+)\s*GB", r"联动\s*([\d.]+)"),
     "compressed": (r"被压缩[：:]?\s*([\d.]+)\s*GB", r"压缩\s*([\d.]+)"),
 }
-AM_PATTERNS = {
-    "app": r"(?:App 内存|应用程序内存|App Memory)[：:]\s*([\d.]+)\s*(B|KB|MB|GB|TB)",
-    "wired": r"(?:联动内存|Wired Memory)[：:]\s*([\d.]+)\s*(B|KB|MB|GB|TB)",
-    "compressed": r"(?:被压缩|压缩内存|Compressed)[：:]\s*([\d.]+)\s*(B|KB|MB|GB|TB)",
+AM_LABELS = {
+    "app": ("App内存", "App 内存", "应用程序内存", "App Memory"),
+    "wired": ("联动内存", "Wired Memory"),
+    "compressed": ("被压缩", "压缩内存", "Compressed"),
+    "used": ("已使用内存", "Memory Used"),
 }
 
 
@@ -56,14 +57,34 @@ def app_numbers(text):
     return out
 
 
+NODE = re.compile(r"value=«([^»]*)».*?\[(-?\d+),(-?\d+) (\d+)x(\d+)\]")
+
+
 def am_numbers(text):
+    """活动监视器 dump：标签与数值是同一行两个 AXStaticText，按 y 对齐 + x 相邻取值。"""
+    nodes = [(m.group(1), int(m.group(2)), int(m.group(3))) for m in NODE.finditer(text)]
     out = {}
-    for key, pat in AM_PATTERNS.items():
-        m = re.search(pat, text)
-        if m:
-            out[key] = float(m.group(1)) * UNITS[m.group(2).upper()]
+    for key, labels in AM_LABELS.items():
+        for label in labels:
+            for i, (val, x, y) in enumerate(nodes):
+                if label not in val:
+                    continue
+                best = None
+                for v, vx, vy in nodes:
+                    if abs(vy - y) <= 10 and vx > x and re.fullmatch(r"[\d.]+\s*(B|KB|MB|GB|TB|字节)", v.strip()):
+                        if best is None or vx < best[1]:
+                            best = (v, vx)
+                if best:
+                    m = re.match(r"([\d.]+)\s*(B|KB|MB|GB|TB|字节)", best[0].strip())
+                    if m:
+                        unit = m.group(2).upper()
+                        factor = 1 if unit == "字节" else UNITS[unit]
+                        out[key] = float(m.group(1)) * factor
+                    break
+            if key in out:
+                break
     if all(k in out for k in ("app", "wired", "compressed")):
-        out["used"] = out["app"] + out["wired"] + out["compressed"]
+        out["sum"] = out["app"] + out["wired"] + out["compressed"]
     return out
 
 
@@ -102,7 +123,7 @@ def main():
     vm = vm_numbers(a.vm) if a.vm else {}
 
     rows = [
-        ("已使用（主值）", app.get("used"), am.get("used"), vm.get("used")),
+        ("已使用（主值）", app.get("used"), am.get("sum"), vm.get("used")),
         ("App 内存", app.get("app"), am.get("app"), vm.get("app")),
         ("联动内存（Wired）", app.get("wired"), am.get("wired"), vm.get("wired")),
         ("被压缩（Compressed）", app.get("compressed"), am.get("compressed"), vm.get("compressed")),
@@ -131,6 +152,11 @@ def main():
         lines.append(f"| {name} | {sv} | {mv} | {d:.2f} | {vv} | {'PASS' if ok else '**FAIL**'} |")
 
     lines.append("")
+    if "used" in am:
+        lines.append(f"- 活动监视器「已使用内存」标签值：{am['used'] / GIB:.2f} GB；"
+                     f"其三项之和 {am.get('sum', 0) / GIB:.2f} GB（差值 {abs(am['used'] - am.get('sum', 0)) / GIB:.2f} GB，"
+                     "左摘要与右图例刷新时刻不同步；主值按 PRD 公式取三项之和对比）")
+        lines.append("")
     if missing:
         lines.append(f"结论：**未验证** —— 缺 {', '.join(missing)}（活动监视器未在「内存」标签或文案不匹配）")
         rc = 2

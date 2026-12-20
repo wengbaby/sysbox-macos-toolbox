@@ -25,7 +25,7 @@ NOTE="${4:-}"
 
 OUT="$DATA/pagecheck-$LABEL.txt"
 {
-  echo "# pagecheck $LABEL —— needle=«$NEEDLE» expect=$EXPECT ${NOTE:+note=$NOTE}"
+  echo "# pagecheck $LABEL —— needle=«${NEEDLE}» expect=$EXPECT ${NOTE:+note=$NOTE}"
   echo "time: $(date '+%F %T') pid=$PID"
   ROWS="$("$BIN" "$PID" rows "$NEEDLE" 2>/dev/null | awk 'NF>=4' | wc -l | tr -d ' ')"
   MATCH="$("$BIN" "$PID" countmatch "$NEEDLE" 2>/dev/null | awk '{print $1}')"

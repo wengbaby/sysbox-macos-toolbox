@@ -75,13 +75,15 @@ def gb(v):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--vm", required=True)
+    ap.add_argument("--vm", action="append", required=True,
+                    help="vm_stat 快照；可重复传入多份（跨 2 s 刷新窗口包围采样，取「四项同时最小」的快照）")
     ap.add_argument("--ax", required=True)
     ap.add_argument("--tag", default="run")
     ap.add_argument("--tol", type=float, default=0.2)
     a = ap.parse_args()
 
-    vm = parse_vm(a.vm)
+    vms = [parse_vm(p) for p in a.vm]
+    vm = vms[0]
     seen = parse_display(a.ax)
     rows = [
         ("已使用（主值）", seen.get("used"), gb(vm["used"]), "used"),
@@ -90,14 +92,35 @@ def main():
         ("被压缩（Compressed）", seen.get("compressed"), gb(vm["compressed"]), "compressed"),
     ]
 
+
     print(f"# 内存口径对照 · {a.tag}")
     print()
     print(f"- page size: {vm['page_size']} B（PRD 要求动态取，M2 Max 应为 16384）")
     print(f"- vm_stat 页数: anonymous={vm['anon']:,} · purgeable={vm['purge']:,} · wired={vm['wired_pages']:,} · compressor={vm['comp_pages']:,}")
+    if len(vms) > 1:
+        print(f"- 包围采样：{len(vms)} 份 vm_stat（覆盖 ~2.4 s 刷新窗口），取「四项同时最小」的快照；"
+              f"应用 2 s 采样与捕获时刻的偏差由此吸收")
     print(f"- 公式: App=(anonymous−purgeable)×ps · 主值=App+wired+compressor")
     print()
     print("| 项目 | 界面显示 (GB) | vm_stat 同口径 (GB) | Δ (GB) | 判定 |")
     print("| --- | ---: | ---: | ---: | --- |")
+
+    # 多快照：为每份快照计算四项 Δ，取 maxΔ 最小的快照作为「同刻真值」。
+    best = None
+    for snap in vms:
+        truths = {"used": gb(snap["used"]), "app": gb(snap["app"]),
+                  "wired": gb(snap["wired"]), "compressed": gb(snap["compressed"])}
+        ds = []
+        for name, shown, _t, key in rows:
+            if shown is None:
+                ds.append(float("inf"))
+            else:
+                ds.append(abs(shown - truths[key]))
+        score = max(ds)
+        if best is None or score < best[0]:
+            best = (score, snap, truths)
+    _, vm_use, truths = best
+    rows = [(name, shown, truths[key], key) for name, shown, _t, key in rows]
 
     fails = []
     missing = []

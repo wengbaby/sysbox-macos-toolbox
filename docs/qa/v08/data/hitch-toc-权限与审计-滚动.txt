@@ -1,0 +1,116 @@
+<?xml version="1.0"?>
+
+<trace-toc>
+    <run number="1">
+        <info>
+            <target>
+                <device platform="macOS" model="MacBook Pro" name="MacBook Pro" os-version="26.5.2 (25F84)" uuid="0C67B92A-7E45-58BB-919C-20A1772EA3F4"/>
+                <process type="attached" return-exit-status="0" name="SysBoxQA" pid="37388" termination-reason="exit(0)"/>
+                <environment>
+                    <item key="ANDROID_HOME" value="/Users/wpc/Library/Android/sdk"/>
+                    <item key="GSETTINGS_SCHEMA_DIR" value="/opt/anaconda3/share/glib-2.0/schemas"/>
+                    <item key="LSCOLORS" value="Gxfxcxdxbxegedabagacad"/>
+                    <item key="main_stack" value=""/>
+                    <item key="LESS" value="-R"/>
+                    <item key="DSH_SHELL" value="1"/>
+                    <item key="JAVA_HOME" value="/opt/homebrew/opt/openjdk@21"/>
+                    <item key="GIT_PAGER" value="cat"/>
+                    <item key="__CFBundleIdentifier" value="com.deepseek.dsh"/>
+                    <item key="FPATH" value="/Users/wpc/.docker/completions:/Users/wpc/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting:/Users/wpc/.oh-my-zsh/custom/plugins/zsh-autosuggestions:/Users/wpc/.oh-my-zsh/plugins/git:/Users/wpc/.oh-my-zsh/functions:/Users/wpc/.oh-my-zsh/completions:/Users/wpc/.oh-my-zsh/custom/functions:/Users/wpc/.oh-my-zsh/custom/completions:/Users/wpc/.oh-my-zsh/cache/completions:/opt/homebrew/share/zsh/site-functions:/usr/local/share/zsh/site-functions:/usr/share/zsh/site-functions:/usr/share/zsh/5.9/functions"/>
+                    <item key="PWD" value="/Users/wpc/code/deepseek-harness/mac工具箱"/>
+                    <item key="WORKBUDDY_ENABLE_LOCAL_HARNESS_SESSION_TRANSPORT" value="0"/>
+                    <item key="PNPM_HOME" value="/Users/wpc/Library/pnpm"/>
+                    <item key="VIPSHOME" value="/Users/runner/work/sharp-libvips/sharp-libvips/target"/>
+                    <item key="HOMEBREW_CELLAR" value="/opt/homebrew/Cellar"/>
+                    <item key="executable_file" value="0x1a01000012,0x3f65edfd"/>
+                    <item key="NO_COLOR" value="1"/>
+                    <item key="PAGER" value="cat"/>
+                    <item key="_" value="/tmp/sbqa-v08/SysBoxQA.app/Contents/MacOS/SysBoxQA"/>
+                    <item key="__CF_USER_TEXT_ENCODING" value="0x1F5:0x19:0x34"/>
+                    <item key="OSLogRateLimit" value="64"/>
+                    <item key="_CE_M" value=""/>
+                    <item key="DSH_INSTALL_DIR" value="/Applications/DeepSeek Harness.app/Contents/Resources/app/dsh/node_modules/@deepseek-ai/dsh"/>
+                    <item key="HOME" value="/Users/wpc"/>
+                    <item key="BILI_RECLAIM_FETCH_PATCH" value="0"/>
+                    <item key="SSH_AUTH_SOCK" value="/var/run/com.apple.launchd.vXaNBvwuGg/Listeners"/>
+                    <item key="DSH_NODE_EXECUTABLE" value="/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness"/>
+                    <item key="CONDA_PROMPT_MODIFIER" value="(base) "/>
+                    <item key="GHIDRA_INSTALL_DIR" value="/Users/wpc/.zcode/tools/ghidra/ghidra_12.2_PUBLIC"/>
+                    <item key="COMMAND_MODE" value="unix2003"/>
+                    <item key="security_config" value="0x0"/>
+                    <item key="XRAY_LOCATION_ASSET" value="/Users/wpc/Txray/xray-core"/>
+                    <item key="XPC_SERVICE_NAME" value="0"/>
+                    <item key="TMPDIR" value="/var/folders/k5/0dw0gwpj4ds9dhvcq75sv4pm0000gn/T/"/>
+                    <item key="TXRAY_HOME" value="/Users/wpc/Txray"/>
+                    <item key="DSH_PROFILE" value="desktop"/>
+                    <item key="ANDROID_SDK_ROOT" value="/Users/wpc/Library/Android/sdk"/>
+                    <item key="ELECTRON_RUN_AS_NODE" value="1"/>
+                    <item key="GOMEMLIMIT" value="2GiB"/>
+                    <item key="HOMEBREW_BOTTLE_DOMAIN" value="https://mirrors.ustc.edu.cn/homebrew-bottles"/>
+                    <item key="PATH" value="/Users/wpc/.local/bin:/Users/wpc/Library/pnpm/bin:/Users/wpc/Library/Android/sdk/platform-tools:/Users/wpc/Library/Android/sdk/emulator:/Users/wpc/Library/Android/sdk/cmdline-tools/latest/bin:/opt/homebrew/opt/openjdk@21/bin:/Users/wpc/.catpawai/bin:/Users/wpc/.kimi-code/bin:/Users/wpc/.local/bin:/Users/wpc/.mimocode/bin:/Users/wpc/.codebuddy/bin:/opt/anaconda3/bin:/opt/anaconda3/condabin:/Users/wpc/.local/bin:/Users/wpc/.local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin://Applications/Topaz Gigapixel AI.app/Contents/Resources/bin:/Library/Apple/usr/bin:/Applications/Wireshark.app/Contents/MacOS:/Applications/VMware Fusion.app/Contents/Public:/Users/wpc/.cargo/bin"/>
+                    <item key="LANG" value="C.UTF-8"/>
+                    <item key="CONDA_EXE" value="/opt/anaconda3/bin/conda"/>
+                    <item key="GSETTINGS_SCHEMA_DIR_CONDA_BACKUP" value=""/>
+                    <item key="HOMEBREW_PREFIX" value="/opt/homebrew"/>
+                    <item key="USER" value="wpc"/>
+                    <item key="CONDA_PREFIX" value="/opt/anaconda3"/>
+                    <item key="CONDA_DEFAULT_ENV" value="base"/>
+                    <item key="ptr_munge" value=""/>
+                    <item key="SHELL" value="/bin/zsh"/>
+                    <item key="TERM" value="dumb"/>
+                    <item key="DSH_PROFILE_DIR" value="/Users/wpc/.dsh/profiles/desktop"/>
+                    <item key="executable_cdhash" value="162bb1612044564f5c1bab012c132dd0e0ad3226"/>
+                    <item key="NoDefaultCurrentDirectoryInExePath" value="1"/>
+                    <item key="dyld_file" value="0x1a01000012,0xfffffff000a955c"/>
+                    <item key="XPC_FLAGS" value="0x0"/>
+                    <item key="DSH_HOME" value="/Users/wpc/.dsh"/>
+                    <item key="QODER_EGRESS_PROXY" value="http://127.0.0.1:10808"/>
+                    <item key="CONDA_PYTHON_EXE" value="/opt/anaconda3/bin/python"/>
+                    <item key="INFOPATH" value="/opt/homebrew/share/info:"/>
+                    <item key="_CE_CONDA" value=""/>
+                    <item key="CONDA_SHLVL" value="1"/>
+                    <item key="ZSH" value="/Users/wpc/.oh-my-zsh"/>
+                    <item key="CORE_HOME" value="/usr/local/bin"/>
+                    <item key="th_port" value=""/>
+                    <item key="SHLVL" value="0"/>
+                    <item key="DSH_SESSION_ID" value="a971c85d-3265-47eb-bf01-86e12e64e7b8"/>
+                    <item key="DSH_WEB_URL" value="http://127.0.0.1:49455"/>
+                    <item key="MallocNanoZone" value="0"/>
+                    <item key="LOGNAME" value="wpc"/>
+                    <item key="executable_boothash" value="22eb9da8a3579c0b4f1c533b908c76472797d50b"/>
+                    <item key="OLDPWD" value="/Users/wpc/code/deepseek-harness/mac工具箱"/>
+                    <item key="HOMEBREW_REPOSITORY" value="/opt/homebrew"/>
+                </environment>
+            </target>
+            <summary>
+                <start-date>2026-12-20T08:17:43.311+08:00</start-date>
+                <end-date>2026-12-20T08:17:52.751+08:00</end-date>
+                <duration>9.439546</duration>
+                <end-reason>Time limit reached</end-reason>
+                <instruments-version>16.0 (17F113)</instruments-version>
+                <template-name>Blank</template-name>
+                <recording-mode>Deferred</recording-mode>
+                <time-limit>9 seconds</time-limit>
+            </summary>
+        </info>
+        <processes>
+            <process name="SysBoxQA" pid="37388" path="/tmp/sbqa-v08/SysBoxQA.app/Contents/MacOS/SysBoxQA"/>
+            <process name="kernel" pid="0" path="/System/Library/Kernels/kernel.release.t6020"/>
+        </processes>
+        <data>
+            <table schema="hitches-updates"/>
+            <table schema="hitches-gpu"/>
+            <table schema="tick" frequency="10" documentation="Provides modelers with a regular reference time for modeling fixed time-based statistics. The ticks are evenly spaced with a configurable frequency specifying the number of events to generate per second, so a tick schema with a frequency of 10 will generate a row every 100ms."/>
+            <table schema="hitches-frame-lifetimes"/>
+            <table schema="dyld-library-load" target-pid="SINGLE"/>
+            <table codes="&quot;0x1f,0x05&quot;" target="SINGLE" schema="kdebug-strings" documentation="Associates numeric arguments with strings in kdebug trace points."/>
+            <table codes="&quot;0x07,0x00&quot; &quot;0x1f,0x05&quot;" target="SINGLE" schema="kdebug" documentation="Tracing the kernel and some system frameworks."/>
+            <table schema="hitches"/>
+            <table schema="hitches-renders"/>
+            <table schema="process-info" documentation="Associates processes with their process names."/>
+            <table schema="thread-info" documentation="Associates threads with their owning process."/>
+            <table schema="hitches-framewait"/>
+        </data>
+        <tracks/>
+    </run>
+</trace-toc>

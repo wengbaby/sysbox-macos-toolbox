@@ -1,0 +1,14 @@
+tag: R1-page-5-Wi-Fi
+file: docs/qa/v08/shots/R1-page-5-Wi-Fi-1440x900.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 08:11:10
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: none
+sidebar: expanded
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: 717fcd85672ec816a92e2df6e8fdf58d2a6df2b0ec0b18d8d8acf5f9b006e0fc
+captured_at: 2026-12-20 08:12:23 CST

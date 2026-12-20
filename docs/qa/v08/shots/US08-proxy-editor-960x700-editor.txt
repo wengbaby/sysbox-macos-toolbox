@@ -1,0 +1,14 @@
+tag: US08-proxy-editor
+file: docs/qa/v08/shots/US08-proxy-editor-960x700-editor.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 07:50:01
+window_requested: 960x700
+capture_pixels: unknown
+scale: 2x（像素判据需×2）
+page_state: editor
+sidebar: expanded
+mode: live
+screen: 3456 x 2234 Retina
+os: 26.5.2 arm64
+sha256: unknown
+captured_at: 2026-12-20 08:11:03 CST

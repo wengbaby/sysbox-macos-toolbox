@@ -14,7 +14,7 @@ BIN="${SB_AXV8:-/tmp/sbaxv8}"
 
 PID="${SB_PID:-$(pgrep -x MacToolboxApp | head -1)}"   # 多实例时用 SB_PID 指定
 [ -n "${PID:-}" ] || { echo "MacToolboxApp 未运行"; exit 1; }
-[ -x "$BIN" ] || { echo "缺少 $BIN（编译方式见 README）"; exit 1; }
+[ -x "$BIN" ] || { echo "缺少 ${BIN}（编译方式见 README）"; exit 1; }
 
 # AX 改尺寸（允许的后台操作）；不 raise、不 set frontmost
 "$BIN" "$PID" frame "$W" "$H" >/dev/null

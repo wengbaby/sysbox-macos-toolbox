@@ -1,0 +1,115 @@
+Building for debugging...
+[0/12] /Users/wpc/code/deepseek-harness/mac工具箱/.build/arm64-apple-macosx/debug/MacToolboxPackageTests.derived/runner.swift
+[1/12] Write sources
+[4/12] Write MacToolboxApp-entitlement.plist
+[4/12] Write sources
+[6/12] Write swift-version--58304C5D6DBC2206.txt
+[8/57] Compiling MacToolboxCore SystemMetricsModels.swift
+[9/57] Compiling MacToolboxCore SystemModels.swift
+[10/57] Compiling MacToolboxCore ThroughputModels.swift
+[11/57] Compiling MacToolboxCore WiFiModels.swift
+[12/57] Compiling MacToolboxCore LaunchctlOutputParser.swift
+[13/57] Compiling MacToolboxCore LaunchdPlistParser.swift
+[14/57] Compiling MacToolboxCore LsofParser.swift
+[15/57] Compiling MacToolboxCore NettopParser.swift
+[16/61] Compiling MacToolboxCore PermissionService.swift
+[17/61] Compiling MacToolboxCore PingOutputParser.swift
+[18/61] Compiling MacToolboxCore ProcessArchitectureReader.swift
+[19/61] Compiling MacToolboxCore ProcessController.swift
+[20/61] Compiling MacToolboxCore SMCFanReader.swift
+[21/61] Compiling MacToolboxCore SensorService.swift
+[22/61] Compiling MacToolboxCore SystemMetricsReader.swift
+[23/61] Compiling MacToolboxCore SystemToolsService.swift
+[24/61] Compiling MacToolboxCore PrivilegeModels.swift
+[25/61] Compiling MacToolboxCore ProcessModels.swift
+[26/61] Compiling MacToolboxCore ProxyModels.swift
+[27/61] Compiling MacToolboxCore SensorModels.swift
+[28/61] Compiling MacToolboxCore ProxyService.swift
+[29/61] Compiling MacToolboxCore QuickActionService.swift
+[30/61] Compiling MacToolboxCore RouteOutputParser.swift
+[31/61] Compiling MacToolboxCore SCUtilDNSParser.swift
+[32/61] Compiling MacToolboxCore AuditLogger.swift
+[33/61] Compiling MacToolboxCore InputValidator.swift
+[34/61] Compiling MacToolboxCore SystemCommand.swift
+[35/61] Compiling MacToolboxCore DemoDataProvider.swift
+[36/61] Compiling MacToolboxCore ProcessSampler.swift
+[37/61] Compiling MacToolboxCore ProxyChangeMonitor.swift
+[38/61] Compiling MacToolboxCore ProxyCommandBuilder.swift
+[39/61] Compiling MacToolboxCore ProxyRepository.swift
+[40/61] Emitting module MacToolboxCore
+[41/61] Compiling MacToolboxCore NetworkInfoService.swift
+[42/61] Compiling MacToolboxCore NetworksetupOutputParser.swift
+[43/61] Compiling MacToolboxCore PSOutputParser.swift
+[44/61] Compiling MacToolboxCore PerProcessNetworkService.swift
+[45/61] Compiling MacToolboxCore ActionModels.swift
+[46/61] Compiling MacToolboxCore DiskCleanupModels.swift
+[47/61] Compiling MacToolboxCore LaunchItem.swift
+[48/61] Compiling MacToolboxCore NetworkModels.swift
+[49/61] Compiling MacToolboxCore BatteryReader.swift
+[50/61] Compiling MacToolboxCore DiskCleanupService.swift
+[51/61] Compiling MacToolboxCore InterfaceReader.swift
+[52/61] Compiling MacToolboxCore LaunchItemService.swift
+[53/61] Compiling MacToolboxCore WiFiService.swift
+[54/61] Compiling MacToolboxCore AppSettings.swift
+[55/61] Compiling MacToolboxCore ToolboxStore+Actions.swift
+[56/61] Compiling MacToolboxCore ToolboxStore.swift
+[57/110] Emitting module MacToolboxApp
+[58/113] Compiling MacToolboxApp SBPagination.swift
+[59/113] Compiling MacToolboxApp SBToast.swift
+[60/113] Compiling MacToolboxApp DesignTokens.swift
+[61/113] Compiling MacToolboxApp SBEnvironment.swift
+[62/113] Compiling MacToolboxApp NetworkRoutesConnections.swift
+[63/113] Compiling MacToolboxApp NetworkView.swift
+[64/113] Compiling MacToolboxApp OverviewModel.swift
+[65/113] Compiling MacToolboxApp MenuBarPanel.swift
+[66/113] Compiling MacToolboxApp RootView.swift
+[67/113] Compiling MacToolboxApp SBPageHeader.swift
+[68/113] Compiling MacToolboxApp AppModel.swift
+[69/113] Compiling MacToolboxApp AppModule.swift
+[70/113] Compiling MacToolboxApp CommandPalette.swift
+[71/113] Compiling MacToolboxApp SBCharts.swift
+[72/113] Compiling MacToolboxApp SBAppIcon.swift
+[73/113] Compiling MacToolboxApp SBButton.swift
+[74/113] Compiling MacToolboxApp SBCard.swift
+[75/113] Compiling MacToolboxApp SBConfirmSheet.swift
+[76/113] Compiling MacToolboxApp SBControls.swift
+[77/113] Compiling MacToolboxApp SBFeedback.swift
+[78/113] Compiling MacToolboxApp SBNumericText.swift
+[79/113] Compiling MacToolboxApp SidebarView.swift
+[80/113] Compiling MacToolboxApp SysBoxApp.swift
+[81/113] Compiling MacToolboxApp WindowActivityMonitor.swift
+[82/113] Compiling MacToolboxApp NetworkDNSTab.swift
+[83/113] Compiling MacToolboxApp NetworkDiagnosticsTab.swift
+[84/113] Compiling MacToolboxApp NetworkInterfacesTraffic.swift
+[85/113] Compiling MacToolboxApp SBPortProbe.swift
+[86/113] Compiling MacToolboxApp SettingsView.swift
+[87/113] Compiling MacToolboxApp FeatureComponents.swift
+[88/113] Compiling MacToolboxCoreTests StorePublishThrottlingTests.swift
+[89/113] Compiling MacToolboxCoreTests ArchitectureBatterySamplingTests.swift
+[90/113] Compiling MacToolboxCoreTests DiskCleanupTests.swift
+[91/113] Emitting module MacToolboxCoreTests
+[92/113] Compiling MacToolboxCoreTests CoreLogicTests.swift
+[93/113] Compiling MacToolboxCoreTests ProxyAndNetworkTests.swift
+[94/113] Compiling MacToolboxCoreTests ProcessAndThroughputTests.swift
+[95/113] Compiling MacToolboxCoreTests SettingsAuditStoreTests.swift
+[96/113] Compiling MacToolboxCoreTests SystemMetricsSensorTests.swift
+[97/113] Compiling MacToolboxCoreTests DiskCleanupTimeoutTests.swift
+[98/113] Compiling MacToolboxCoreTests ProcessFilterPerformanceTests.swift
+[99/113] Compiling MacToolboxCoreTests PrivilegeHealthTests.swift
+[100/115] Compiling MacToolboxApp DiskCleanupSection.swift
+[101/115] Compiling MacToolboxApp ToolsView.swift
+[102/115] Compiling MacToolboxApp WiFiView.swift
+[103/115] Compiling MacToolboxApp SBMotion.swift
+[104/115] Compiling MacToolboxApp AccessAuditView.swift
+[105/115] Compiling MacToolboxApp LaunchItemsView.swift
+[106/115] Emitting module MacToolboxPackageTests
+[107/115] Compiling MacToolboxPackageTests runner.swift
+[107/115] Write Objects.LinkFileList
+[108/115] Linking MacToolboxPackageTests
+[110/115] Compiling MacToolboxApp OverviewView.swift
+[111/115] Compiling MacToolboxApp ProcessesView.swift
+[112/115] Compiling MacToolboxApp ProxyView.swift
+[112/115] Write Objects.LinkFileList
+[113/115] Linking MacToolboxApp
+[114/115] Applying MacToolboxApp
+Build complete! (21.68s)

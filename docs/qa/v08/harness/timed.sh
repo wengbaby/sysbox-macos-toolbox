@@ -23,12 +23,12 @@ RUNS="${4:-5}"
 PID="${SB_PID:-$(pgrep -x MacToolboxApp | head -1)}"   # 多实例时用 SB_PID 指定
 [ -n "${PID:-}" ] || { echo "MacToolboxApp 未运行"; exit 1; }
 BIN="${SB_AXV8:-/tmp/sbaxv8}"
-[ -x "$BIN" ] || { echo "缺少 $BIN（编译方式见 docs/qa/v08/README.md）"; exit 1; }
+[ -x "$BIN" ] || { echo "缺少 ${BIN}（编译方式见 docs/qa/v08/README.md）"; exit 1; }
 
 OUT="$ROOT/docs/qa/v08/data/timing-${CASE}.txt"
 mkdir -p "$(dirname "$OUT")"
 {
-  echo "# case=$CASE needle=«$NEEDLE» expect=«$EXPECT» runs=$RUNS pid=$PID $(date '+%F %T')"
+  echo "# case=$CASE needle=«${NEEDLE}» expect=«${EXPECT}» runs=$RUNS pid=$PID $(date '+%F %T')"
   "$BIN" "$PID" count AXRow
   for i in $(seq 1 "$RUNS"); do
     printf 'run%d ' "$i"

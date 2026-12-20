@@ -96,13 +96,13 @@ do_verify() {
   secret_hash="$(shasum -a 256 "$SECRET" 2>/dev/null | cut -d' ' -f1)"
   mp="$(mount_point || true)"
   {
-    echo "## 磁盘清理负例校验 · $TAG（$(date '+%F %T')）"
+    echo "## 磁盘清理负例校验 · ${TAG}（$(date '+%F %T')）"
     echo
     echo "| 例 | 检查 | 结果 |"
     echo "| --- | --- | --- |"
     echo "| J.12-2 符号链接目标 | \`$SECRET\` 内容完好 | $( [ "$secret_now" != "MISSING" ] && echo "PASS（存在，sha256=${secret_hash:-unknown}）" || echo "**FAIL 目标被删**" ) |"
     echo "| J.12-2/3 外部目录 | \`$OUTSIDE\` 未被波及 | $( [ -d "$OUTSIDE" ] && echo "PASS" || echo "**FAIL 外部目录被删**" ) |"
-    echo "| J.12-1 挂载 DMG | 镜像仍在挂载（扫描应标跳过） | $( [ -n "${mp:-}" ] && echo "PASS（$mp）" || echo "**FAIL 未挂载/被卸载**" ) |"
+    echo "| J.12-1 挂载 DMG | 镜像仍在挂载（扫描应标跳过） | $( [ -n "${mp:-}" ] && echo "PASS（${mp}）" || echo "**FAIL 未挂载/被卸载**" ) |"
     echo "| J.12-1 镜像文件 | \`$MOUNTED\` 未被清理 | $( [ -f "$MOUNTED" ] && echo "PASS" || echo "**FAIL 文件被删**" ) |"
     echo "| J.12-4 旧安装包 | 存在（删除由 UI 执行，核对审计） | $( [ -f "$OLD" ] && echo "仍在（未删除）" || echo "已移入废纸篓/删除（需在审计中核对）" ) |"
     echo "| J.12-5 废纸篓 | 独立入口，未混入批处理 | 人工核对 UI（脚本不代判） |"

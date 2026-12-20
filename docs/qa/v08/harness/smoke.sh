@@ -49,7 +49,7 @@ LOG_ERR="$(log show --last 20m --style compact --predicate 'process == "MacToolb
 {
   echo
   echo "## 崩溃检查"
-  echo "- 新增诊断报告（$CRASH_DIR）：${RECENT_CRASH:-无}"
+  echo "- 新增诊断报告（${CRASH_DIR}）：${RECENT_CRASH:-无}"
   echo "- 应用日志异常关键字命中（20 min）：${LOG_ERR:-0}"
   echo
   if [ "$FAIL" -eq 0 ] && [ -z "$RECENT_CRASH" ] && [ "${LOG_ERR:-0}" -eq 0 ]; then

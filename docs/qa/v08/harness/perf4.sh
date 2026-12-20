@@ -94,10 +94,12 @@ xctrace export --input "$TRACE" --xpath '/trace-toc/run[@number="1"]/data/table[
 xctrace export --input "$TRACE" --xpath '/trace-toc/run[@number="1"]/data/table[@schema="hitches-frame-lifetimes"]' > "$FRAMES" 2>>"$LOGS/xctrace-$TAG.log" || true
 
 if [ ! -s "$XML" ]; then
-  echo "hitches 表导出为空 → 记「未验证」（trace 保留 $TRACE）"
+  echo "hitches 表导出为空 → 记「未验证」（trace 保留 ${TRACE}）"
   echo "| $TAG | — | — | — | — | — | — | — | 未验证（导出为空） |" >> "$DATA/hitch.md"
   exit 2
 fi
 
+PROC_NAME="$(ps -p "$PID" -o comm= 2>/dev/null | xargs basename 2>/dev/null)"
+[ -n "${PROC_NAME:-}" ] || PROC_NAME="MacToolboxApp"
 /usr/bin/python3 "$ROOT/docs/qa/v08/harness/hitch.py" "$XML" --frames "$FRAMES" \
-  --window-sec "$SEC" --label "$TAG" --out "$DATA/hitch.md"
+  --window-sec "$SEC" --label "$TAG" --process "$PROC_NAME" --out "$DATA/hitch.md"

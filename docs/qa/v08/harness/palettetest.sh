@@ -93,7 +93,7 @@ DELTA_MAX="${DELTA_MAX:-0}"
 {
   echo
   echo "## 滚轮"
-  echo "- 面板结果行：$NROWS（注入点 $CX,$CY）"
+  echo "- 面板结果行：${NROWS}（注入点 $CX,${CY}）"
   echo "- 面板行位移：$DELTA"
   echo "- 面板滚动条 before：$(head -2 "$TMP/sp0.txt" | tr '\n' ' ')"
   echo "- 面板滚动条 after ：$(head -2 "$TMP/sp1.txt" | tr '\n' ' ')"
@@ -124,7 +124,7 @@ fi
   echo "## 键盘 ↑↓"
   echo "- 注入：keypid 125（↓）×2"
   echo "- 截图区域差异：$KDELTA"
-  if printf '%s' "$KDELTA" | grep -q CHANGED; then
+  if printf '%s' "$KDELTA" | grep -q CHANGED && ! printf '%s' "$KDELTA" | grep -q UNCHANGED; then
     echo "- 判定：**PASS（旁证）** —— 行区像素变化 = 选中行移动；遍历全部结果需前台连按，记「部分验证」"
   else
     echo "- 判定：**未验证** —— 后台按键未投递或选中行不在该区域；以代码审查（onKeyPress + hasMarkedText 防护）替代"
@@ -139,7 +139,7 @@ AFTER_CLOSE="$("$BIN" "$PID" findtext "命令面板" | sed -n 's/^count=\([0-9]*
 {
   echo
   echo "## 面板开关"
-  echo "- 打开前命中=$CLOSED_COUNT，打开后=$OPEN_COUNT（含触发按钮；+1 = 面板存在）"
+  echo "- 打开前命中=${CLOSED_COUNT}，打开后=${OPEN_COUNT}（含触发按钮；+1 = 面板存在）"
   echo "- 执行首个结果后命中=$AFTER_CLOSE"
   echo
   echo "> 真实触控板双指滑 / 中文 IME 候选态需前台人工，本脚本不伪造；结论按「代码审查 + 上述旁证」记录。"
