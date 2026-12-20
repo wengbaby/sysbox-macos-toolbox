@@ -170,6 +170,7 @@ struct OverviewView: View {
                      footerAlternates: degraded ? ["采样异常，正在重试"] : (loaded ? memoryFooterAlternates : ["正在采样内存…"]),
                      badgeTextColor: degraded ? SBColor.status.warning.text : SBColor.text.tertiary,
                      footerLineLimit: 2,
+                     footerFont: .system(size: 10),
                      help: degraded ? "内存采样连续失败，点击重试" : "内存：已使用 = App 内存 + 联动内存 + 被压缩（与「活动监视器 → 已使用内存」同口径）；\(memorySwapLine)",
                      accessibilityLabel: "内存使用",
                      accessibilityValue: loaded
@@ -188,9 +189,8 @@ struct OverviewView: View {
     /// 副行三项（I.2）：首选全称；4 列窄卡放不下时依次降级为紧凑文案，最后一级永远能放下。
     private var memoryFooterAlternates: [String] {
         let app = gb(snap.memApp), wired = gb(snap.memWired), compressed = gb(snap.memCompressed)
-        return ["App 内存 \(app) GB · 联动内存 \(wired) GB · 被压缩 \(compressed) GB",
-                "App \(app) · 联动 \(wired) · 压缩 \(compressed) GB",
-                "\(app) · \(wired) · \(compressed) GB"]
+        // 显式两行，避免 1180 把数值与单位拆开；用 NBSP 绑住数值+GB。
+        return ["App 内存 \(app)\u{00A0}GB\n联动内存 \(wired)\u{00A0}GB · 被压缩 \(compressed)\u{00A0}GB"]
     }
 
     private var memoryFooterDetail: String { memoryFooterAlternates.first ?? "内存" }
@@ -623,6 +623,7 @@ struct SBMetricCard<Value: View, Graphic: View>: View {
     var footerAlternates: [String] = []
     var badgeTextColor: Color = SBColor.text.tertiary
     var footerLineLimit: Int = 1
+    var footerFont: Font = SBFont.caption
     var help: String = ""
     var accessibilityLabel: String = ""
     var accessibilityValue: String = ""
@@ -661,7 +662,7 @@ struct SBMetricCard<Value: View, Graphic: View>: View {
                 if footerLineLimit > 1, let primary = footerAlternates.first {
                     // 1180/1440 四卡内宽放不下全称单行：允许两行，保留 App/联动/被压缩 标签。
                     Text(primary)
-                        .font(SBFont.caption)
+                        .font(footerFont)
                         .foregroundStyle(SBColor.text.tertiary)
                         .lineLimit(footerLineLimit)
                         .fixedSize(horizontal: false, vertical: true)

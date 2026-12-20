@@ -512,31 +512,78 @@ struct LaunchItemsView: View {
         } else if rows.isEmpty {
             emptyState.onAppear { SBPagerSignpost.pageChangeEnd() }
         } else {
-            let items = pageItems
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        Color.clear.frame(height: 0).id(Self.topID)
-                        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                            LaunchItemTableRow(
-                                item: item,
-                                isChecked: selectedIDs.contains(item.id),
-                                isFocused: drawerShown && drawerID == item.id,
-                                showsDivider: index < items.count - 1,
-                                onCheck: { isOn in
-                                    if isOn { selectedIDs.insert(item.id) } else { selectedIDs.remove(item.id) }
-                                },
-                                onAction: { action in handle(action, item: item) }
-                            )
-                            .onAppear { if index == 0 { SBPagerSignpost.pageChangeEnd() } }
-                        }
-                    }
+            // AppKit 岛（L1）：NSTableView 只负责行渲染 / 复选 / 开关 / 菜单 / 点击；
+            // 六来源分段、筛选、分页、批量栏、抽屉仍由本页 rows 与 selectedIDs 驱动。
+            SBLaunchTableView(
+                rows: launchTableRows(pageItems),
+                focusedID: drawerShown ? drawerID : nil,
+                scrollTopToken: scrollTopToken,
+                containerWidth: tableWidth,
+                onWidthChange: { tableWidth = $0 },
+                onCheck: { id, isOn in
+                    if isOn { selectedIDs.insert(id) } else { selectedIDs.remove(id) }
+                },
+                onAction: { action, id in
+                    guard let item = store.launchItems.first(where: { $0.id == id }) else { return }
+                    handle(rowAction(action), item: item)
                 }
-                .onChange(of: scrollTopToken) { _, _ in
-                    // 回顶瞬切不带动画（与进程页一致，避免滚动期掉帧）。
-                    proxy.scrollTo(Self.topID, anchor: .top)
-                }
-            }
+            )
+            .onAppear { SBPagerSignpost.pageChangeEnd() }
+        }
+    }
+
+    /// SwiftUI → AppKit 行快照：文案/状态色在页面算好，单元格只负责画。
+    private func launchTableRows(_ items: [LaunchItem]) -> [SBLaunchTableRow] {
+        items.map { item in
+            SBLaunchTableRow(
+                id: item.id,
+                displayName: item.displayName,
+                label: item.label,
+                symbol: sbProcessSymbol(for: item.displayName),
+                bundlePath: sbAppBundlePath(in: item.programPath ?? item.programArguments.first),
+                scopeText: scopeShortName(item.scope),
+                stateText: rowStateWord(item.state),
+                stateTint: rowStateTint(item.state),
+                pidText: item.pid.map { String($0) } ?? "—",
+                isChecked: selectedIDs.contains(item.id),
+                isFocused: drawerShown && drawerID == item.id,
+                isLocked: item.isSystemLocked,
+                canToggle: item.scope == .userAgent && !item.isSystemLocked,
+                isActive: item.state == .running || item.state == .loaded,
+                plistPath: item.plistPath,
+                tooltip: "\(item.displayName)\n\(item.label)\n\(item.plistPath)"
+            )
+        }
+    }
+
+    private func rowStateWord(_ state: LaunchItemState) -> String {
+        switch state {
+        case .running: return "运行中"
+        case .loaded: return "已加载"
+        case .disabled: return "已禁用"
+        case .orphaned: return "失效"
+        case .notLoaded: return "未加载"
+        case .unknown: return "未知"
+        }
+    }
+
+    private func rowStateTint(_ state: LaunchItemState) -> SBDataTableTint {
+        switch state {
+        case .running: return .success
+        case .loaded: return .tertiary
+        case .disabled, .notLoaded, .unknown: return .disabled
+        case .orphaned: return .warning
+        }
+    }
+
+    private func rowAction(_ action: SBLaunchTableAction) -> LaunchRowAction {
+        switch action {
+        case .open: return .open
+        case .reveal: return .reveal
+        case .copyPath: return .copyPath
+        case .exportPlist: return .exportPlist
+        case .toggle: return .toggle
+        case .trash: return .trash
         }
     }
 
@@ -969,6 +1016,7 @@ private struct LaunchTableWidthKey: PreferenceKey {
 
 // MARK: - 表格行
 
+/// 旧 SwiftUI 行渲染器：AppKit 岛（SBLaunchTableView）替换期保留作回退基准，验收通过后删除。
 struct LaunchItemTableRow: View {
     let item: LaunchItem
     let isChecked: Bool

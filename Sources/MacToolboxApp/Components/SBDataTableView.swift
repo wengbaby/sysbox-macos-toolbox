@@ -12,7 +12,7 @@ import AppKit
 // MARK: - 行数据（调用方算好文案，AppKit 只负责画）
 
 enum SBDataTableTint: Equatable {
-    case primary, secondary, tertiary, warning, info
+    case primary, secondary, tertiary, warning, info, success, disabled
 }
 
 struct SBDataTableRow: Identifiable, Equatable {
@@ -429,6 +429,17 @@ enum SBTableTheme {
         case .tertiary: return textTertiary
         case .warning: return danger
         case .info: return info
+        case .success: return NSColor(SBColor.status.success.text)
+        case .disabled: return NSColor(SBColor.text.disabled)
+        }
+    }
+
+    /// 状态圆点用 fill 色（与 SwiftUI 行的圆点一致）。
+    static func dotColor(_ tint: SBDataTableTint) -> NSColor {
+        switch tint {
+        case .success: return NSColor(SBColor.status.success.fill)
+        case .warning: return NSColor(SBColor.status.warning.fill)
+        default: return color(tint)
         }
     }
 }
@@ -460,7 +471,7 @@ final class SBAppKitTableView: NSTableView {
     }
 }
 
-private extension NSTableView {
+extension NSTableView {
     func dequeueCell<T: SBDataTableCell>(_ type: T.Type) -> T {
         let identifier = NSUserInterfaceItemIdentifier(String(describing: type))
         if let reused = makeView(withIdentifier: identifier, owner: nil) as? T { return reused }
