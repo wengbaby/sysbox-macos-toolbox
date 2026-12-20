@@ -395,6 +395,31 @@ struct AccessAuditView: View {
         }
     }
 
+    private var auditRows: [SBAuditTableRow] {
+        pageRows.map { e in
+            SBAuditTableRow(
+                id: e.id,
+                time: SBFormat.dateTime(e.timestamp),
+                module: sbDisplayModule(e.module),
+                action: e.action,
+                target: e.target,
+                result: e.result.displayName,
+                resultTint: auditResultTint(e.result),
+                tip: e.detail ?? e.action
+            )
+        }
+    }
+
+    private func auditResultTint(_ result: AuditResult) -> SBDataTableTint {
+        switch result {
+        case .success: return .success
+        case .failure: return .warning
+        case .partial, .degraded: return .warning
+        case .cancelled: return .disabled
+        case .rolledBack: return .info
+        }
+    }
+
     private var auditTable: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
@@ -403,8 +428,6 @@ struct AccessAuditView: View {
                 Text("操作").frame(maxWidth: .infinity, alignment: .leading)
                 Text("目标对象").frame(maxWidth: .infinity, alignment: .leading)
                 Text("结果").frame(width: 96, alignment: .leading)
-                Text("回滚").frame(width: 84, alignment: .leading)
-                Text("授权方式").frame(width: 100, alignment: .leading)
             }
             .font(SBFont.captionMedium)
             .foregroundStyle(SBColor.text.secondary)
@@ -424,13 +447,14 @@ struct AccessAuditView: View {
                                  maxMessageWidth: 380)
                 }
             } else {
-                LazyVStack(spacing: 0) {
-                    ForEach(Array(pageRows.enumerated()), id: \.element.id) { index, entry in
-                        auditRow(entry)
-                        if index < pageRows.count - 1 {
-                            Rectangle().fill(SBColor.border.hairline).frame(height: 1).padding(.leading, SBSpace.s3)
-                        }
-                    }
+                SBAuditTableView(rows: auditRows, selectedID: expandedEntryID) { id in
+                    expandedEntryID = (expandedEntryID == id) ? nil : id
+                }
+                .frame(height: CGFloat(pageRows.count) * 32)
+                if let selected = pageRows.first(where: { $0.id == expandedEntryID }) {
+                    auditDetail(selected)
+                        .padding(.horizontal, SBSpace.s3)
+                        .padding(.bottom, SBSpace.s2)
                 }
             }
             // 分页：切页 / 换条数 / 筛选都走 SBPager 钳制（PRD P1-3、验收 E.1/E.4）。
