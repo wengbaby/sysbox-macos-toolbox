@@ -1,0 +1,11 @@
+$ grep -n "drawerBody\\|inspectorColumn\\|\\.sheet(\\|askDelete\\|askTerminate\\|profilesSection\\|summaryCard" 主视图
+Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:158:                drawerBody(item)
+Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:197:        .sheet(item: $confirm) { request in SBConfirmSheet(request: request) }
+Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:198:        .sheet(item: $preview) { payload in
+Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift:401:            askDelete([item])
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:176:                    inspectorColumn
+Sources/MacToolboxApp/Features/Processes/ProcessesView.swift:238:        .sheet(item: $confirm) { request in
+Sources/MacToolboxApp/Features/Proxy/ProxyView.swift:56:            summaryCard
+Sources/MacToolboxApp/Features/Proxy/ProxyView.swift:58:            profilesSection
+Sources/MacToolboxApp/Features/Proxy/ProxyView.swift:82:        .sheet(item: $confirm) { request in SBConfirmSheet(request: request) }
+Sources/MacToolboxApp/Features/Proxy/ProxyView.swift:83:        .sheet(item: $preview) { payload in

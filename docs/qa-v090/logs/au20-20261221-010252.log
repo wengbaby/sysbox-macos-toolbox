@@ -1,0 +1,21 @@
+[0/1] Planning build
+Building for debugging...
+[0/4] Write swift-version--58304C5D6DBC2206.txt
+Build complete! (0.23s)
+Test Suite 'Selected tests' started at 2026-12-21 01:02:53.752.
+Test Suite 'MacToolboxPackageTests.xctest' started at 2026-12-21 01:02:53.753.
+Test Suite 'DiskCleanupConcurrencyTests' started at 2026-12-21 01:02:53.753.
+Test Case '-[MacToolboxCoreTests.DiskCleanupConcurrencyTests testFourRootsScanConcurrentlyAndMatchSerialResult]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupConcurrencyTests testFourRootsScanConcurrentlyAndMatchSerialResult]' passed (2.046 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupConcurrencyTests testPerRootTimeoutStillIsolatesCategory]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupConcurrencyTests testPerRootTimeoutStillIsolatesCategory]' passed (0.007 seconds).
+Test Suite 'DiskCleanupConcurrencyTests' passed at 2026-12-21 01:02:55.807.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 2.053 (2.054) seconds
+Test Suite 'MacToolboxPackageTests.xctest' passed at 2026-12-21 01:02:55.807.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 2.053 (2.054) seconds
+Test Suite 'Selected tests' passed at 2026-12-21 01:02:55.807.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 2.053 (2.055) seconds
+◇ Test run started.
+↳ Testing Library Version: 1902
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.

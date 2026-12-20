@@ -1,0 +1,12 @@
+ .../LaunchItems/LaunchItemDetailDrawer.swift       | 212 ++++++
+ .../Features/LaunchItems/LaunchItemSheets.swift    |  85 +++
+ .../Features/LaunchItems/LaunchItemTable.swift     | 428 ++++++++++++
+ .../Features/LaunchItems/LaunchItemsView.swift     | 772 +-------------------
+ .../Features/Processes/ProcessActionSheets.swift   |  61 ++
+ .../Features/Processes/ProcessDetailDrawer.swift   | 277 ++++++++
+ .../Features/Processes/ProcessTable.swift          | 402 +++++++++++
+ .../Features/Processes/ProcessesView.swift         | 774 +--------------------
+ .../Features/Proxy/ProxyBatchSheet.swift           | 331 +++++++++
+ .../Features/Proxy/ProxyDiagnosticsSection.swift   | 258 +++++++
+ .../MacToolboxApp/Features/Proxy/ProxyView.swift   | 655 ++---------------
+ 11 files changed, 2162 insertions(+), 2093 deletions(-)

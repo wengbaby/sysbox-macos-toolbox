@@ -1,0 +1,4 @@
+     900 Sources/MacToolboxApp/Features/LaunchItems/LaunchItemsView.swift
+     831 Sources/MacToolboxApp/Features/Processes/ProcessesView.swift
+     957 Sources/MacToolboxApp/Features/Proxy/ProxyView.swift
+    2688 total

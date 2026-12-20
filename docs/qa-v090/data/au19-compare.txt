@@ -1,0 +1,36 @@
+Wi-Fi: AX_IDENTICAL
+代理: AX_IDENTICAL
+启动项: AX_IDENTICAL
+总览: AX_IDENTICAL
+权限与审计: AX_IDENTICAL
+系统工具: AX_IDENTICAL
+网络: AX_IDENTICAL
+进程: AX_IDENTICAL
+Wi-Fi-1440x900-light: {"chrome_changed_ratio": 0.0, "header_changed_ratio": 0.0, "content_changed_ratio": 0.000679, "size": [1508, 968]}
+代理-1440x900-light: {"chrome_changed_ratio": 0.0, "header_changed_ratio": 0.0, "content_changed_ratio": 0.000118, "size": [1508, 968]}
+启动项-1440x900-light: {"chrome_changed_ratio": 0.0, "header_changed_ratio": 0.0, "content_changed_ratio": 3.1e-05, "size": [1508, 968]}
+总览-1440x900-light: {"chrome_changed_ratio": 0.0, "header_changed_ratio": 0.0, "content_changed_ratio": 0.015378, "size": [1508, 968]}
+权限与审计-1440x900-light: {"chrome_changed_ratio": 0.0, "header_changed_ratio": 0.0, "content_changed_ratio": 0.000206, "size": [1508, 968]}
+系统工具-1440x900-light: {"chrome_changed_ratio": 0.0, "header_changed_ratio": 0.0, "content_changed_ratio": 3.1e-05, "size": [1508, 968]}
+网络-1440x900-light: {"chrome_changed_ratio": 0.0, "header_changed_ratio": 0.0, "content_changed_ratio": 0.001138, "size": [1508, 968]}
+进程-1440x900-light: {"chrome_changed_ratio": 0.0, "header_changed_ratio": 0.0, "content_changed_ratio": 0.023941, "size": [1508, 968]}
+
+PASS LaunchItems/LaunchItemsView.swift lines=380
+PASS Processes/ProcessesView.swift lines=390
+PASS Proxy/ProxyView.swift lines=386
+--- split files ---
+  212  LaunchItems/LaunchItemDetailDrawer.swift
+  108  LaunchItems/LaunchItemFilters.swift
+   85  LaunchItems/LaunchItemSheets.swift
+  428  LaunchItems/LaunchItemTable.swift
+  380  LaunchItems/LaunchItemsView.swift
+  633  LaunchItems/SBLaunchTableView.swift
+   61  Processes/ProcessActionSheets.swift
+  277  Processes/ProcessDetailDrawer.swift
+  402  Processes/ProcessTable.swift
+   55  Processes/ProcessToolbar.swift
+  390  Processes/ProcessesView.swift
+  331  Proxy/ProxyBatchSheet.swift
+  258  Proxy/ProxyDiagnosticsSection.swift
+  386  Proxy/ProxyView.swift
+   73  Proxy/SBPortProbe.swift

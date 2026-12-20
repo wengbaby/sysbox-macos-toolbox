@@ -1,0 +1,5 @@
+# t18 AX 抽查（t17 拆分后 vs t16 after；归一化仅 chrome/头部/工具栏，动态列表行不计）
+进程: AX_IDENTICAL (      37 records)
+进程: {"chrome_changed_ratio": 0.0, "header_changed_ratio": 0.0, "content_changed_ratio": 0.01901, "size": [1508, 968]}
+启动项: AX_IDENTICAL (      50 records)
+启动项: {"chrome_changed_ratio": 0.0, "header_changed_ratio": 0.0, "content_changed_ratio": 0.0, "size": [1508, 968]}

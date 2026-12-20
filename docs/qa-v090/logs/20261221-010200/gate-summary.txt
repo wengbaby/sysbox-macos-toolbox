@@ -1,0 +1,10 @@
+SysBox v0.9.0 Batch3 门禁 @ 20261221-010200
+root=/Users/wpc/code/deepseek-harness/mac工具箱 head=2d1ff06
+测试门槛: ≥258（v0.8.2 基线不回归）
+G1 release: exit=0 w=0 e=0 | tests: exit=0 w=0 e=0 -> PASS
+G2 exit=0 total=260 failures=0 门槛≥258 -> PASS 	 Executed 260 tests, with 0 failures (0 unexpected) in 11.433 (11.469) seconds
+G3 app -> PASS
+G4 DMG=/Users/wpc/code/deepseek-harness/mac工具箱/dist/SysBox-0.9.0.dmg size=5.4M version=0.9.0 期望=0.9.0 -> PASS
+G5 static -> PASS
+----------------------------------------
+RESULT: G1=PASS G2=PASS G3=PASS G4=PASS G5=PASS

@@ -1,0 +1,63 @@
+
+## LaunchItemDetailDrawer.swift  非逐字移动行=2/155
+  + extension LaunchItemsView {
+  + func drawerBody(_ item: LaunchItem) -> some View {
+
+## LaunchItemSheets.swift  非逐字移动行=4/58
+  + extension LaunchItemsView {
+  + func askDelete(_ items: [LaunchItem]) {
+  + func askDeleteSelected() {
+  + func askDeleteOrphans() {
+
+## LaunchItemTable.swift  非逐字移动行=6/319
+  + extension LaunchItemsView {
+  + var tableArea: some View {
+  + enum PageSelection { case none, some, all }
+  + var pageSelection: PageSelection {
+  + @Environment(\.accessibilityReduceMotion) var reduceMotion
+  + var scopeShortName: String {
+
+## ProcessDetailDrawer.swift  非逐字移动行=2/209
+  + extension ProcessesView {
+  + var inspectorColumn: some View {
+
+## ProcessActionSheets.swift  非逐字移动行=3/51
+  + extension ProcessesView {
+  + func askSuspend(_ sample: ProcessSample) {
+  + func askTerminate(_ sample: ProcessSample, force: Bool) {
+
+## ProcessTable.swift  非逐字移动行=6/288
+  + extension ProcessesView {
+  + func tableContainer(rows pageRows: [ProcessSample]) -> some View {
+  + func networkRate(for pid: Int32) -> ProcessNetworkRate? {
+  + @ViewBuilder var networkSamplingStatus: some View {
+  + func samplePerProcessNetwork() {
+  + @Environment(\.accessibilityReduceMotion) var reduceMotion
+
+## ProxyBatchSheet.swift  非逐字移动行=16/252
+  + extension ProxyView {
+  + var profileColumnCount: Int {
+  + var profileColumns: [GridItem] {
+  + var profilesSection: some View {
+  + func profileTile(_ profile: ProxyProfile) -> some View {
+  + func configSummaryLine(_ config: ProxyConfiguration) -> String {
+  + func exportProfiles() {
+  + func loadIntoEditor(_ profile: ProxyProfile) {
+  + func newProfile() {
+  + func captureCurrentConfig() {
+  + func askDisableProxy() {
+  + func cancelEditing() {
+
+## ProxyDiagnosticsSection.swift  非逐字移动行=12/191
+  + extension ProxyView {
+  + var summaryCard: some View {
+  + var summaryFootnote: String {
+  + func protocolChip(_ name: String, enabled: Bool, value: String) -> some View {
+  + @ViewBuilder var probeLine: some View {
+  + func probeTarget() -> (host: String, port: Int)? {
+  + func scheduleProbe() {
+  + var snapshotsCard: some View {
+  + func snapshotRow(_ snapshot: ProxySnapshot) -> some View {
+  + func snapshotImpacts(_ snapshot: ProxySnapshot) -> [SBImpactItem] {
+  + func askRollback(_ snapshot: ProxySnapshot) {
+  + func askRollbackLast() {

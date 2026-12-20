@@ -1,0 +1,18 @@
+PASS AU19 主文件 LaunchItems/LaunchItemsView.swift ≤500 lines=481
+PASS AU19 主文件 Processes/ProcessesView.swift ≤500  lines=439
+PASS AU19 主文件 Proxy/ProxyView.swift ≤500          lines=386
+PASS AU19 拆分文件 LaunchItems/LaunchItemDetailDrawer.swift 212 行
+PASS AU19 拆分文件 LaunchItems/LaunchItemSheets.swift 85 行
+PASS AU19 拆分文件 Processes/ProcessDetailDrawer.swift 277 行
+PASS AU19 拆分文件 Processes/ProcessActionSheets.swift 61 行
+PASS AU19 拆分文件 Proxy/ProxyBatchSheet.swift        331 行
+PASS AU19 拆分文件 Proxy/ProxyDiagnosticsSection.swift 258 行
+PASS AU19 入口 LaunchItems/LaunchItemDetailDrawer.swift:drawerBody extension + 符号
+PASS AU19 入口 LaunchItems/LaunchItemSheets.swift:askDelete extension + 符号
+PASS AU19 入口 Processes/ProcessDetailDrawer.swift:inspectorColumn extension + 符号
+PASS AU19 入口 Processes/ProcessActionSheets.swift:askTerminate extension + 符号
+PASS AU19 入口 Proxy/ProxyBatchSheet.swift:profilesSection extension + 符号
+PASS AU19 入口 Proxy/ProxyDiagnosticsSection.swift:summaryCard extension + 符号
+PASS AU20 4 根目录并发扫描                         async let ×4
+
+PASS=16 FAIL=0
