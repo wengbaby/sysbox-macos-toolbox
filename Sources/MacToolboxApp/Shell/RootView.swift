@@ -13,6 +13,7 @@
 
 import SwiftUI
 import AppKit
+import os
 import MacToolboxCore
 
 struct RootView: View {
@@ -33,6 +34,8 @@ struct RootView: View {
     @State private var activityMonitor = WindowActivityMonitor()
     /// 内容区是否已滚动离开顶部：仅此时页头显示 1 pt 分隔线（UI-REDESIGN §1）。
     @State private var headerScrolled = false
+    /// 切页序号：signpost 消息里带序号，便于日志侧按 (t0 → t1) 配对取 P50。
+    @State private var switchSeq = 0
 
     var body: some View {
         HStack(spacing: 0) {
@@ -70,6 +73,10 @@ struct RootView: View {
         .onChange(of: app.selection) { _, module in
             // 进程页不可见时不发布 1000+ 行数组（核心层只更新 processSummary），避免布局风暴。
             store.setProcessListPublishingEnabled(module == .processes)
+            // 切页显式重置：页头分隔线归零、页面 token 递增（新页从顶部/无焦点开始，不恢复旧页滚动）。
+            headerScrolled = false
+            app.pageResetToken &+= 1
+            measureTabSwitch(module)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -185,6 +192,30 @@ struct RootView: View {
         store.settingsStore.update { $0.autoRefreshEnabled.toggle() }
     }
 
+    /// t0 = selection 已改（新页 body 尚未求值）；t1 = 下一次主队列回调（新页已出首帧）；
+    /// t2 = 随后提交的 CATransaction 完成。区间同时进 Instruments，毫秒数写进消息便于日志取 P50。
+    private func measureTabSwitch(_ module: SBModule) {
+        switchSeq &+= 1
+        let seq = switchSeq
+        let started = DispatchTime.now().uptimeNanoseconds
+        let signposter = detailContentSignposter
+        let id = signposter.makeSignpostID()
+        let interval = signposter.beginInterval("TabSwitch", id: id, "\(seq) \(module.rawValue)")
+        DispatchQueue.main.async {
+            let t1 = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
+            signposter.emitEvent("t1", id: id, "\(seq) \(module.rawValue) t1 \(String(format: "%.2f", t1))ms")
+            CATransaction.begin()
+            CATransaction.setCompletionBlock {
+                let t2 = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
+                signposter.emitEvent("t2", id: id, "\(seq) t2 \(String(format: "%.2f", t2))ms")
+                signposter.endInterval("TabSwitch", interval, "\(seq) \(module.rawValue) total \(String(format: "%.2f", t2))ms")
+            }
+            CATransaction.commit()
+        }
+    }
+
+    private var detailContentSignposter: OSSignposter { TabSwitchProbe.signposter }
+
     private func toggleSidebar() {
         withAnimation(reduceMotion ? nil : SBMotion.standard) {
             app.sidebarExpanded.toggle()
@@ -192,6 +223,12 @@ struct RootView: View {
     }
 
     // MARK: - 详情区（仅渲染当前页）
+
+    /// 切页打点（120Hz 基线用）：t0 = selection 已变 / t1 = 下一 main async / t2 = CATransaction 完成。
+    /// Instruments 里看 `com.sysbox.perf · TabSwitch` 区间；毫秒数同时写进消息，日志侧可直接取 P50。
+    private enum TabSwitchProbe {
+        static let signposter = OSSignposter(subsystem: "com.sysbox.perf", category: "TabSwitch")
+    }
 
     private var detailContent: some View {
         ZStack {
@@ -208,8 +245,10 @@ struct RootView: View {
                              onRefresh: refreshCurrent,
                              onPermission: { app.select(.access) })
 
+                // 不再 `.id(app.selection)`：模块↔视图类型一一对应，结构身份已经天然隔离；
+                // 多余的 `.id` 会在切页时把整棵子树连同步布局一起丢弃重建（120Hz Batch 1）。
+                // 页头（52 pt）在切换容器外，保持有序号、不随页面重建。
                 pageView(app.selection)
-                    .id(app.selection)            // 保留身份隔离（页面状态/滚动不串），去掉位移过渡
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .ignoresSafeArea(.container, edges: .top)

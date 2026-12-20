@@ -118,6 +118,8 @@ final class AppModel {
 
     /// 递增后当前页面把键盘焦点移到页内搜索框（⌘F）。
     var searchFocusToken: Int = 0
+    /// 切页计数：页头/页面用它显式重置滚动与焦点（不恢复旧页滚动；配合去 `.id`）。
+    var pageResetToken: Int = 0
     /// 全局刷新计数（⌘R 触发）。
     var refreshToken: Int = 0
 

@@ -132,11 +132,48 @@ struct SBLineChartView: View {
 
     @State private var reveal: CGFloat = 0
     @State private var hasDrawn = false
+    /// 点位 / Path 按 (revision, 绘图区宽, 高) 缓存：2 s 采样与切页反复求值时不重算（120Hz Batch 1）。
+    @State private var plotCache = PlotGeometryCache()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
 
     private let bottomInset: CGFloat = 18
     private let topInset: CGFloat = 8
+
+    /// 只缓存不发布：改字段不触发视图更新（key 变化时整体清空）。
+    private final class PlotGeometryCache {
+        struct Key: Equatable { var revision: Int; var width: CGFloat; var height: CGFloat }
+        var key: Key?
+        var points: [String: [CGPoint]] = [:]
+        var lines: [String: Path] = [:]
+        var areas: [String: Path] = [:]
+
+        func prepare(_ key: Key) {
+            guard self.key != key else { return }
+            self.key = key
+            points.removeAll(keepingCapacity: true)
+            lines.removeAll(keepingCapacity: true)
+            areas.removeAll(keepingCapacity: true)
+        }
+    }
+
+    /// 数据指纹：序列 id / 点数 / 全部数值 + 显式 yMax（`maxValue` 由它们决定）。
+    private var dataRevision: Int {
+        var hasher = Hasher()
+        hasher.combine(yMax)
+        for s in series {
+            hasher.combine(s.id)
+            hasher.combine(s.values.count)
+            hasher.combine(s.dashed)
+            hasher.combine(s.area)
+            for v in s.values { hasher.combine(v) }
+        }
+        return hasher.finalize()
+    }
+
+    private func cacheKey(plot: CGRect) -> PlotGeometryCache.Key {
+        PlotGeometryCache.Key(revision: dataRevision, width: plot.width, height: plot.height)
+    }
 
     private var pointCount: Int { series.map { $0.values.count }.max() ?? 0 }
     private var maxValue: Double {
@@ -187,9 +224,10 @@ struct SBLineChartView: View {
     }
 
     /// 网格 / 折线 / 轴：只随数据与 reveal 变化，不感知悬停。
-    @ViewBuilder
     private func chartBody(plot: CGRect) -> some View {
-        ZStack(alignment: .topLeading) {
+        let key = cacheKey(plot: plot)
+        plotCache.prepare(key)
+        return ZStack(alignment: .topLeading) {
             // Y 轴刻度与水平网格
             ForEach(0..<5, id: \.self) { i in
                 let value = maxValue * Double(4 - i) / 4
@@ -206,15 +244,15 @@ struct SBLineChartView: View {
                 .stroke(SBColor.trace.grid(for: scheme), style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
             }
 
-            // 序列
+            // 序列（点位与 Path 命中缓存后直接复用，只有数据/尺寸变化才重算）
             ForEach(Array(series.enumerated()), id: \.element.id) { _, s in
-                let pts = points(for: s.values, in: plot)
+                let pts = cachedPoints(for: s, plot: plot, key: key)
                 if s.area, pts.count > 1 {
-                    areaPath(points: pts, in: plot)
+                    cachedArea(for: s, points: pts, plot: plot)
                         .fill(LinearGradient(colors: [s.color.opacity(0.22), Color.clear], startPoint: .top, endPoint: .bottom))
                         .opacity(reveal > 0.02 ? 1 : 0)
                 }
-                linePath(points: pts)
+                cachedLine(for: s, points: pts)
                     .trim(from: 0, to: reveal)
                     .stroke(s.color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round, dash: s.dashed ? [5, 3] : []))
             }
@@ -233,6 +271,27 @@ struct SBLineChartView: View {
             }
         }
         .frame(width: plot.maxX + 8, height: plot.maxY + bottomInset, alignment: .topLeading)
+    }
+
+    private func cachedPoints(for s: SBChartSeries, plot: CGRect, key: PlotGeometryCache.Key) -> [CGPoint] {
+        if let hit = plotCache.points[s.id] { return hit }
+        let pts = points(for: s.values, in: plot)
+        plotCache.points[s.id] = pts
+        return pts
+    }
+
+    private func cachedLine(for s: SBChartSeries, points pts: [CGPoint]) -> Path {
+        if let hit = plotCache.lines[s.id] { return hit }
+        let p = linePath(points: pts)
+        plotCache.lines[s.id] = p
+        return p
+    }
+
+    private func cachedArea(for s: SBChartSeries, points pts: [CGPoint], plot: CGRect) -> Path {
+        if let hit = plotCache.areas[s.id] { return hit }
+        let p = areaPath(points: pts, in: plot)
+        plotCache.areas[s.id] = p
+        return p
     }
 
     private func points(for values: [Double], in plot: CGRect) -> [CGPoint] {
