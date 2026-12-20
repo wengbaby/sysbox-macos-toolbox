@@ -23,6 +23,8 @@ struct AccessAuditView: View {
     /// 授权自检结果（核心层只读探测：账户 / 签名形态 / 定位 / FDA / 授权模式）。
     @State private var health: PrivilegeHealthReport? = nil
     @State private var isSelfChecking = false
+    @State private var showHealthDetails = false
+    @State private var showCapabilityTable = false
 
     private var moduleOptions: [String] {
         ["全部模块"] + Array(Set(store.auditEntries.map { sbDisplayModule($0.module) })).sorted()
@@ -225,31 +227,38 @@ struct AccessAuditView: View {
 
             Rectangle().fill(SBColor.border.hairline).frame(height: 1)
 
-            // 实时授权自检矩阵（5 项）
-            VStack(spacing: 2) {
-                checkRow("当前账户角色", value: isAdmin ? "管理员账户" : "标准账户", kind: isAdmin ? .success : .neutral,
-                         detail: isAdmin ? "系统级写入仍需逐次授权" : "只读与用户级写入完整可用，系统级仍会弹管理员认证")
-                checkRow("定位服务", value: location.displayName,
-                         kind: location == .authorized ? .success : (location == .denied || location == .restricted ? .warning : .neutral),
-                         detail: "未授权时 Wi-Fi 名称脱敏，RSSI / 信道仍可读")
-                checkRow("完全磁盘访问", value: fda.displayName,
-                         kind: fda == .likelyGranted ? .success : (fda == .likelyDenied ? .warning : .neutral),
-                         detail: "影响受保护目录的只读扫描，未授权时跳过并标注")
-                checkRow("签名形态", value: health?.signingProfile.displayName ?? "检测中…",
-                         kind: health?.signingProfile.badgeKind ?? .neutral,
-                         detail: "ad-hoc 每次重编译 CDHash 变化 → 不部署特权 Helper")
-                checkRow("受控写入通道", value: health?.authorizationMode.displayName ?? "系统授权对话框", kind: .info,
-                         detail: "每次显式授权，不缓存凭据、不静默重试")
+            // 自检/能力表默认收起：审计页首帧不被 9 行状态明细拖慢（性能 A2）。
+            DisclosureGroup(isExpanded: $showHealthDetails) {
+                VStack(spacing: 2) {
+                    checkRow("当前账户角色", value: isAdmin ? "管理员账户" : "标准账户", kind: isAdmin ? .success : .neutral,
+                             detail: isAdmin ? "系统级写入仍需逐次授权" : "只读与用户级写入完整可用，系统级仍会弹管理员认证")
+                    checkRow("定位服务", value: location.displayName,
+                             kind: location == .authorized ? .success : (location == .denied || location == .restricted ? .warning : .neutral),
+                             detail: "未授权时 Wi-Fi 名称脱敏，RSSI / 信道仍可读")
+                    checkRow("完全磁盘访问", value: fda.displayName,
+                             kind: fda == .likelyGranted ? .success : (fda == .likelyDenied ? .warning : .neutral),
+                             detail: "影响受保护目录的只读扫描，未授权时跳过并标注")
+                    checkRow("签名形态", value: health?.signingProfile.displayName ?? "检测中…",
+                             kind: health?.signingProfile.badgeKind ?? .neutral,
+                             detail: "ad-hoc 每次重编译 CDHash 变化 → 不部署特权 Helper")
+                    checkRow("受控写入通道", value: health?.authorizationMode.displayName ?? "系统授权对话框", kind: .info,
+                             detail: "每次显式授权，不缓存凭据、不静默重试")
+                }
+                .padding(.top, 4)
+            } label: {
+                Text("授权自检矩阵（5 项）").font(SBFont.captionMedium).foregroundStyle(SBColor.text.secondary)
             }
 
-            Rectangle().fill(SBColor.border.hairline).frame(height: 1)
-
-            // 能力分级表（4 档）
-            VStack(spacing: 2) {
-                capabilityRow("只读 L0", .neutral, channel: "免授权", detail: "进程 / 网络 / Wi-Fi / 传感器等只读采样")
-                capabilityRow("用户级写入 L1", .info, channel: "应用内预确认", detail: "启动项、代理方案等用户目录写入，可回滚")
-                capabilityRow("系统级写入 L2", .warning, channel: "每次系统授权对话框", detail: "系统代理 / DNS、LaunchDaemon、进程信号；不缓存凭据")
-                capabilityRow("禁止项 L3", .danger, channel: "不提供入口", detail: "PID 0/1、kernel_task、WindowServer、/System")
+            DisclosureGroup(isExpanded: $showCapabilityTable) {
+                VStack(spacing: 2) {
+                    capabilityRow("只读 L0", .neutral, channel: "免授权", detail: "进程 / 网络 / Wi-Fi / 传感器等只读采样")
+                    capabilityRow("用户级写入 L1", .info, channel: "应用内预确认", detail: "启动项、代理方案等用户目录写入，可回滚")
+                    capabilityRow("系统级写入 L2", .warning, channel: "每次系统授权对话框", detail: "系统代理 / DNS、LaunchDaemon、进程信号；不缓存凭据")
+                    capabilityRow("禁止项 L3", .danger, channel: "不提供入口", detail: "PID 0/1、kernel_task、WindowServer、/System")
+                }
+                .padding(.top, 4)
+            } label: {
+                Text("能力分级（4 档）").font(SBFont.captionMedium).foregroundStyle(SBColor.text.secondary)
             }
 
             HStack(spacing: SBSpace.s2) {
