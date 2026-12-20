@@ -658,7 +658,16 @@ struct SBMetricCard<Value: View, Graphic: View>: View {
                     .frame(maxWidth: .infinity, minHeight: 42, alignment: .bottomLeading)
                 graphic
                     .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34, alignment: .leading)
-                if footerAlternates.isEmpty {
+                if footerLineLimit > 1, let primary = footerAlternates.first {
+                    // 1180/1440 四卡内宽放不下全称单行：允许两行，保留 App/联动/被压缩 标签。
+                    Text(primary)
+                        .font(SBFont.caption)
+                        .foregroundStyle(SBColor.text.tertiary)
+                        .lineLimit(footerLineLimit)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .help(footer)
+                } else if footerAlternates.isEmpty {
                     Text(footer)
                         .font(SBFont.caption)
                         .foregroundStyle(SBColor.text.tertiary)

@@ -1,0 +1,14 @@
+tag: T17-overview-1180x760
+file: docs/qa/v08/shots/T17-overview-1180x760.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 08:32 (HEAD 8939ac8; bundle mtime 08:35:03)
+window_requested: 1180x760
+capture_pixels: 1180x760
+scale: 1x
+page_state: memory-footer
+sidebar: expanded
+mode: live
+os: 26.5.2 arm64
+sha256: 15ba702390f5f3f00e2ec2f13fb76f4384d94e2193bb7b0b91f872e3e97f7e02
+captured_at: 2026-12-20 08:35:12 CST
+source: t17 design review 自采（open -g -n 独立实例 + AXPress + screencapture -l；未激活前台、未移动光标）

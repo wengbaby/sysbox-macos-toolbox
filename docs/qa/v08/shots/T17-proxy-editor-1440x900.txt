@@ -1,0 +1,14 @@
+tag: T17-proxy-editor-1440x900
+file: docs/qa/v08/shots/T17-proxy-editor-1440x900.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 08:32 (HEAD 8939ac8; bundle mtime 08:35:03)
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: editor-open
+sidebar: expanded
+mode: live
+os: 26.5.2 arm64
+sha256: 96199f9603b09b6d9317939e2f7d91a92c9d29beb3b525d299e04c0445e8a768
+captured_at: 2026-12-20 08:37:15 CST
+source: t17 design review 自采（open -g -n 独立实例 + AXPress + screencapture -l；未激活前台、未移动光标）

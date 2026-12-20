@@ -1,0 +1,14 @@
+tag: T17-ifaces-1440x900
+file: docs/qa/v08/shots/T17-ifaces-1440x900.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 08:32 (HEAD 8939ac8; bundle mtime 08:35:03)
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: grid
+sidebar: expanded
+mode: live
+os: 26.5.2 arm64
+sha256: 6e2a630e8043a0256b8b2df67ecbcd6d36535b10e8b0ce1a50b1b6046817458a
+captured_at: 2026-12-20 08:35:30 CST
+source: t17 design review 自采（open -g -n 独立实例 + AXPress + screencapture -l；未激活前台、未移动光标）

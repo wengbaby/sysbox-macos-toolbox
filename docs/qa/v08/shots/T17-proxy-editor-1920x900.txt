@@ -1,0 +1,14 @@
+tag: T17-proxy-editor-1920x900
+file: docs/qa/v08/shots/T17-proxy-editor-1920x900.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 08:32 (HEAD 8939ac8; bundle mtime 08:35:03)
+window_requested: 1920x900
+capture_pixels: 1920x900
+scale: 1x
+page_state: editor-open
+sidebar: expanded
+mode: live
+os: 26.5.2 arm64
+sha256: 04a509320a71a779abfe86363f80f349ab28081ba3731797310706e0a56d0a27
+captured_at: 2026-12-20 08:37:25 CST
+source: t17 design review 自采（open -g -n 独立实例 + AXPress + screencapture -l；未激活前台、未移动光标）

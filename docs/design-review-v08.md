@@ -3,12 +3,12 @@
 | 项目 | 内容 |
 |---|---|
 | 文档 | `docs/design-review-v08.md` |
-| 复核对象 | **HEAD `0874153`**（`c9d4dcd` 核心层 + `f2a110d` UI + `3b96bb9`/`ef20c5a` 磁盘超时 + `0874153` P0 修复），`Resources/Info.plist` = **0.8.0 / Build 4**，`build/MacToolbox.app`（**08:11 构建**） |
+| 复核对象 | **HEAD `8939ac8`**（`0874153` P0 修复 + `8939ac8` P1 修复），`Resources/Info.plist` = **0.8.0 / Build 4**，`build/MacToolbox.app`（**08:32 构建**） |
 | 判据来源 | [2026-12-20-sysbox-v08-acceptance.md](2026-12-20-sysbox-v08-acceptance.md)（`I/A/B/C/D/E/F/G/H/J/K` + `P2-*`，本报告沿用其编号）；[2026-12-20-sysbox-v08-prd.md](2026-12-20-sysbox-v08-prd.md)；[design-system.md](design-system.md)、[motion-spec.md](motion-spec.md) |
-| 证据 | `docs/qa/v08/shots/`（t4 网络/审计/状态中心、t5 磁盘、t13 磁盘 960/1180/1440）、`build/screens-t3/`（总览/进程/命令面板/代理 960·1180·1440·1920/启动项/编辑器）；源码核查；**自写 SwiftUI 布局探针**（`ImageRenderer` 实测自适应列数、`HStack` 多视图展开、11 pt 文本固有宽度） |
+| 证据 | `docs/qa/v08/shots/`（QA `R1-*`/`US*`、t4/t5/t13 磁盘与网络、t15/t17 自采 `T15-*`/`T17-*` 960·1180·1440·1920）、`build/screens-t3/`（中间态对照）；源码核查；**自写 SwiftUI 布局探针**（`ImageRenderer` 实测自适应列数、`HStack` 多视图展开、11 pt 文本固有宽度） |
 | 方法 | 只读：截图像素/AX 坐标、`grep`、`git diff fa94c75..HEAD`、SwiftUI 离屏渲染探针。**未构建、未改 `Sources/`、未 commit**；未移动光标、未前台激活 |
-| 截图可信度 | ✅ v0.8.0 证据：`R1-page-1..8-1440x900`（08:12，`build_time 08:11:10` = 修复后构建，含铭牌）+ `US08-proxy-editor-960/1440`（08:13–08:14）+ `US01-overview-960/1180`（08:13，暂缺铭牌）+ `T15-proxy-editor-1180x760`（t15 自采，fixed build，含铭牌）。⚠️ `t3-*`/`t4-*`/`t5-*`/`t13-*` 是 07:24 前后中间态（徽章 v0.7.0），只作补充；P0-01/P0-02 的关闭以 08:11 修复构建为准 |
-| **结论** | **不通过（P0 = 1，证据门禁）**：`P0-01`（内存错误态）与 `P0-02`（代理编辑器碎列）已于 `0874153` **关闭**（见 §0）；仅剩 `P0-03` 120Hz 无改造后 trace。**P1 = 6、P2 = 12**；F 实测出数前维持“不通过（待门禁）”，不软化 |
+| 截图可信度 | ✅ v0.8.0 证据：QA `R1-page-*`（08:12）+ `US08-*`/`US01-*`（08:13–08:14）+ t15 自采 `T15-proxy-editor-1180` + **t17 自采 `T17-*` 9 张**（HEAD 8939ac8 / build 08:32，960/1180/1440/1920，均带铭牌）。⚠️ `t3-*`/`t4-*`/`t5-*`/`t13-*` 是 07:24 前后中间态（徽章 v0.7.0），只作补充 |
+| **结论** | **不通过（P0 = 1，证据门禁）**：`P0-01`/`P0-02` 于 `0874153` 关闭（§0），`P1-01`（接口列数）于 `8939ac8` 关闭（§0.1）；**`P1-02`（内存副行标签）仍未修好**（`footerLineLimit` 是死参数），并新增 `P1-07`（动作栏在表单顶部、非底部吸底）。仅剩 `P0-03` 120Hz 无改造后 trace。**P1 = 6、P2 = 13**；F 实测出数前维持“不通过（待门禁）”，不软化 |
 
 ---
 
@@ -19,7 +19,19 @@
 | **P0-01** 内存错误态未接线 | `OverviewModel` 快照新增 `memoryHealth`（`:40/152`）；`memCard` 在 `isDegraded` 时：badge = `采样异常 · 点击重试`（warning 色）、副行 = `采样异常，正在重试`、help = `内存采样连续失败，点击重试`、**点击卡片执行 `store.refreshSystemMemory()`**（不再跳进程页） | **关闭** | 代码核查（`OverviewView.swift:160-186`、`OverviewModel.swift:40/152`）；`memorySampleHealth` 经 `store.objectWillChange`（`OverviewModel.swift:98-100`）进入快照；正常态 AX `内存使用` 值与文案不变（`mem-idle-r5-081317-ax.txt`）。**降级态无注入钩子，未取得运行时截图**（见 §4） |
 | **P0-02** 代理编辑器 ≥1180 碎列 | `editorForm` 双栏改为 `VStack { editorIdentityColumn }` / `VStack { editorEndpointColumn }` 各包一层并 `frame(maxWidth:.infinity)`（`ProxyView.swift:381-392`），多视图不再被 HStack 展开 | **关闭（1180 / 1440 实测）** | `R1-page-4-代理-1440x900.png`（08:12，`build_time 08:11:10`）与 `US08-proxy-editor-1440x900.png`：左栏名称框满列宽（≈470 pt）、应用到 3 列、协议勾选一行；右栏 HTTP/HTTPS/SOCKS、PAC URL、忽略列表 TextEditor 全部可读，无逐字竖排。960 单栏 `US08-proxy-editor-960x700.png` 正常。**1180 由 t15 复核自采 `T15-proxy-editor-1180x760.png`（fixed build 08:11 独立实例，`open -g -n` + AX + `screencapture -l`）确认两栏干净**：名称框满列宽、应用到 2 列、协议一行、右栏 Host/Port/SOCKS/PAC URL 可读，无逐字竖排；与 1440 一致 |
 
-> 结论：`P0-01`、`P0-02` 关闭（P0-02 已补 1180 自采证据 `T15-proxy-editor-1180x760.png`）；`P0-03`（120Hz 改造后 trace）**保持不变、不软化**，仍是唯一 P0 阻塞。P1/P2 全部维持原判（下方 §1–§3 未改动，仅补 1180 内存副行实图、P2-12）。
+> 结论：`P0-01`、`P0-02` 关闭（P0-02 已补 1180 自采证据 `T15-proxy-editor-1180x760.png`）；`P0-03`（120Hz 改造后 trace）**保持不变、不软化**，仍是唯一 P0 阻塞。P1/P2 的后续变化见 §0.1 与 §1–§3。
+
+---
+
+## 0.1 增量复核 `8939ac8`（P1 三项）
+
+| 复核项 | 实现变更 | 结果 | 证据 |
+|---|---|---|---|
+| **内存副行保留三项标签（1180/1440，2 行允许）+ 四卡等高** | `OverviewView` 给内存卡传 `footerLineLimit: 2`（`:172`），`SBMetricCard` 新增该参数（`:625`）；卡片内容 `maxHeight: .infinity`（`:682`） | **不通过（标签未保留；等高成立）** | ① `T17-overview-1180x760.png`：副行仍是 **`49.2 · 3.9 · 2.9 GB`**（三项标签全丢）；② `T17-overview-1440x900.png`：`App 48.7 · 联动 3.9 · 压缩 2.9 GB`（缩写、单位一次，非「App 内存/联动内存/被压缩」）；③ **`footerLineLimit` 从未被使用**：两处 footer 仍硬编码 `.lineLimit(1)`（`OverviewView.swift:663-675`），`ViewThatFits(in: .horizontal)` 只按单行固有宽度选层，即使加 lineLimit 也不会换行 → 2 行修复是死参数；④ 四卡等高：1180 AX 高度均 180 pt；1440 为 180/180/179/179（极差 1 pt，≤1 pt 容差）→ **等高成立** |
+| **接口列数 1440=4 / 1180=3 / 960=2** | `interfaceColumns` 显式按内容宽取整：≥1060→4、≥800→3、≥540→2（`NetworkInterfacesTraffic.swift:104-107`），`.sbMeasureWidth` 实测宽度 | **通过** | `T17-ifaces-1440x900.png`：4 列×3 行（12 条/页满页）；`T17-ifaces-1180x760.png`：3 列；`T17-ifaces-960x700.png`：2 列；分页条 `12 条/页` + 箭头可见 |
+| **代理编辑器动作栏首屏可见（960/1180/1440/1920）** | 动作栏从表单底部移到 `editorForm` **顶部**（`ProxyView.swift:380-390`），说明文字移到表单末尾 | **通过（可见）/ 位置偏离 G.7** | `T17-proxy-editor-960x700.png`（窗口内 y≈567，700 高首屏内）、`-1180x760`（y≈584）、`-1440x900`、`-1920x900` 均可见「取消 / 保存方案 / 应用到 N 个服务」；但动作栏在**表单字段之前**，不再是 G.7 的「底部吸底」→ 新增 P1-07 |
+
+> 结论：接口列数关闭；代理动作栏“首屏可见”达成但位置语义需修正；**内存副行未修好**（`footerLineLimit` 死参数 + 无 2 行布局），`P1-02` 保持开启。`P0-03` 不软化。
 
 ---
 
@@ -30,7 +42,7 @@
 | 判据 | 结果 | 证据 |
 |---|---|---|
 | I.1 主值 = App+Wired+Compressed，与活动监视器 ≤0.2 GB | **部分通过 / 数据未取** | 公式：`SystemMetricsReader.swift:110-125` 已改 `appPages = max(0, internal−purgeable)`，`usedBytes` 是计算属性（`SystemMetricsModels.swift:81`），模型不可能与三项不一致；单测 `SystemMetricsSensorTests.swift:94-126/163-165`。**活动监视器同秒 10 组数据缺失**（`data/memory-am-compare.md` 未生成） |
-| I.2 副行三项齐全、各带 1 位小数与 `GB`、960 不折行 | **部分通过** | 960 实图 `US01-overview-960x700.png`：`App 内存 48.9 GB · 联动内存 3.8 GB · 被压缩 2.9 GB`（全称、单行）；1440 `R1-page-1`：`App 48.5 · 联动 4.7 · 压缩 2.9 GB`（缩写、单位一次）；**1180 `US01-overview-1180x760.png` 落到第三层 `48.9 · 3.9 · 2.9 GB`（标签全丢）**。降级层与 I.2「App 内存 / 联动内存 / 被压缩，各带 GB」不符（P1-02） |
+| I.2 副行三项齐全、各带 1 位小数与 `GB`、960 不折行 | **部分通过（8939ac8 未修好）** | 960：`App 内存 48.9 GB · 联动内存 3.8 GB · 被压缩 2.9 GB`（全称，`US01-overview-960`）；1440：`App 48.7 · 联动 3.9 · 压缩 2.9 GB`（缩写，`T17-overview-1440`）；**1180：`49.2 · 3.9 · 2.9 GB`（三项标签全丢，`T17-overview-1180`）**。`footerLineLimit: 2` 已传入但未被应用（`OverviewView.swift:625/663-675` 仍 `.lineLimit(1)`），`ViewThatFits` 只测单行宽度 → P1-02 |
 | I.3 页大小动态 | **通过（代码 + 单测）** | `host_page_size` 动态；单测 4096 vs 16384 差 4 倍（`:128-135`） |
 | I.4 下溢防护 | **通过（单测）** | `internal < purgeable` → App=0、主值不巨大（`:116-126`） |
 | I.5 三项之和 = 主值 | **通过（单测）** | `test…`（`:163-165`）；UI 只读 `snap.memUsed`（`OverviewModel.swift:57-64`），不重算 |
@@ -69,7 +81,7 @@
 | 判据 | 结果 | 证据 |
 |---|---|---|
 | C.1 12/页、12/24/全部、≤pageSize | **通过** | `pager = SBPager(pageSize: 12, pageSizes: [12, 24, SBPager.all])`；截图 `12 条/页` + `chevron`；`共 22 个接口 · 当前第 1–12`；`pageSizes` 已参数化、`0=全部`（`SBPagination.swift:10-43`） |
-| C.2 960→2×6、1180→3×4、1440→4×3 | **960/1180 通过；1440 不通过** | 960 截图 2 列（卡宽 293）；1180 截图 3 列（卡宽 294）；v0.8.0 实图 `R1-page-6-网络-1440x900.png` 也是 **3 列**（需 4）。`GridItem(.adaptive(minimum:280), spacing:16)`（`NetworkInterfacesTraffic.swift:55`）在内容宽 1160 下算得 3 列（4×280+3×16 = 1168 > 1160）；离屏探针 `LazyVGrid` 8 项在 1160 pt 渲染为 3 行（=3 列），1640 pt 才 4 列 → P1-01 |
+| C.2 960→2×6、1180→3×4、1440→4×3 | **通过（8939ac8）** | 显式列数 `pageWidth >= 1060 ? 4 : (>=800 ? 3 : (>=540 ? 2 : 1))`（`NetworkInterfacesTraffic.swift:104-107`）；t17 自采：`T17-ifaces-960x700` 2 列、`T17-ifaces-1180x760` 3 列、`T17-ifaces-1440x900` 4 列×3 行（12 条/页满页，分页箭头可见） |
 | C.3 displayAll < 16 ms | **未验证** | 无 signpost 数据；代码只切内存过滤（`:135-139`），不调 `getifaddrs` |
 | C.4 不重采 | **通过（代码）** | `setDisplayAll` 只写 settings + `pager.page = 1` |
 | C.5 回第 1 页 / 钳制 | **通过** | `onChange(displayAll) → page = 1`；`pager.clamped` |
@@ -126,7 +138,7 @@
 | G.4 1920 = 3–4 列、≤4 | **通过** | 256–653、665–1062、1074–1470、1482–1879（397×4）；`profileColumnCount` 封顶 4（`ProxyView.swift:231-238`） |
 | G.5 连续拖拉列数 ∈{2,3,4} | **未验证** | 无录屏；阈值 1040/1400 与 1180 收起 1068 / 1920 1640 一致 |
 | G.6 960 单栏、≥1180 双栏、无横向溢出 | **通过（0874153，1440 实测）** | 修复后 `R1-page-4-代理-1440x900.png`（08:12，build 08:11:10）与 `US08-proxy-editor-1440x900.png`：两栏边界清晰、名称框满列宽（≈470 pt）、应用到 3 列、协议勾选一行，右栏 HTTP/HTTPS/SOCKS/PAC URL/忽略列表全部可读，无逐字竖排；960 单栏 `US08-proxy-editor-960x700.png` 正常。修复：`ProxyView.swift:381-392` 每列包一层 `VStack` + `maxWidth: .infinity`。1180 复核自采 `T15-proxy-editor-1180x760.png`（fixed build）同样两栏干净、字段可读 |
-| G.7 保存/取消吸底、960 不裁切 | **部分通过 / 证据不足** | 1440 截图底部动作栏可见（取消/保存方案/应用到 8 个服务）；960 截图未滚到编辑器底部，**无 960 动作栏证据**；编辑器内部 `ScrollView(maxHeight: 320)` + 动作栏在滚动区外（结构正确） |
+| G.7 保存/取消吸底、960 不裁切 | **部分通过（8939ac8）** | 首屏可见：`T17-proxy-editor-960x700/1180x760/1440x900/1920x900` 四档均在首屏看到「取消 / 保存方案 / 应用到 N 个服务」。**但位置在表单顶部、并非「底部吸底」**（`ProxyView.swift:380-390` 把动作栏移到 `editorForm` 首部）→ P1-07；960 高 700 下动作栏 y≈567 可见、未裁切 |
 | G.8 4 方案三档折行、右侧空置 ≤48 pt | **判据自相矛盾** | 1440 = 3 列（G.3）× 4 方案 → 第二行 1 张、右侧空 2 列；这是 4 个样本在 3 列网格下的必然结果，不是实现缺陷。建议 PM 改为「卡片右缘与内容右缘对齐 / 无横向溢出」，否则 G.3 与 G.8 无法同时成立（P1-04） |
 | G.9 校验行内提示 / 保存禁用 | **通过（代码）** | `liveValidationError` → 行内 Label + `isEnabled`（`:409-440`） |
 
@@ -198,12 +210,13 @@
 | **P0-01** | blocker → **已关闭（0874153）** | 内存错误态未接线：连续 3 次采样失败无「采样异常，正在重试」、无错误胶囊、无重试；用户只看到“停在旧值” | `OverviewView.swift:159-201` 不读 `store.memorySampleHealth`；状态机与单测在 `ToolboxStore.swift:663-678` / `SystemMetricsModels.swift:98-110` | 卡片读 `store.memorySampleHealth`：`consecutiveFailures > 0` 副行显示「采样异常，正在重试」；`isDegraded` 时右上角错误胶囊 + 重试按钮（复用 `SBStatusBadge`/`SBButton`），保留上一帧数值 |
 | **P0-02** | blocker → **已关闭（0874153）** | 代理编辑器 ≥1180 双栏被展开为 7 个窄列：HTTP/HTTPS/SOCKS 逐字竖排、名称框截断、PAC/忽略列表被压成窄条；960 单栏正常 | `ProxyView.swift:379-395`（`HStack { editorIdentityColumn; editorEndpointColumn }`，二者为多视图 `@ViewBuilder`，`:450-540`）；缺陷期截图 `t3-proxy-editor-1440x900.png`；修复后 `R1-page-4-代理-1440x900.png`（08:12）与 `T15-proxy-editor-1180x760.png`（t15 自采）均两栏正常；离屏探针证明 HStack 会展开多视图属性 | 让每列成为**单一子视图**：`editorIdentityColumn`/`editorEndpointColumn` 内部各包一层 `VStack(alignment:.leading, spacing: SBSpace.s3) { … }`（或返回 `Group`→仍会展开，必须用 VStack）；再验 1180/1440/1920 与 960 收起态；顺带修名称框最小宽（≥240）与勾选文案不换行 |
 | **P0-03** | blocker（证据，未关闭） | 120Hz 无改造后 trace：唯一性能文档是改造前基线（四页 HTR 96–410 ms/s、最长 458 ms、明确不达标），`data/hitch.md` 缺失 → F.1/F.2 无法判定 | `docs/2026-12-20-sysbox-v08-performance.md:1-20`；`docs/qa/v08/data/` 无 hitch 文件 | t6/QA 在 0.8.0/Build 4 上按验收 §6.4 补 5 段脚本 + 基线对照，写 `data/hitch.md`；未出数前不得以“已优化”替代 |
-| P1-01 | high | 网络接口 1440 只有 3 列（需 4）：`adaptive(minimum:280)+16` 在 1160 内容宽下 4 列需 1168 pt，差 8 pt | `NetworkInterfacesTraffic.swift:55`；v0.8.0 实图 `R1-page-6-网络-1440x900.png` 3 列；离屏 `LazyVGrid` 探针：1160 → 3 列/3 行，1640 → 4 列 | 改 `minimum: 276`（或 spacing 12）使 1160 ≥ 4×276+3×12；补 1440 截图验证 C.2 |
-| P1-02 | high | 内存三项在 1440 降级为 `App 48.5 · 联动 4.7 · 压缩 2.9 GB`（单位只出现一次、标签缩写），与 I.2「App 内存 / 联动内存 / 被压缩，各带 GB」不符；1180 内宽约 168 < 第二层 172 pt，**可能落到第三层丢标签** | `OverviewView.swift:183-188`；v0.8.0 实图 `R1-page-1-总览-1440x900.png`；11 pt 固有宽 267/172/98 vs 卡内宽 168（1180）/233（1440）；960 截图全称通过 | 二选一：① 改紧凑文案为「App 47.6 GB · 联动 4.0 GB · 压缩 3.0 GB」并允许 1180 用 2 行；② 由 PM 在验收 §8 追认“缩写降级”并删掉第三层（禁止丢标签） |
+| P1-01 | high → **已关闭（8939ac8）** | 网络接口 1440 只有 3 列（需 4）：`adaptive(minimum:280)+16` 在 1160 内容宽下 4 列需 1168 pt，差 8 pt | 已改显式列数（`NetworkInterfacesTraffic.swift:104-107`）；t17 自采 960=2 / 1180=3 / 1440=4 三档通过 | 无需再修；保留 1440 截图 |
+| P1-02 | high（**未关闭**） | 内存副行 1180 落到第三层 `49.2 · 3.9 · 2.9 GB`（标签全丢）、1440 缩写为 `App 48.7 · 联动 3.9 · 压缩 2.9 GB`；8939ac8 的 `footerLineLimit: 2` 是死参数，footer 仍硬编码 `.lineLimit(1)`，`ViewThatFits` 只测单行宽度 | `T17-overview-1180x760.png`、`T17-overview-1440x900.png`；`OverviewView.swift:172/625/663-675`（grep footerLineLimit 仅 2 处定义，无使用） | 用真正 2 行布局：内存卡跳过 `ViewThatFits`，改为宽度受限的 `Text(全称).lineLimit(2).fixedSize(horizontal:false, vertical:true)`；或提供显式两行 VStack 变体并把第三层（丢标签）删掉；再用 1180/1440 截图验收 |
 | P1-03 | high | 流量图验收两项未落地：B.5 文案仍「等待至少 2 个吞吐采样点…」；B.9「采集断点」全仓 0 命中（数据层无断点模型） | `NetworkInterfacesTraffic.swift:307/337`；`grep 采集断点` = 0 | 文案改为验收原文；B.9 若不可能产生断点，走 §8 裁决「不适用」；否则补断点标记与浮层文案 |
 | P1-04 | high | G.8 与 G.3 自相矛盾：1440 三列 + 4 个种子方案必留 2 列空位，“右侧空置 ≤48 pt”不可达 | 截图 1440 三列 + 1 张孤卡；验收 `G.8` 原文 | PM 裁决：按“卡片右缘与内容右缘对齐、无溢出”判定；不要为了 G.8 改成 2 列（会违反 G.3） |
 | P1-05 | high（证据） | 截图矩阵仍不满足 K.6/K.7：v0.8.0 只有 8 页 1440 浅色；缺 960/1180 全套、深色、滚动页头、4 方案代理、hover 录屏；中间态图（t3/t4/t5/t13）无铭牌 | 目录 + 各图铭牌 | QA 继续按 acceptance §6.2 补：深色/960/1180/滚动态/4 方案/悬停；旧图移入 `intermediate/` 并标注，避免与 0.8.0 证据混用 |
 | P1-06 | high | 进程页同一条信息栏自相矛盾：`共 1,146 行` vs `arm64 1139 + x86_64 5 + 其他 0 = 1,144`（v0.8.0 实图）。原因：分页 `total` 取 `rows.count`，架构计数取 `store.processSummary`，两源发布时机不同 | `ProcessesView.swift:358-372/480-488`；`R1-page-2-进程-1440x900.png` | 同源：用 `rows` 自身统计架构（或把 `total` 改成 summary 总数），并加单测「四项相加 = 总数」；重截 1440/960 各一张 |
+| P1-07 | high | 代理编辑器动作栏被移到表单字段**之前**：用户在填写前就面对「取消 / 保存方案 / 应用到 N 个服务」，与验收 G.7「底部吸底」不符，也弱化“填完再保存”的流程；1920 下右侧另有大量留白 | `T17-proxy-editor-960/1180/1440/1920` 四张；`ProxyView.swift:380-390` | 若坚持首屏可见：用 `safeAreaInset(edge:.bottom)` 做真正的吸底条（表单内部滚动），或把动作栏做成卡片右上角工具条并弱化“保存”主按钮；若接受顶部方案，需 PM 在验收 §8 明确改判 |
 | P2-01 | low | 960 中间态进程筛选 chip 出现 `… 1,1…`、`Roset…` 截断（当前代码 `<800` 隐藏计数，待最终截图确认已消失） | `t3-processes-960x700.png`；`ProcessesView.swift:259-290` | 最终 960 截图确认；若仍截断，改为「全部 / 仅我的 / 高 CPU / Rosetta」无计数 |
 | P2-02 | low | 内存主值 34 pt（四卡统一），PRD §8 写 26–28 pt | `DesignTokens.swift:149` | 保持四卡一致（建议追认 PRD 数字），不单改内存卡 |
 | P2-03 | low | 磁盘页两个同名「开始扫描」（大文件只读扫描 / 清理扫描器），作用域不同 | `t5-idle` 截图 | 改为「扫描大文件」/「扫描可清理项」，或二级说明区分 |
@@ -216,6 +229,7 @@
 | P2-10 | low | P2-6 Debug 注入 4 参数未实现（可降级） | `grep --qa-` 0 命中 | 可进 known issues；否则后续取证仍依赖外部夹具 |
 | P2-11 | low | 管理状态中心右上两张徽章在 960 折行（“只读状态中心”落到第二行），层级略乱 | `t4-REAL-status-center-960x700.png` | 960 下只保留签名徽章，或徽章组换到副标下一行 |
 | P2-12 | low | 内存降级态的可访问性提示仍是「按下查看对应模块」（`accessibilityHint` 静态），与“点击重试”语义不符；重试入口是整卡而非独立按钮 | `OverviewView.swift:696`（`.accessibilityHint`）；`0874153` diff | degraded 时把 hint 改为「按下重试内存采样」，或把 badge 做成可聚焦按钮 |
+| P2-13 | low | 1920 下代理编辑器表单被 `maxWidth: 960` 限制，卡片右侧约 700 pt 留白（验收 G.6 允许最大 960，属设计取舍） | `T17-proxy-editor-1920x900.png`；`ProxyView.swift:394` | 可保持；若追求大屏平衡，右栏可加宽到 1100 或让表单居中 |
 
 ---
 
@@ -225,8 +239,8 @@
 - `P0-02` 修复复核：1440 与 1180（自采）两栏干净、字段可读；原“逐字竖排”缺陷关闭。建议补 1920 与 960 收起态截图完成回归。
 - `P0-01` 修复复核：degraded 分支已接（badge「采样异常 · 点击重试」/副行/点击刷新），正常态 AX 不变；降级态运行时截图受“无失败注入钩子”限制，代码路径闭合。
 - `P0-03` 属于取证门禁，不是代码缺陷：t6/QA 补 trace 即可解除；在此之前不能声明 120Hz 达标。
-- **P1（6 项）**：1440 接口列数、内存副行文案（1180 已实锤丢标签）、B.5/B.9、G.8 判据冲突、截图矩阵与铭牌、进程统计两源漂移。P1 可在 P0 解除后按“有条件通过”处理并写入 release notes。
-- **P2（12 项）**：不影响结论，列遗留；其中 P2-06/P2-08/P2-12 建议顺手修。
+- **P1（6 项）**：内存副行标签（`footerLineLimit` 死参数，1180 丢标签）、B.5/B.9、G.8 判据冲突、截图矩阵与铭牌、进程统计两源漂移、动作栏位置（顶部非底部吸底）。P1 可在 P0 解除后按“有条件通过”处理并写入 release notes。
+- **P2（13 项）**：不影响结论，列遗留；其中 P2-06/P2-08/P2-12 建议顺手修。
 
 ---
 
@@ -242,7 +256,7 @@
 | D.6 | 取消授权负例审计条目 | 既有授权路径 + 文案 |
 | E.2/E.3/E.7/E.9 | 500 条首屏/翻页时延、裁剪去重、写失败桩 | 500 条分页截图、后台串行队列代码 |
 | F.1/F.2 | 改造后 4 页 + 缩放 trace | 改造前基线（不达标）+ 可见层优化代码 |
-| G.5 | 拖拉窗口录屏 | 960/1180/1440/1920 方案网格静态图（中间态）+ 1440/1180 修复后编辑器（后者 t15 自采）+ 显式列数函数 |
+| G.5 | 拖拉窗口录屏 | 960/1180/1440 接口三档（t17 自采）+ 1920 代理编辑器 + 显式列数函数 |
 | G.7 | 960 编辑器底部动作栏截图 | 代码结构（滚动区 + 区外动作栏） |
 | H.1/H.2/H.4 | 滚轮/按键注入录屏 | `ScrollWheelBlocker`/IME/越界滚动代码；后台注入已证无效 |
 | J.5/J.12 | Finder「放回原处」录屏、五例负例归档 | 单测 5 例 + QA diskprobe 18 条断言（README） |

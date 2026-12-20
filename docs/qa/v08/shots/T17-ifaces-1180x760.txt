@@ -1,0 +1,14 @@
+tag: T17-ifaces-1180x760
+file: docs/qa/v08/shots/T17-ifaces-1180x760.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 08:32 (HEAD 8939ac8; bundle mtime 08:35:03)
+window_requested: 1180x760
+capture_pixels: 1180x760
+scale: 1x
+page_state: grid
+sidebar: expanded
+mode: live
+os: 26.5.2 arm64
+sha256: 88ecf1b7cd5358b3bd2959ae866f52161f5e332a316db9c3a136eb0adc23fed5
+captured_at: 2026-12-20 08:35:40 CST
+source: t17 design review 自采（open -g -n 独立实例 + AXPress + screencapture -l；未激活前台、未移动光标）
