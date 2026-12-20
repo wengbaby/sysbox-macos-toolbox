@@ -578,7 +578,7 @@ final class SBLaunchMoreCell: SBDataTableCell {
     }
 
     @objc private func showMenu() {
-        guard let item, let onAction else { return }
+        guard let item else { return }
         let menu = NSMenu()
         func add(_ title: String, _ action: SBLaunchTableAction, enabled: Bool = true) {
             let entry = NSMenuItem(title: title, action: #selector(handle(_:)), keyEquivalent: "")

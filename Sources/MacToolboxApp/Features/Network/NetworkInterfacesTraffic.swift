@@ -11,6 +11,11 @@ struct NetworkInterfacesTab: View {
     @Environment(SBToastCenter.self) private var toasts
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var preview: SBPreviewPayload? = nil
+    /// 卡片网格的真实宽度（AppKit 上报）：列数断点用它，SwiftUI 的 pageWidth 只作首帧兜底。
+    @State private var gridWidth: CGFloat = 0
+    /// AppKit 岛回传的真实列数与内容高度（列数断点也以它为准）。
+    @State private var islandColumns: Int = 4
+    @State private var islandHeight: CGFloat = 0
     /// 接口分页（PRD P1-1）：默认 12 条/页，12 / 24 / 全部。
     @State private var pager = SBPager(pageSize: 12, page: 1, pageSizes: [12, 24, SBPager.all])
     /// 接口列数按内容宽显式取整：adaptive(280) 在 1440 内容宽 1112 时只能放 3 列。
@@ -54,13 +59,34 @@ struct NetworkInterfacesTab: View {
                 emptyOrSkeleton
                     .padding(.horizontal, SBSpace.s6)
             } else {
-                LazyVGrid(columns: interfaceColumns, spacing: SBSpace.s4) {
-                    ForEach(pageRows) { iface in
-                        interfaceCard(iface)
+                // AppKit 岛（t29）：卡片网格改 NSCollectionView（固定高度、不内部滚动，由本页 ScrollView 滚动）。
+                // 头栏 / 分页 / 空态 / 骨架仍是 SwiftUI；排序、分页、displayAll 仍由 rows 驱动。
+                SBNetworkInterfacesView(
+                    cards: networkCards(pageRows),
+                    spacing: SBSpace.s4,
+                    onLayout: { columns, height in
+                        islandColumns = columns
+                        islandHeight = height
+                    },
+                    onCopyIP: { payload in
+                        sbCopyToPasteboard(payload)
+                        toasts.show(kind: .info, title: "已复制接口地址", message: payload, mergeKey: "copy-ip")
+                    },
+                    onCopyJSON: { name in
+                        guard let iface = store.interfaces.first(where: { $0.name == name }) else { return }
+                        let encoder = JSONEncoder()
+                        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                        if let data = try? encoder.encode(iface), let text = String(data: data, encoding: .utf8) {
+                            sbCopyToPasteboard(text)
+                            toasts.show(kind: .info, title: "已复制接口 JSON", message: iface.name, mergeKey: "copy-json")
+                        }
+                    },
+                    onCopyIPv6: { text in
+                        sbCopyToPasteboard(text)
+                        toasts.show(kind: .info, title: "已复制 IPv6 地址", message: text, mergeKey: "copy-ipv6")
                     }
-                }
-                // 翻页 / 切换 displayAll 只换内存切片：不做卡片位移与重排动画。
-                .transaction { $0.animation = nil }
+                )
+                .frame(height: islandHeight > 0 ? islandHeight : networkGridHeight(pageRows.count))
                 .padding(.horizontal, SBSpace.s6)
                 SBPaginationBar(total: sortedInterfaces.count, pager: pager.clamped(total: sortedInterfaces.count), unit: "个接口") {
                     pager = $0
@@ -101,9 +127,58 @@ struct NetworkInterfacesTab: View {
         }
     }
 
+    /// 列宽断点：优先用网格真实宽度（AppKit 上报），首帧退回 pageWidth。
+    private var effectiveGridWidth: CGFloat { gridWidth > 0 ? gridWidth : pageWidth - 2 * SBSpace.s6 }
+
+    private var interfaceColumnCount: Int { islandColumns }
+
+    /// 固定 item 高度 220：行数 × 高度 + 行间距（外层 ScrollView 负责滚动）。
+    private func networkGridHeight(_ count: Int) -> CGFloat {
+        let cols = max(1, interfaceColumnCount)
+        let rows = (count + cols - 1) / cols
+        guard rows > 0 else { return 0 }
+        return CGFloat(rows) * 220 + CGFloat(rows - 1) * SBSpace.s4
+    }
+
+    private func networkCards(_ items: [NetworkInterfaceInfo]) -> [SBNetworkCardModel] {
+        items.map { iface in
+            let hasAddress = iface.primaryIPv4 != nil
+            let connected = iface.isUp && iface.isRunning && hasAddress
+            let firstMask = iface.ipv4Addresses.first.map { cidrSuffix($0.netmask) }
+            let gateway: String? = (store.defaultRoute?.interfaceName == iface.name) ? store.defaultRoute?.gateway : nil
+            let ipv6Text = iface.ipv6Addresses.map { $0.address }.joined(separator: "  ")
+            // 卡片内显示缩写（首 14 + 尾 10），完整值放 tooltip 与点击复制（避免 NSButton 中截断成怪串）。
+            let ipv6Short: String? = ipv6Text.isEmpty ? nil : (ipv6Text.count <= 30
+                ? ipv6Text
+                : "\(ipv6Text.prefix(14))…\(ipv6Text.suffix(10))")
+            let detail = [
+                "网关 \(gateway ?? "—")    MTU \(iface.mtu.map { "\($0)" } ?? "—")",
+                "MAC \(iface.macAddress ?? "—")"
+            ]
+            let ipPayload: String? = hasAddress
+                ? iface.ipv4Addresses.map { "\(iface.name) \($0.address)/\(cidrSuffix($0.netmask))" }.joined(separator: "\n")
+                : nil
+            return SBNetworkCardModel(
+                id: iface.name,
+                name: iface.name,
+                typeText: iface.typeDescription,
+                ipText: iface.primaryIPv4 ?? "—",
+                cidrText: firstMask.map { "/\($0)" },
+                stateText: connected ? "已连接" : (iface.isUp ? "Up · 无 IP" : "未连接"),
+                isConnected: connected,
+                isDefaultRoute: iface.isDefaultRouteInterface,
+                isVPN: isTunnel(iface),
+                detailLines: detail,
+                ipv6Full: ipv6Text.isEmpty ? nil : ipv6Text,
+                ipv6Display: ipv6Short,
+                copyIPPayload: ipPayload,
+                tooltip: "\(iface.name) · \(iface.typeDescription)" + (ipv6Text.isEmpty ? "" : "\nIPv6：\(ipv6Text)")
+            )
+        }
+    }
+
     private var interfaceColumns: [GridItem] {
-        let count = pageWidth >= 1060 ? 4 : (pageWidth >= 800 ? 3 : (pageWidth >= 540 ? 2 : 1))
-        return Array(repeating: GridItem(.flexible(), spacing: SBSpace.s4), count: count)
+        Array(repeating: GridItem(.flexible(), spacing: SBSpace.s4), count: interfaceColumnCount)
     }
 
     @ViewBuilder
