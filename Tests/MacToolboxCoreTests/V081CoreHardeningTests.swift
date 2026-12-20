@@ -116,6 +116,35 @@ final class CoreHardeningV081Tests: XCTestCase {
         XCTAssertEqual(Set(loaded.map(\.id)).count, loaded.count, "不得有重复/空条目")
     }
 
+    /// §6.4 #4（AU01.5/09）：坏行只跳过自己；全坏文件不清空成崩、不写盘。
+    @MainActor
+    func testCorruptLinesAreSkippedWithoutLosingValidEntriesOrWritingFile() throws {
+        let directory = try makeTemporaryDirectory("audit-corrupt")
+        let limit = 4 * 1024 * 1024
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let valid = try (0..<200).map { try encodeEntry(encoder, index: $0) }.joined(separator: "\n") + "\n"
+
+        // ① 尾窗首行是一段无换行的垃圾（>4 MiB 文件），其后是 200 条有效记录。
+        let corruptURL = directory.appendingPathComponent("corrupt.jsonl")
+        let corrupt = String(repeating: "x", count: limit / 2) + "\n" + String(repeating: "y", count: limit / 2) + "\n" + valid
+        try Data(corrupt.utf8).write(to: corruptURL)
+        let corruptBefore = try Data(contentsOf: corruptURL)
+        let loaded = AuditLogger(fileURL: corruptURL, maxEntries: 500).entries
+        XCTAssertEqual(loaded.count, 200, "坏行只能跳过自己，有效行必须全保留")
+        XCTAssertEqual(loaded.last?.action, "磁盘清理扫描第 199 项")
+        XCTAssertEqual(try Data(contentsOf: corruptURL), corruptBefore, "load 只读，不得改写日志")
+
+        // ② 全坏：>4 MiB 垃圾（无一条合法 JSON）→ 不崩、entries 为空、文件一字节不变。
+        let garbageURL = directory.appendingPathComponent("garbage.jsonl")
+        try Data(String(repeating: "{broken", count: 600_000).utf8).write(to: garbageURL)
+        let garbageBefore = try Data(contentsOf: garbageURL)
+        XCTAssertGreaterThan(garbageBefore.count, limit)
+        let empty = AuditLogger(fileURL: garbageURL, maxEntries: 500).entries
+        XCTAssertTrue(empty.isEmpty, "全坏日志读成空数组，但不得抛错或改写文件")
+        XCTAssertEqual(try Data(contentsOf: garbageURL), garbageBefore)
+    }
+
     // MARK: AU-04：同批同名 plist 的废纸篓目标不碰撞
 
     func testSameNamedPlistInOneBatchGetsDistinctTrashTargets() async throws {
@@ -187,8 +216,35 @@ final class CoreHardeningV081Tests: XCTestCase {
         }
     }
 
-    // MARK: AU-06：软链 DerivedData / Caches 的体积不为 0
+    /// §6.4 #14（AU04.2）：生成名必须真的能通过 AU-02 的提权 `mv` 校验；越界目标仍被拒。
+    func testGeneratedTrashDestinationPassesPrivilegedMVValidation() throws {
+        let directory = try makeTemporaryDirectory("trash-validate")
+        let service = LaunchItemService(
+            executor: PrivilegedRecordingExecutor(),
+            directories: LaunchItemDirectories(userAgent: directory.path, globalAgent: directory.path, globalDaemon: directory.path)
+        )
+        let source = "/Library/LaunchDaemons/com.acme.twin.plist"
+        let generated = service.trashDestination(for: source)
+        XCTAssertTrue((generated as NSString).lastPathComponent.contains("-"), "夹具应带连字符与点：\(generated)")
+        XCTAssertNoThrow(
+            try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .mv, arguments: ["-n", source, generated])),
+            "AU-04 生成名必须过 AU-02 校验：\(generated)"
+        )
+        // 旧格式（含空格）与纯文件名同样放行（AU02.1/02.3，兼容既有废纸篓项）。
+        for destination in [NSHomeDirectory() + "/.Trash/com.foo 2026-12-20 123456.plist", NSHomeDirectory() + "/.Trash/com.foo.plist"] {
+            XCTAssertNoThrow(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .mv, arguments: ["-n", source, destination])), destination)
+        }
+        // 反例：他人废纸篓 / 深层子目录 / `..` 逃逸，一律拒绝。
+        for destination in [
+            "/Users/other/.Trash/com.foo.plist",
+            NSHomeDirectory() + "/.Trash/sub/com.foo.plist",
+            NSHomeDirectory() + "/.Trash/../Desktop/com.foo.plist"
+        ] {
+            XCTAssertThrowsError(try SafeProcessRunner.validatePrivileged(PrivilegedCommand(tool: .mv, arguments: ["-n", source, destination])), destination)
+        }
+    }
 
+    // MARK: AU-05：磁盘扫描取消桥接与跳过计数（§6.4 #18/#19，Core 下沉项）
     func testParseDuSizesMatchesThroughSymlinkedRootPrefix() throws {
         let base = try makeTemporaryDirectory("du-link")
         let real = base.appendingPathComponent("real/caches", isDirectory: true)
@@ -222,5 +278,72 @@ final class CoreHardeningV081Tests: XCTestCase {
         // 软链根不解析时 `find -x` 与 `du` 都只回显链接本身，子目录一条都枚举不到。
         XCTAssertEqual(DiskCleanupService.firstLevelFindArguments(root: link)[1], canonicalRoot)
         XCTAssertEqual(DiskCleanupService.duArguments(root: link).last, canonicalRoot)
+    }
+
+    // MARK: AU-05：磁盘扫描取消桥接与跳过计数（§6.4 #18/#19，Core 下沉项）
+
+    /// #18（AU05.1/04）：`Task.detached` 内的循环必须能看到外层 `cancel()`，且 100 ms 内停止。
+    func testDiskScanControlCancelIsVisibleWithin100ms() {
+        let control = DiskScanControl()
+        XCTAssertFalse(control.isCancelled)
+
+        let observed = DispatchSemaphore(value: 0)
+        let ready = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            ready.signal()
+            // 10 ms × 100 = 上限 1 s：只是防测试挂死，判据看下面 100 ms 断言。
+            for _ in 0..<100 where !control.isCancelled { usleep(10_000) }
+            observed.signal()
+        }
+        ready.wait()
+        let start = Date()
+        control.cancel()
+        let signalled = observed.wait(timeout: .now() + 1) == .success
+        let elapsed = Date().timeIntervalSince(start)
+        XCTAssertTrue(signalled, "worker 必须观察到取消")
+        XCTAssertTrue(control.isCancelled)
+        XCTAssertLessThan(elapsed, 0.1, "取消必须 100 ms 内可见（实测 \(elapsed) s）")
+    }
+
+    /// #18：重复取消幂等，且不清空已累计的跳过计数。
+    func testDiskScanControlRepeatedCancelIsIdempotent() {
+        let control = DiskScanControl()
+        control.noteSkipped()
+        control.cancel()
+        control.cancel()
+        control.cancel()
+        XCTAssertTrue(control.isCancelled)
+        XCTAssertEqual(control.skipped, 1, "取消不得清零已计数")
+        XCTAssertEqual(DiskScanControl().skipped, 0, "新实例从 0 开始")
+    }
+
+    /// #19（AU05.5/06）：并发 `noteSkipped` 不丢更新；计数口径统一为「条目」。
+    func testDiskScanControlCountsSkippedEntriesConcurrently() {
+        let control = DiskScanControl()
+        DispatchQueue.concurrentPerform(iterations: 1_000) { _ in control.noteSkipped() }
+        XCTAssertEqual(control.skipped, 1_000, "并发计数不得丢更新")
+        control.cancel()
+        XCTAssertEqual(control.skipped, 1_000)
+    }
+
+    // MARK: AU-08：温度统一格式化（§6.4 #26，Core 下沉项）
+
+    /// #26（AU08.4/05）：°C/°F 同口径、1 位小数、空格单位；nil 保持「—」。
+    func testTemperatureTextUsesSingleFormatForBothUnits() {
+        XCTAssertEqual(SensorFormatting.temperatureText(0, unit: .celsius), "0.0 °C")
+        XCTAssertEqual(SensorFormatting.temperatureText(0, unit: .fahrenheit), "32.0 °F")
+        XCTAssertEqual(SensorFormatting.temperatureText(100, unit: .celsius), "100.0 °C")
+        XCTAssertEqual(SensorFormatting.temperatureText(100, unit: .fahrenheit), "212.0 °F")
+        XCTAssertEqual(SensorFormatting.temperatureText(-40, unit: .celsius), "-40.0 °C")
+        XCTAssertEqual(SensorFormatting.temperatureText(-40, unit: .fahrenheit), "-40.0 °F")
+        XCTAssertEqual(SensorFormatting.temperatureText(212, unit: .celsius), "212.0 °C")
+        XCTAssertEqual(SensorFormatting.temperatureText(212, unit: .fahrenheit), "413.6 °F")
+        // 1 位小数（不是整数，也不是原始 Double 全精度）
+        XCTAssertEqual(SensorFormatting.temperatureText(12.34, unit: .celsius), "12.3 °C")
+        XCTAssertEqual(SensorFormatting.temperatureText(12.36, unit: .celsius), "12.4 °C")
+        XCTAssertEqual(SensorFormatting.temperatureText(37, unit: .fahrenheit), "98.6 °F")
+        // 不可用传感器不得被换算成 0.0
+        XCTAssertEqual(SensorFormatting.temperatureText(nil, unit: .celsius), "—")
+        XCTAssertEqual(SensorFormatting.temperatureText(nil, unit: .fahrenheit), "—")
     }
 }

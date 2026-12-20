@@ -546,37 +546,26 @@ enum SBDiskScanner {
         let skippedDirectories: Int
     }
 
-    /// detached 任务不继承外层取消信号，取消与跳过计数由这个加锁标志在两处共享。
-    private final class ScanFlag: @unchecked Sendable {
-        private let lock = NSLock()
-        private var cancelled = false
-        private var skippedCount = 0
-
-        var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
-        func cancel() { lock.lock(); cancelled = true; lock.unlock() }
-        func noteSkipped() { lock.lock(); skippedCount += 1; lock.unlock() }
-        var skipped: Int { lock.lock(); defer { lock.unlock() }; return skippedCount }
-    }
-
+    /// detached 任务不继承外层取消信号：取消标志与跳过计数由 Core 的 `DiskScanControl` 在两处共享。
     static func scan(root: URL, minBytes: Int64, limit: Int, progress: @escaping @Sendable (Int) -> Void) async -> Swift.Result<Result, Error> {
-        let flag = ScanFlag()
+        let control = DiskScanControl()
         return await withTaskCancellationHandler(operation: {
             await Task.detached(priority: .utility) {
-                enumerateSynchronously(root: root, minBytes: minBytes, limit: limit, flag: flag, progress: progress)
+                enumerateSynchronously(root: root, minBytes: minBytes, limit: limit, control: control, progress: progress)
             }.value
         }, onCancel: {
-            flag.cancel()
+            control.cancel()
         })
     }
 
     /// 同步枚举实现（在 detached task 中运行；不含 await，避免在异步上下文使用同步迭代器）。
-    private static func enumerateSynchronously(root: URL, minBytes: Int64, limit: Int, flag: ScanFlag, progress: @Sendable (Int) -> Void) -> Swift.Result<Result, Error> {
+    private static func enumerateSynchronously(root: URL, minBytes: Int64, limit: Int, control: DiskScanControl, progress: @Sendable (Int) -> Void) -> Swift.Result<Result, Error> {
         guard FileManager.default.fileExists(atPath: root.path) else {
             return .failure(NSError(domain: "SysBox.DiskScan", code: 1, userInfo: [NSLocalizedDescriptionKey: "目录不存在：\(root.path)"]))
         }
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .isDirectoryKey, .totalFileAllocatedSizeKey]
         guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants], errorHandler: { _, _ in
-            flag.noteSkipped()
+            control.noteSkipped()
             return true
         }) else {
             return .failure(NSError(domain: "SysBox.DiskScan", code: 2, userInfo: [NSLocalizedDescriptionKey: "无法创建目录枚举器（权限不足）"]))
@@ -585,7 +574,7 @@ enum SBDiskScanner {
         var found: [LargeFileItem] = []
         var lastReport = 0
         while let object = enumerator.nextObject() {
-            if flag.isCancelled { break }
+            if control.isCancelled { break }
             guard let url = object as? URL else { continue }
             do {
                 let values = try url.resourceValues(forKeys: Set(keys))
@@ -602,22 +591,13 @@ enum SBDiskScanner {
                     }
                 }
             } catch {
-                flag.noteSkipped()
+                control.noteSkipped()
             }
         }
-        if flag.isCancelled { return .failure(CancellationError()) }
+        if control.isCancelled { return .failure(CancellationError()) }
         progress(scanned)
         let top = found.sorted { $0.bytes > $1.bytes }.prefix(limit)
-        return .success(Result(files: Array(top), scanned: scanned, skippedDirectories: flag.skipped))
-    }
-}
-
-/// 温度统一格式化（电池页与传感器页共用；缺项显示「—」而不是 0）。
-private func sbTemperatureText(_ celsius: Double?, unit: TemperatureUnit) -> String {
-    guard let celsius else { return "—" }
-    switch unit {
-    case .celsius: return String(format: "%.1f °C", celsius)
-    case .fahrenheit: return String(format: "%.1f °F", celsius * 9 / 5 + 32)
+        return .success(Result(files: Array(top), scanned: scanned, skippedDirectories: control.skipped))
     }
 }
 
@@ -683,7 +663,7 @@ struct BatteryToolsTab: View {
                         batteryFact("设计容量", b.designCapacitymAh.map { "\($0) mAh" } ?? "—")
                         batteryFact("最大容量", b.maxCapacitymAh.map { "\($0) mAh" } ?? "—")
                         batteryFact("循环次数", b.cycleCount.map { "\($0) 次" } ?? "—")
-                        batteryFact("温度", sbTemperatureText(b.temperatureCelsius, unit: store.settings.temperatureUnit))
+                        batteryFact("温度", SensorFormatting.temperatureText(b.temperatureCelsius, unit: store.settings.temperatureUnit))
                         batteryFact("系统 Condition", b.systemCondition ?? "—")
                         batteryFact("电压", b.voltageMillivolts.map { String(format: "%.2f V", Double($0) / 1000) } ?? "—")
                         batteryFact("电流", b.amperageMilliamps.map { "\($0) mA" } ?? "—")
@@ -801,7 +781,7 @@ struct SensorsToolsTab: View {
     /// 温度按设置单位显示；其余通道沿用核心层文案（RPM / 停转）。
     private func sensorText(_ reading: SensorReading) -> String {
         guard reading.isAvailable else { return "—" }
-        if reading.unit == .celsius { return sbTemperatureText(reading.value, unit: store.settings.temperatureUnit) }
+        if reading.unit == .celsius { return SensorFormatting.temperatureText(reading.value, unit: store.settings.temperatureUnit) }
         return reading.displayText
     }
 
