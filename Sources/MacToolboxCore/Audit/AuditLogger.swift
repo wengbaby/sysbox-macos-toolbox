@@ -146,7 +146,21 @@ public final class AuditLogger: ObservableObject {
     // MARK: 持久化
 
     private func load() {
-        guard let fileURL, let data = try? Data(contentsOf: fileURL), let text = String(data: data, encoding: .utf8) else { return }
+        guard let fileURL else { return }
+        // 日志由本进程轮转，但外部文件可能被异常放大；只读尾部 4MB，避免主线程启动 OOM。
+        let limit: UInt64 = 4 * 1024 * 1024
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: fileURL.path),
+              let size = attrs[.size] as? UInt64 else { return }
+        let data: Data
+        if size > limit {
+            guard let handle = try? FileHandle(forReadingFrom: fileURL) else { return }
+            defer { try? handle.close() }
+            try? handle.seek(toOffset: size - limit)
+            data = (try? handle.readToEnd()) ?? Data()
+        } else {
+            data = (try? Data(contentsOf: fileURL)) ?? Data()
+        }
+        guard let text = String(data: data, encoding: .utf8) else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         var loaded: [AuditEntry] = []
@@ -160,6 +174,11 @@ public final class AuditLogger: ObservableObject {
     private func appendToFile(_ entry: AuditEntry) {
         guard let fileURL else { return }
         LocalDataLocation.ensureDirectory(fileURL.deletingLastPathComponent())
+        // 拒绝写符号链接：避免本地攻击者把审计日志指向任意可写路径。
+        if let values = try? fileURL.resourceValues(forKeys: [.isSymbolicLinkKey]), values.isSymbolicLink == true {
+            lastWriteError = "审计日志是符号链接，已拒绝写入"
+            return
+        }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         let data: Data

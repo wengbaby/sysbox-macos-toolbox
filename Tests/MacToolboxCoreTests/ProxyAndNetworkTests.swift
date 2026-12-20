@@ -126,6 +126,11 @@ final class ProxyParsingTests: XCTestCase {
         XCTAssertTrue(diff.contains(where: { $0.contains("PAC") }))
         XCTAssertTrue(diff.contains(where: { $0.contains("忽略列表") }))
 
+        var httpsChanged = a
+        httpsChanged.https = ProxyEndpoint(enabled: true, host: "127.0.0.1", port: 8443)
+        let httpsDiff = httpsChanged.differences(from: a)
+        XCTAssertEqual(httpsDiff, ["HTTPS：未启用 → 127.0.0.1:8443"])
+
         var c = a
         c.http = ProxyEndpoint(enabled: false, host: "ignored", port: 1)
         var d = a

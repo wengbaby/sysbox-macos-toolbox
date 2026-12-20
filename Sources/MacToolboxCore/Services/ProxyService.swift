@@ -48,6 +48,7 @@ public final class ProxyService: @unchecked Sendable {
 
     public func listServices() async throws -> [NetworkService] {
         let result = try await executor.run(.networksetup, ["-listallnetworkservices"], timeout: 10)
+        if result.timedOut { throw ProxyServiceError.commandTimedOut }
         if result.succeeded {
             return NetworksetupOutputParser.parseServicesList(result.stdout)
         }

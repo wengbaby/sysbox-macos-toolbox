@@ -52,8 +52,6 @@ public enum SCUtilDNSParser {
             switch rawKey {
             case "domain":
                 domain = value
-            case "search domain":
-                if !value.isEmpty { searchDomains.append(value) }
             case "flags":
                 flags = value
                 isScoped = value.contains("Scoped")

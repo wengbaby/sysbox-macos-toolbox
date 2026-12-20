@@ -423,6 +423,10 @@ public final class LaunchItemService: @unchecked Sendable {
         guard fileURL.deletingLastPathComponent().path == dirURL.path else {
             throw LaunchItemError.unsafePrivilegedPath(path: path, reason: "父目录不是 \(directory)")
         }
+        // 父目录本身也必须是真实目录：standardized 不解析符号链接。
+        guard fileURL.deletingLastPathComponent().resolvingSymlinksInPath().path == dirURL.resolvingSymlinksInPath().path else {
+            throw LaunchItemError.unsafePrivilegedPath(path: path, reason: "父目录经符号链接解析后不是 \(directory)")
+        }
         var info = stat()
         guard lstat(fileURL.path, &info) == 0 else {
             throw LaunchItemError.unsafePrivilegedPath(path: path, reason: "无法读取文件属性（lstat 失败）")
@@ -478,6 +482,9 @@ public final class LaunchItemService: @unchecked Sendable {
         }
         guard fileURL.deletingLastPathComponent().path == dirURL.path else {
             throw LaunchItemError.unsafePrivilegedPath(path: path, reason: "不在系统级目录 \(directory) 内")
+        }
+        guard fileURL.deletingLastPathComponent().resolvingSymlinksInPath().path == dirURL.resolvingSymlinksInPath().path else {
+            throw LaunchItemError.unsafePrivilegedPath(path: path, reason: "父目录经符号链接解析后不在 \(directory) 内")
         }
         var info = stat()
         guard lstat(fileURL.path, &info) == 0 else {

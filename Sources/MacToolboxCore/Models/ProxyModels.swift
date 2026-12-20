@@ -148,7 +148,7 @@ public struct ProxyConfiguration: Codable, Sendable, Equatable, Hashable {
     public func differences(from other: ProxyConfiguration) -> [String] {
         var diff: [String] = []
         if http != other.http { diff.append("HTTP：\(other.http.displayAddress) → \(http.displayAddress)") }
-        if https != other.https { diff.append("HTTPS：\(other.https.displayAddress) → \(http.displayAddress)") }
+        if https != other.https { diff.append("HTTPS：\(other.https.displayAddress) → \(https.displayAddress)") }
         if socks != other.socks { diff.append("SOCKS：\(other.socks.displayAddress) → \(socks.displayAddress)") }
         if pacEnabled != other.pacEnabled || pacURL != other.pacURL {
             diff.append("PAC：\(other.pacEnabled ? other.pacURL : "关") → \(pacEnabled ? pacURL : "关")")
