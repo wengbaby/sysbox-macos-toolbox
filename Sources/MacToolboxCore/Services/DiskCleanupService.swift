@@ -226,6 +226,33 @@ public final class DiskCleanupService: @unchecked Sendable {
         func markUnsized(_ category: DiskCleanupCategory) {
             unsizedCategories.insert(category)
         }
+
+        /// 合并单个 root 的产物（固定顺序调用，集合运算无关顺序，条目随后统一排序）。
+        func merge(_ part: RootScan) {
+            items.append(contentsOf: part.items)
+            inaccessible.append(contentsOf: part.inaccessible)
+            deniedCategories.formUnion(part.deniedCategories)
+            timedOutCategories.formUnion(part.timedOutCategories)
+            unsizedCategories.formUnion(part.unsizedCategories)
+        }
+    }
+
+    /// 单个 root 的扫描产物（值类型）：并发扫描时每个 root 独占一个 `Collector`，
+    /// 跨任务只传递这份不可变快照，从而不共享任何可变状态。
+    private struct RootScan: Sendable {
+        let items: [DiskCleanupItem]
+        let inaccessible: [String]
+        let deniedCategories: Set<DiskCleanupCategory>
+        let timedOutCategories: Set<DiskCleanupCategory>
+        let unsizedCategories: Set<DiskCleanupCategory>
+
+        init(_ collector: Collector) {
+            items = collector.items
+            inaccessible = collector.inaccessible
+            deniedCategories = collector.deniedCategories
+            timedOutCategories = collector.timedOutCategories
+            unsizedCategories = collector.unsizedCategories
+        }
     }
 
     /// 单个 root 的时间预算。所有阻塞操作都在 `find`/`du` 子进程里，剩余预算耗尽即视为超时。
@@ -250,12 +277,18 @@ public final class DiskCleanupService: @unchecked Sendable {
     }
 
     private func buildScan(now: Date, mounts: MountedImageInfo, running: Set<String>) async -> ScanSnapshot {
+        // AU-20：4 个清理根目录互不依赖 → 各自独立 Collector 并发扫描（每根仍是自己的 RootBudget/取消口径），
+        // 再按固定 root 顺序合并；最终排序本身是全序，所以条目与集合结果与串行扫描逐字段一致。
+        async let installers = scanInstallerRoot(roots.downloads, category: .installers, now: now, mounts: mounts)
+        async let trashed = scanInstallerRoot(roots.trash, category: .trash, now: now, mounts: mounts)
+        async let derivedData = scanXcodeDerivedData(now: now, mounts: mounts, running: running)
+        async let caches = scanUserCaches(now: now, mounts: mounts, running: running)
         let collector = Collector()
-        // 每个 root 独立预算：枚举超时只跳过该类别，不阻塞整次扫描（t5：~/Downloads 的 open 层会无限阻塞）。
-        await scanInstallerRoot(roots.downloads, category: .installers, now: now, mounts: mounts, collector: collector)
-        await scanInstallerRoot(roots.trash, category: .trash, now: now, mounts: mounts, collector: collector)
-        await scanXcodeDerivedData(now: now, mounts: mounts, running: running, collector: collector)
-        await scanUserCaches(now: now, mounts: mounts, running: running, collector: collector)
+        // 固定 order 合并：并发只是重叠等待，不改变任何 root 内部的记录顺序。
+        collector.merge(await installers)
+        collector.merge(await trashed)
+        collector.merge(await derivedData)
+        collector.merge(await caches)
         // 稳定排序：分类 → 分配大小降序 → 路径，避免每次刷新跳序。
         let order = Dictionary(uniqueKeysWithValues: DiskCleanupCategory.allCases.enumerated().map { ($1, $0) })
         let items = collector.items.sorted { lhs, rhs in
@@ -277,15 +310,20 @@ public final class DiskCleanupService: @unchecked Sendable {
     // MARK: 有界枚举（子进程 + 硬超时）
 
     /// 安装包：`find` 子进程枚举（固定参数、无 shell），超时整类跳过。
-    private func scanInstallerRoot(_ root: URL, category: DiskCleanupCategory, now: Date, mounts: MountedImageInfo, collector: Collector) async {
+    private func scanInstallerRoot(_ root: URL, category: DiskCleanupCategory, now: Date, mounts: MountedImageInfo) async -> RootScan {
+        // 每个 root 独立预算：枚举超时只跳过该类别，不阻塞其它 root（t5：~/Downloads 的 open 层会无限阻塞）。
+        let collector = Collector()
         let budget = RootBudget(timeout: rootTimeout)
-        guard let urls = await enumerateInstallerPaths(root, category: category, budget: budget, collector: collector) else { return }
+        guard let urls = await enumerateInstallerPaths(root, category: category, budget: budget, collector: collector) else {
+            return RootScan(collector)
+        }
         // lstat/体积在主线程之外完成；数量由 find 输出决定，已被预算截住。
         let outcome = await Self.runOffMain {
             self.makeInstallerItems(urls, category: category, now: now, mounts: mounts)
         }
         collector.items.append(contentsOf: outcome.items)
         for path in outcome.deniedPaths { collector.deny(category, path) }
+        return RootScan(collector)
     }
 
     private func enumerateInstallerPaths(_ root: URL, category: DiskCleanupCategory, budget: RootBudget, collector: Collector) async -> [URL]? {
@@ -310,24 +348,32 @@ public final class DiskCleanupService: @unchecked Sendable {
     }
 
     /// `DerivedData/*` 一级子目录（每个构建缓存一个条目），不向下递归找候选。
-    private func scanXcodeDerivedData(now: Date, mounts: MountedImageInfo, running: Set<String>, collector: Collector) async {
+    private func scanXcodeDerivedData(now: Date, mounts: MountedImageInfo, running: Set<String>) async -> RootScan {
+        let collector = Collector()
         let budget = RootBudget(timeout: rootTimeout)
-        guard let entries = await enumerateFirstLevelEntries(roots.xcodeDerivedData, category: .xcodeDerivedData, budget: budget, collector: collector) else { return }
+        guard let entries = await enumerateFirstLevelEntries(roots.xcodeDerivedData, category: .xcodeDerivedData, budget: budget, collector: collector) else {
+            return RootScan(collector)
+        }
         let items = await Self.runOffMain {
             self.makeDirectoryItems(entries, category: .xcodeDerivedData, running: running, now: now, mounts: mounts)
         }
         collector.items.append(contentsOf: items)
+        return RootScan(collector)
     }
 
     /// `~/Library/Caches/*` 一级子目录（不递归）；排除开发者缓存（Homebrew/SwiftPM/pip/npm 等）。
-    private func scanUserCaches(now: Date, mounts: MountedImageInfo, running: Set<String>, collector: Collector) async {
+    private func scanUserCaches(now: Date, mounts: MountedImageInfo, running: Set<String>) async -> RootScan {
+        let collector = Collector()
         let budget = RootBudget(timeout: rootTimeout)
-        guard let entries = await enumerateFirstLevelEntries(roots.userCaches, category: .userCaches, budget: budget, collector: collector) else { return }
+        guard let entries = await enumerateFirstLevelEntries(roots.userCaches, category: .userCaches, budget: budget, collector: collector) else {
+            return RootScan(collector)
+        }
         let included = entries.filter { Self.isIncludedCacheDirectory($0.url.lastPathComponent) }
         let items = await Self.runOffMain {
             self.makeDirectoryItems(included, category: .userCaches, running: running, now: now, mounts: mounts)
         }
         collector.items.append(contentsOf: items)
+        return RootScan(collector)
     }
 
     /// 一级子目录（含符号链接，不递归）：`find` 列名 + `du -d 1` 量体积，两个子进程各有硬超时。
