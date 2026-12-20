@@ -80,14 +80,18 @@ struct SysBoxCommands: Commands {
                 .keyboardShortcut(.leftArrow, modifiers: .option)
             Button("下一页") { NotificationCenter.default.post(name: .sbPagerNext, object: nil) }
                 .keyboardShortcut(.rightArrow, modifiers: .option)
-            Button("刷新当前页") {
+            // AU-14：⌘R 只通知当前页刷新（各页 onChange(of: refreshToken) 自理），
+            // 全局刷新挪到 ⇧⌘R，避免每次刷新都串行跑完 12 个域。
+            Button("刷新当前页") { app.refreshToken &+= 1 }
+                .keyboardShortcut("r", modifiers: .command)
+            Button("全部刷新") {
                 app.refreshToken &+= 1
                 Task {
                     await store.refreshAll()
                     await store.refreshQuickActionStates()
                 }
             }
-            .keyboardShortcut("r", modifiers: .command)
+            .keyboardShortcut("r", modifiers: [.command, .shift])
         }
     }
 }

@@ -73,11 +73,24 @@ public final class AuditLogger: ObservableObject {
     @Published public private(set) var lastWriteError: String?
     public let fileURL: URL?
     public let maxEntries: Int
+    /// 追加与压缩共用的串行 I/O 队列：压缩是 O(n) 全量重写，不能占住 `@MainActor`。
+    /// 进程内共享：同一进程里新建实例的 `flush()` 也能等到旧实例排队的写入。
+    private static let ioQueue = DispatchQueue(label: "com.sysbox.audit.log.io", qos: .utility)
+    /// 文件里已有的有效行数；到 `trimThreshold` 才压缩一次，其余写入都是 O(1) 追加。
+    private var fileLineCount = 0
 
     public init(fileURL: URL? = LocalDataLocation.applicationSupportDirectory().appendingPathComponent("audit-log.jsonl"), maxEntries: Int = 500) {
         self.fileURL = fileURL
         self.maxEntries = maxEntries
         load()
+    }
+
+    /// 平摊压缩阈值：500 条上限时第 600 条触发一次裁剪（回落到 500），99% 的写入只是追加一行。
+    private var trimThreshold: Int { max(maxEntries + maxEntries / 5, maxEntries + 1) }
+
+    /// 等 I/O 队列排空（同一进程内「写完即可读到」；测试用它取确定性文件状态）。
+    func flush() {
+        Self.ioQueue.sync {}
     }
 
     public func log(
@@ -109,15 +122,23 @@ public final class AuditLogger: ObservableObject {
         entries.append(entry)
         if entries.count > maxEntries {
             entries.removeFirst(entries.count - maxEntries)
-            rewriteFile()
+        }
+        guard fileURL != nil else { return }
+        fileLineCount += 1
+        if fileLineCount >= trimThreshold {
+            fileLineCount = maxEntries
+            compact(entries)
         } else {
-            appendToFile(entry)
+            append(entry)
         }
     }
 
     public func clear() {
         entries.removeAll()
+        fileLineCount = 0
         if let fileURL {
+            // 先排空：删除之后才不会有排队的追加把文件重新建出来。
+            flush()
             try? FileManager.default.removeItem(at: fileURL)
         }
     }
@@ -147,6 +168,7 @@ public final class AuditLogger: ObservableObject {
 
     private func load() {
         guard let fileURL else { return }
+        flush()
         // O_NOFOLLOW：日志路径被替换为符号链接时直接失败，不读目标文件。
         let fd = open(fileURL.path, O_RDONLY | O_NOFOLLOW)
         guard fd >= 0 else { return }
@@ -175,64 +197,118 @@ public final class AuditLogger: ObservableObject {
             guard let lineData = String(line).data(using: .utf8), let entry = try? decoder.decode(AuditEntry.self, from: lineData) else { continue }
             loaded.append(entry)
         }
+        fileLineCount = loaded.count
         entries = Array(loaded.suffix(maxEntries))
     }
 
-    private func appendToFile(_ entry: AuditEntry) {
+    /// 追加一行（O(1)，实际 open/write 在 I/O 队列上）：仅新建或常规文件可写。
+    private func append(_ entry: AuditEntry) {
         guard let fileURL else { return }
-        LocalDataLocation.ensureDirectory(fileURL.deletingLastPathComponent())
-        // O_NOFOLLOW：check 与 write 之间被换成符号链接也不会跟随。
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        let data: Data
+        var line: Data
         do {
-            data = try encoder.encode(entry)
+            line = try encoder.encode(entry)
         } catch {
             lastWriteError = "审计条目编码失败：\(error.localizedDescription)"
             return
         }
-        var line = data
         line.append(0x0A)
         let path = fileURL.path
-        let fd = open(path, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0o600)
-        guard fd >= 0 else {
+        let directory = fileURL.deletingLastPathComponent()
+        // 同步预检：路径被换成符号链接/特殊文件时立即报错并拒绝，不排队、不写目标。
+        guard Self.isWritableTarget(path) else {
             lastWriteError = "审计日志不可写或路径是符号链接：\(fileURL.lastPathComponent)"
             return
         }
-        defer { close(fd) }
-        let written = line.withUnsafeBytes { buffer -> Int in
-            guard let base = buffer.baseAddress else { return 0 }
-            return write(fd, base, buffer.count)
+        Self.ioQueue.async { [weak self] in
+            LocalDataLocation.ensureDirectory(directory)
+            // O_NOFOLLOW：预检与写入之间被换成符号链接也不会跟随。
+            let fd = open(path, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0o600)
+            guard fd >= 0 else {
+                self?.report("审计日志不可写或路径是符号链接：\(fileURL.lastPathComponent)")
+                return
+            }
+            defer { close(fd) }
+            // 第一个字节落盘前就把权限收到 0600：旧版本留下的 0644 不再有暴露窗口。
+            _ = fchmod(fd, 0o600)
+            guard Self.writeAll(fd, line) else {
+                self?.report("写入审计日志失败（短写）")
+                return
+            }
+            self?.report(nil)
         }
-        guard written == line.count else {
-            lastWriteError = "写入审计日志失败（短写）"
-            return
-        }
-        LocalDataLocation.restrictFilePermissions(fileURL)
-        lastWriteError = nil
     }
 
-    private func rewriteFile() {
+    /// 平摊压缩：写满 `maxEntries` 条的 0600 临时文件，再 `rename` 原子替换（无 0644 窗口、无半份文件）。
+    private func compact(_ keep: [AuditEntry]) {
         guard let fileURL else { return }
-        if (try? fileURL.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true {
+        let path = fileURL.path
+        let directory = fileURL.deletingLastPathComponent()
+        let tempName = fileURL.lastPathComponent
+        guard Self.isWritableTarget(path) else {
             lastWriteError = "审计日志是符号链接，已拒绝重写"
             return
         }
-        LocalDataLocation.ensureDirectory(fileURL.deletingLastPathComponent())
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        var lines: [String] = []
-        for entry in entries {
-            if let data = try? encoder.encode(entry), let line = String(data: data, encoding: .utf8) {
-                lines.append(line)
+        Self.ioQueue.async { [weak self] in
+            LocalDataLocation.ensureDirectory(directory)
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            var payload = Data()
+            payload.reserveCapacity(keep.count * 320)
+            for entry in keep {
+                guard let data = try? encoder.encode(entry) else { continue }
+                payload.append(data)
+                payload.append(0x0A)
             }
+            let temp = directory.appendingPathComponent(".\(tempName).tmp-\(UUID().uuidString)")
+            let fd = open(temp.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+            guard fd >= 0 else {
+                self?.report("压缩审计日志失败：无法创建临时文件")
+                return
+            }
+            let written = Self.writeAll(fd, payload)
+            fsync(fd)
+            close(fd)
+            guard written else {
+                unlink(temp.path)
+                self?.report("压缩审计日志失败：写入不完整")
+                return
+            }
+            // rename 在同一目录内是原子替换，权限随临时文件保持 0600。
+            guard rename(temp.path, path) == 0 else {
+                unlink(temp.path)
+                self?.report("压缩审计日志失败：替换目标失败")
+                return
+            }
+            self?.report(nil)
         }
-        do {
-            try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: fileURL, options: .atomic)
-            LocalDataLocation.restrictFilePermissions(fileURL)
-            lastWriteError = nil
-        } catch {
-            lastWriteError = "重写审计日志失败：\(error.localizedDescription)"
+    }
+
+    /// I/O 队列上的结果要回到主线程写 `@Published` 状态。
+    private nonisolated func report(_ message: String?) {
+        Task { @MainActor [weak self] in
+            self?.lastWriteError = message
+        }
+    }
+
+    /// 目标必须不存在或是常规文件：符号链接 / FIFO / 目录一律拒绝（配合 open 的 `O_NOFOLLOW`）。
+    private nonisolated static func isWritableTarget(_ path: String) -> Bool {
+        var info = stat()
+        if lstat(path, &info) != 0 { return errno == ENOENT }
+        return (info.st_mode & S_IFMT) == S_IFREG
+    }
+
+    private nonisolated static func writeAll(_ fd: Int32, _ data: Data) -> Bool {
+        data.withUnsafeBytes { buffer -> Bool in
+            guard let base = buffer.baseAddress else { return data.isEmpty }
+            var offset = 0
+            while offset < buffer.count {
+                let written = write(fd, base + offset, buffer.count - offset)
+                guard written > 0 else { return false }
+                offset += written
+            }
+            return true
         }
     }
 }

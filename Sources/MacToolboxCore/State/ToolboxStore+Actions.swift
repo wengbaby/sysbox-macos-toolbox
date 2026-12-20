@@ -533,12 +533,12 @@ extension ToolboxStore {
             showToast(.info, "没有可回滚的代理快照")
             return .failure("没有可回滚的代理快照")
         }
-        let previousSnapshots = proxySnapshots
         let result = await rollbackToSnapshot(last, confirmed: confirmed)
         if result.success {
-            let remaining = Array(previousSnapshots.dropLast())
+            // 按 id 从「当前」快照栈移除：回滚期间并发入栈的新快照不能被回滚前的旧数组整表覆盖（AU-15）。
+            // 审计已在 rollbackToSnapshot 内写过一条，这里不再重复。
+            let remaining = proxySnapshots.filter { $0.id != last.id }
             proxySnapshots = remaining
-            recordAudit(module: "D3 代理", action: "回滚最近一次代理修改", target: last.services.joined(separator: "、"), result: .rolledBack, rollback: .rolledBack, privilege: .L2, authorization: .systemAuthorizationDialog, detail: "回滚前快照原因：\(last.reason)")
             // 出栈落盘失败不能静默：界面会继续显示这条已被系统回滚的快照。
             if !proxyService.repository.saveSnapshots(remaining) {
                 let reason = proxyService.repository.lastPersistenceError ?? "未知写入错误"

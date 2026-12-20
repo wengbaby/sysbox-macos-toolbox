@@ -51,6 +51,8 @@ struct RootView: View {
         .preferredColorScheme(preferredScheme)
         .environment(\.sbWindowActive, scenePhase == .active)
         .task {
+            // debug 构建会真的求值（release 随 assert 编译掉），口径回归在这里当场炸掉。
+            assert(PermissionSummary.selfCheck(), "PermissionSummary 真值表回归（AU-11）")
             guard !didBootstrap else { return }
             didBootstrap = true
             seedMirrors()
@@ -173,10 +175,8 @@ struct RootView: View {
 
     private var accessBadge: Int {
         guard !isDemoMode else { return 0 }
-        let loc = permissions.locationAuthorization
-        let needsLocation = loc != .authorized && loc != .unknown
-        let needsFDA = permissions.fullDiskAccess != .likelyGranted
-        return (needsLocation || needsFDA) ? 1 : 0
+        // AU-11：与页头胶囊同源判定，`.unknown` 不告警。
+        return PermissionSummary.requiresAttention(permissions) ? 1 : 0
     }
 
     private var preferredScheme: ColorScheme? {
@@ -310,9 +310,7 @@ struct RootView: View {
 
     private var needsAttention: Bool {
         if isDemoMode { return false }
-        let locBad = permissions.locationAuthorization != .authorized && permissions.locationAuthorization != .unknown
-        let fdaBad = permissions.fullDiskAccess == .likelyDenied
-        return locBad || fdaBad
+        return PermissionSummary.requiresAttention(permissions)
     }
 
     private var headerPermission: SBHeaderPermission {
@@ -323,6 +321,10 @@ struct RootView: View {
         if needsAttention {
             return SBHeaderPermission(text: "需授权", kind: .warning, symbol: "lock.shield",
                                       help: "部分权限未授予，点击查看权限与审计")
+        }
+        if PermissionSummary.hasUnconfirmed(permissions) {
+            return SBHeaderPermission(text: "待确认", kind: .neutral, symbol: "questionmark.circle",
+                                      help: "权限状态尚未确认（定位或完全磁盘访问未探测完成），点击查看权限与审计")
         }
         return SBHeaderPermission(text: "权限正常", kind: .success, symbol: "checkmark.shield",
                                   help: "权限状态正常，点击查看权限与审计")

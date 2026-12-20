@@ -14,7 +14,6 @@ public enum LaunchItemError: Error, LocalizedError, Equatable {
     case systemLocked
     case unsupportedScope
     case registrationFailed(String)
-    case deletionNotAvailableInTransitionState(String)
     case unsafePrivilegedPath(path: String, reason: String)
 
     public var errorDescription: String? {
@@ -30,8 +29,6 @@ public enum LaunchItemError: Error, LocalizedError, Equatable {
         case .systemLocked: return "该系统启动项受 SIP 保护（系统锁定，只读），禁止启停与删除"
         case .unsupportedScope: return "该来源不支持此操作"
         case .registrationFailed(let reason): return "登录项注册失败：\(reason)"
-        case .deletionNotAvailableInTransitionState(let path):
-            return "当前为系统授权对话框模式（未部署持久化 Helper）：不提供系统级 plist 删除；请经 Finder 认证后手动移入废纸篓：\(path)"
         case .unsafePrivilegedPath(let path, let reason):
             return "拒绝以管理员权限操作该 plist（\(reason)）：\(InputValidator.sanitizeForLog(path))"
         }
@@ -250,47 +247,6 @@ public final class LaunchItemService: @unchecked Sendable {
             throw LaunchItemError.writeFailed("移入废纸篓失败：\(error.localizedDescription)")
         }
         return (resulting as URL?) ?? URL(fileURLWithPath: path)
-    }
-
-    // MARK: 全局（/Library）项
-
-    /// 通过系统管理员授权对话框启停 `/Library/LaunchAgents` 或 `/Library/LaunchDaemons` 项。
-    public func togglePrivilegedItem(_ item: LaunchItem, enabled: Bool) async throws {
-        guard !item.scope.isSystemProtected else { throw LaunchItemError.systemLocked }
-        guard item.scope == .globalAgent || item.scope == .globalDaemon else { throw LaunchItemError.unsupportedScope }
-        guard InputValidator.isValidLaunchLabel(item.label) else { throw LaunchItemError.invalidLabel(item.label) }
-        // 系统级启停会以 root 加载 plist：路径、类型、属主必须全部通过校验，否则直接拒绝。
-        let plistPath = try Self.validatedPrivilegedPlistPath(item.plistPath, directory: item.scope.directoryPath)
-        let domain = item.scope == .globalDaemon ? "system" : guiDomain
-        var commands: [PrivilegedCommand] = []
-        if enabled {
-            commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["enable", "\(domain)/\(item.label)"]))
-            if item.state == .running || item.state == .loaded {
-                commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["kickstart", "-k", "\(domain)/\(item.label)"]))
-            } else {
-                commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["bootstrap", domain, plistPath]))
-            }
-        } else {
-            commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["disable", "\(domain)/\(item.label)"]))
-            // 未加载时 bootout 必然失败：显式允许忽略，但不能吞掉 disable 的失败。
-            commands.append(PrivilegedCommand(tool: .launchctl, arguments: ["bootout", "\(domain)/\(item.label)"], allowsFailure: true))
-        }
-        let result = try await executor.runPrivilegedBatch(commands, timeout: 30)
-        if result.timedOut { throw CommandError.timedOut(executable: "launchctl", seconds: 30) }
-        if result.exitCode != 0 {
-            let text = result.stderr.isEmpty ? result.stdout : result.stderr
-            if text.localizedCaseInsensitiveContains("no such process") || text.localizedCaseInsensitiveContains("not loaded") {
-                return
-            }
-            throw LaunchItemError.launchctlFailed(text)
-        }
-    }
-
-    /// 过渡态：系统级 plist 删除不提供自动化通道（没有受控特权助手时不得以 rm/任意路径写入越权）。
-    public func deletePrivilegedItem(_ item: LaunchItem) async throws {
-        guard !item.scope.isSystemProtected else { throw LaunchItemError.systemLocked }
-        guard item.scope == .globalAgent || item.scope == .globalDaemon else { throw LaunchItemError.unsupportedScope }
-        throw LaunchItemError.deletionNotAvailableInTransitionState(item.plistPath)
     }
 
     // MARK: 批量删除

@@ -49,20 +49,6 @@ public enum ProxyCommandBuilder {
         try commands(for: .direct, service: service)
     }
 
-    /// 仅切换某协议开关。
-    public static func setStateCommand(_ enabled: Bool, protocolKind: ProxyProtocolKind, service: String) throws -> [String] {
-        guard InputValidator.isValidServiceName(service) else {
-            throw ProxyValidationError.invalidServiceName(service)
-        }
-        let flag: String
-        switch protocolKind {
-        case .http: flag = "-setwebproxystate"
-        case .https: flag = "-setsecurewebproxystate"
-        case .socks: flag = "-setsocksfirewallproxystate"
-        }
-        return [flag, service, enabled ? "on" : "off"]
-    }
-
     /// bypass 参数：为空时传 `Empty` 以清空列表。
     public static func bypassArguments(_ domains: [String]) -> [String] {
         guard !domains.isEmpty else { return ["Empty"] }

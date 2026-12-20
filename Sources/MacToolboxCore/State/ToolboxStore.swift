@@ -469,18 +469,22 @@ public final class ToolboxStore: ObservableObject {
             isRefreshing = false
             lastRefreshAt = Date()
         }
-        await refreshPermissions()
-        await refreshProcesses()
-        await refreshThroughput()
-        await refreshLaunchItems()
-        await refreshProxy()
-        await refreshWiFi()
+        // AU-14b：互不依赖的域并发刷新——各域自带 in-flight 守卫，重复触发只会被挡掉，
+        // 因此并发化只缩短墙钟时间，不改变任何域的结果/错误口径。
+        async let permissions = refreshPermissions()
+        async let processes = refreshProcesses()
+        async let throughput = refreshThroughput()
+        async let launchItems = refreshLaunchItems()
+        async let proxy = refreshProxy()
+        async let wifi = refreshWiFi()
+        async let system = refreshSystem()
+        async let ports = refreshPorts()
+        async let sensors = refreshSensors()
+        _ = await (permissions, processes, throughput, launchItems, proxy, wifi, system, ports, sensors)
+        // 网络域读 `proxyServices`（代理域的产出）判断要查哪些服务的 DNS，必须排在代理之后。
         await refreshNetwork()
-        await refreshSystem()
-        await refreshPorts()
         refreshSystemCPU()
         refreshSystemMemory()
-        await refreshSensors()
     }
 
     // MARK: 各域刷新
@@ -501,6 +505,8 @@ public final class ToolboxStore: ObservableObject {
             return
         }
         latestProcesses = samples
+        // 已退出的 PID 必须从暂停集合移除：否则系统复用该 PID 后，毫不相干的新进程会显示「恢复」（AU-12）。
+        pruneSuspendedPIDs(keeping: samples)
         // 摘要按「可见切片」去重：采样时刻、0.1pp CPU、1MB 内存以内的抖动不再触发整树刷新。
         applyProcessSummary(ProcessSummary(samples: samples))
         // 进程页不可见时停止发布全量数组，避免 1010 行 @Published 触发整树重新布局。
@@ -509,6 +515,14 @@ public final class ToolboxStore: ObservableObject {
             didPublishDuringTick = true
         }
         if errorMessage != nil { errorMessage = nil }
+    }
+
+    /// 只保留仍在运行的暂停 PID；集合没变化时不写 `@Published`，避免每次 2 s tick 多一次发布。
+    private func pruneSuspendedPIDs(keeping samples: [ProcessSample]) {
+        guard !suspendedPIDs.isEmpty else { return }
+        let alive = Set(samples.map(\.pid))
+        let pruned = suspendedPIDs.intersection(alive)
+        if pruned != suspendedPIDs { suspendedPIDs = pruned }
     }
 
     public func refreshThroughput() async {

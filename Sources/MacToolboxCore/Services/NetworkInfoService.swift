@@ -51,13 +51,6 @@ public final class NetworkInfoService: @unchecked Sendable {
         return RouteOutputParser.parseDefaultRoute(result.stdout)
     }
 
-    public func defaultRouteIPv6() async -> DefaultRouteInfo? {
-        guard let result = try? await executor.run(.route, ["-n", "get", "-inet6", "default"], timeout: 5), result.succeeded else {
-            return nil
-        }
-        return RouteOutputParser.parseDefaultRoute(result.stdout)
-    }
-
     public func routes() async -> [RouteEntry] {
         async let v4 = try? executor.run(.netstat, ["-rn", "-f", "inet"], timeout: 8)
         async let v6 = try? executor.run(.netstat, ["-rn", "-f", "inet6"], timeout: 8)
@@ -252,25 +245,38 @@ public final class NetworkInfoService: @unchecked Sendable {
     }
 }
 
+/// 诊断用的共享 ephemeral 会话（AU-13）：原先每次诊断都新建 `URLSession` 且从不 `invalidate`，
+/// 连续诊断会堆积会话与连接池。改为单一复用会话，逐次超时用 `URLRequest.timeoutInterval` 表达。
+public enum DiagnosticHTTP {
+    public typealias Fetcher = @Sendable (URLRequest) async throws -> (Data, URLResponse)
+
+    public static let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 6
+        configuration.timeoutIntervalForResource = 8
+        configuration.waitsForConnectivity = false
+        return URLSession(configuration: configuration)
+    }()
+
+    public static let defaultFetcher: Fetcher = { try await session.data(for: $0) }
+}
+
 /// 公网出口 IP 查询：仅用户主动触发，失败降级不编造。
 public enum PublicIPService {
     public static let endpointString = "https://api.ipify.org?format=json"
 
-    public static func query(timeout: TimeInterval = 6) async -> PublicIPState {
+    /// `fetcher` 仅用于测试注入（不发真实网络请求）。
+    public static func query(timeout: TimeInterval = 6, fetcher: DiagnosticHTTP.Fetcher? = nil) async -> PublicIPState {
         guard let url = URL(string: endpointString) else {
             return .unavailable(reason: "查询地址无效")
         }
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = timeout
-        configuration.timeoutIntervalForResource = timeout
-        configuration.waitsForConnectivity = false
-        let session = URLSession(configuration: configuration)
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
+        request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("SysBox/1.0 (manual public IP query)", forHTTPHeaderField: "User-Agent")
         do {
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await (fetcher ?? DiagnosticHTTP.defaultFetcher)(request)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                 return .unavailable(reason: "公网 IP 查询服务返回异常状态")
             }
@@ -288,9 +294,12 @@ public enum PublicIPService {
 /// 连通性测试：网关 Ping、公网 DNS 解析耗时、HTTPS 延迟。仅在用户点击「开始检测」时执行。
 public final class ConnectivityService: @unchecked Sendable {
     private let network: NetworkInfoService
+    private let fetcher: DiagnosticHTTP.Fetcher
 
-    public init(networkInfoService: NetworkInfoService = NetworkInfoService()) {
+    /// `fetcher` 仅用于测试注入（不发真实网络请求）。
+    public init(networkInfoService: NetworkInfoService = NetworkInfoService(), fetcher: DiagnosticHTTP.Fetcher? = nil) {
         self.network = networkInfoService
+        self.fetcher = fetcher ?? DiagnosticHTTP.defaultFetcher
     }
 
     public func testGateway(_ gateway: String?) async -> ConnectivityResult {
@@ -323,16 +332,12 @@ public final class ConnectivityService: @unchecked Sendable {
         guard let url = URL(string: "https://www.apple.com/library/test/success.html") else {
             return ConnectivityResult(kind: .https, target: "apple.com", success: false, message: "测试地址无效")
         }
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 6
-        configuration.timeoutIntervalForResource = 8
-        configuration.waitsForConnectivity = false
-        let session = URLSession(configuration: configuration)
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
+        request.timeoutInterval = 6
         let started = Date()
         do {
-            let (_, response) = try await session.data(for: request)
+            let (_, response) = try await fetcher(request)
             let elapsed = Date().timeIntervalSince(started) * 1000
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             let ok = (200..<400).contains(code)

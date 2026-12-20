@@ -71,6 +71,13 @@ struct OverviewView: View {
         }
         .sbMeasureWidth(into: $pageWidth)
         .task { model.start() }
+        // AU-14：⌘R 只递增 token，由当前页自己刷新；总览的数据来自采样镜像，补一次进程/吞吐读取即可。
+        .onChange(of: app.refreshToken) { _, _ in
+            sbRun {
+                await store.refreshProcesses()
+                await store.refreshThroughput()
+            }
+        }
         .onDisappear { model.stop() }
         .sheet(item: $confirm) { request in
             SBConfirmSheet(request: request)
@@ -108,8 +115,9 @@ struct OverviewView: View {
     @ViewBuilder private var permissionBannerIfNeeded: some View {
         let loc = snap.permissions.locationAuthorization
         let fda = snap.permissions.fullDiskAccess
-        let locBad = loc != .authorized && loc != .unknown
-        let fdaBad = fda == .likelyDenied
+        // AU-11：与侧栏徽章、页头胶囊同一套判定。
+        let locBad = PermissionSummary.locationNeedsAttention(loc)
+        let fdaBad = PermissionSummary.fullDiskNeedsAttention(fda)
         if !snap.isDemoMode && (locBad || fdaBad) {
             SBInlineBanner(kind: .warning,
                            title: "部分功能需要授权才能完整工作",
@@ -376,14 +384,16 @@ struct OverviewView: View {
 
     private var permissionStatusRow: some View {
         let p = snap.permissions
-        let locText = p.locationAuthorization == .authorized ? "定位 已授权" : "定位 \(p.locationAuthorization.displayName)"
-        let fdaText = p.fullDiskAccess == .likelyGranted ? "完全磁盘访问 已授权" : "完全磁盘访问 未授权"
-        let bad = p.locationAuthorization != .authorized || p.fullDiskAccess != .likelyGranted
+        // AU-11：与侧栏徽章、页头胶囊同一判定；`.unknown` 写「待确认」，不再谎称「未授权」。
+        let locText = p.locationAuthorization == .unknown ? "定位 待确认" : (p.locationAuthorization == .authorized ? "定位 已授权" : "定位 \(p.locationAuthorization.displayName)")
+        let fdaText = p.fullDiskAccess == .unknown ? "完全磁盘访问 待确认" : (p.fullDiskAccess == .likelyGranted ? "完全磁盘访问 已授权" : "完全磁盘访问 未授权")
+        let bad = PermissionSummary.requiresAttention(p)
+        let pending = !bad && PermissionSummary.hasUnconfirmed(p)
         return statusRow(symbol: bad ? "exclamationmark.triangle.fill" : "checkmark.shield.fill",
-                         color: bad ? SBColor.status.warning.fill : SBColor.status.success.fill,
+                         color: bad ? SBColor.status.warning.fill : (pending ? SBColor.text.secondary : SBColor.status.success.fill),
                          name: "权限", value: "\(locText) · \(fdaText)",
-                         trailing: bad ? "去授权" : "正常",
-                         trailingKind: bad ? .warning : .success) { app.select(.access) }
+                         trailing: bad ? "去授权" : (pending ? "待确认" : "正常"),
+                         trailingKind: bad ? .warning : (pending ? .neutral : .success)) { app.select(.access) }
     }
 
     // MARK: - 快捷动作
