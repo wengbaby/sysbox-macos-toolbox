@@ -54,7 +54,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         self.sleepInhibitMinutes = sleepInhibitMinutes
     }
 
-    // 旧配置 JSON 里的 menuBarShowCPU / menuBarShowThroughput / historyRetentionDays 已无读取处，
+    // 旧配置 JSON 里的 3 个历史菜单栏/保留天数字段已无读取处，
     // 字段与 CodingKeys 一并删除：JSONDecoder 忽略未知键，旧文件仍可解码。
     private enum CodingKeys: String, CodingKey {
         case theme, refreshInterval, autoRefreshEnabled
