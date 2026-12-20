@@ -716,51 +716,44 @@ final class SBNameCell: SBDataTableCell {
 // MARK: - 文本列
 
 final class SBTextCell: SBDataTableCell {
-    private var text = ""
-    private var font: NSFont = .systemFont(ofSize: 12)
-    private var tint: SBDataTableTint = .secondary
-    private var alignment: NSTextAlignment = .left
-    private var tip: String?
-    private var leadingInset: CGFloat = 0
+    private let label = NSTextField(labelWithString: "")
+    private var leading: NSLayoutConstraint!
+    private var lastText = ""
+    private var lastTint: SBDataTableTint?
+    private var lastAlignment: NSTextAlignment?
+    private var lastTip: String?
 
     override func setup() {
-        wantsLayer = true
-        layerContentsRedrawPolicy = .onSetNeedsDisplay
-    }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        needsDisplay = true
+        label.lineBreakMode = .byTruncatingTail
+        label.maximumNumberOfLines = 1
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+        leading = label.leadingAnchor.constraint(equalTo: leadingAnchor)
+        NSLayoutConstraint.activate([
+            leading,
+            label.trailingAnchor.constraint(equalTo: trailingAnchor),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor)
+        ])
     }
 
     func configure(text: String, font: NSFont, color: SBDataTableTint, alignment: NSTextAlignment,
                    tip: String?, leadingInset: CGFloat = 0) {
-        var changed = false
-        if text != self.text { self.text = text; changed = true; setAccessibilityLabel(tip ?? text) }
-        if font != self.font { self.font = font; changed = true }
-        if color != tint { tint = color; changed = true }
-        if alignment != self.alignment { self.alignment = alignment; changed = true }
-        if tip != self.tip { self.tip = tip; toolTip = tip; changed = true }
-        if leadingInset != self.leadingInset { self.leadingInset = leadingInset; changed = true }
-        if changed { needsDisplay = true }
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard !text.isEmpty else { return }
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.alignment = alignment
-        paragraph.lineBreakMode = .byTruncatingTail
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: SBTableTheme.color(tint),
-            .paragraphStyle: paragraph
-        ]
-        let attributed = NSAttributedString(string: text, attributes: attrs)
-        let width = max(0, bounds.width - leadingInset)
-        let lineHeight = attributed.size().height
-        let rect = NSRect(x: leadingInset, y: max(0, (bounds.height - lineHeight) / 2),
-                          width: width, height: min(bounds.height, lineHeight + 1))
-        attributed.draw(in: rect)
+        if text != lastText {
+            lastText = text
+            label.stringValue = text
+            setAccessibilityLabel(tip ?? text)
+        }
+        if color != lastTint || alignment != lastAlignment {
+            lastTint = color; lastAlignment = alignment
+            label.font = font
+            label.textColor = SBTableTheme.color(color)
+            label.alignment = alignment
+        }
+        if tip != lastTip {
+            lastTip = tip
+            toolTip = tip
+        }
+        if leading.constant != leadingInset { leading.constant = leadingInset }
     }
 }
 
