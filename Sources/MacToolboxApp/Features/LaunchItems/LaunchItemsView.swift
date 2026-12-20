@@ -1096,7 +1096,6 @@ struct LaunchItemTableRow: View {
         }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .animation(reduceMotion ? nil : SBMotion.hoverOut, value: hovering)
         .opacity(item.isSystemLocked ? 0.85 : 1)
     }
 
