@@ -31,6 +31,7 @@
 | [docs/2026-12-19-sysbox-v06-ponytail-review.md](docs/2026-12-19-sysbox-v06-ponytail-review.md) | v0.6 Ponytail 增量审计：CPU/GPU 温度“峰值标成平均”已修；剩余进程页重复页脚、抽屉壳重复、私有传感器 API 版本风险等 P2/P3 |
 | [docs/2026-12-20-sysbox-v07-ponytail-perf-review.md](docs/2026-12-20-sysbox-v07-ponytail-perf-review.md) | v0.7 列表卡顿 Ponytail 深度分析：Wi-Fi 同步 XPC 570ms→0、图标缓存 1.7GB→50MB、双触发/每键排序→后台+防抖、翻页 P95 1ms |
 | [docs/2026-12-19-sysbox-v07-prd.md](docs/2026-12-19-sysbox-v07-prd.md) | SysBox v0.7 PRD：统一 52pt 顶栏/去标题高亮、总览四卡等宽与系统 CPU、1440×900 响应式窗口、进程/启动项 50 条分页、Wi-Fi 卡片等高、侧栏 64pt 图标 rail、应用图标 |
+| [docs/2026-12-20-sysbox-v081-prd.md](docs/2026-12-20-sysbox-v081-prd.md) | SysBox v0.8.1/v0.8.2 质量加固 PRD：AU-01~20（审计截断、提权 mv、超时回滚、同名 plist、扫描取消、du 软链、WiFi 主线程、假设置、批量代理、子进程执行器；P1/P2 延后） |
 | [docs/2026-12-20-sysbox-v08-prd.md](docs/2026-12-20-sysbox-v08-prd.md) | SysBox v0.8 PRD（Gemini 详细版）：内存 App/Wired/Compressed 对齐活动监视器、进程点击不滚动、流量 hover、接口/审计分页、120Hz 门禁、代理响应式、命令面板禁滚轮、磁盘清理 v1、管理员助手状态中心、P2 清账 |
 | [docs/2026-12-20-sysbox-v08-performance-batch1.md](docs/2026-12-20-sysbox-v08-performance-batch1.md) | 120Hz Batch1 测量校准与 footprint 拆账：AppKit 岛前后、Commit 口径、AG/AX 占比 |
 | [docs/2026-12-20-sysbox-v08-performance-batch2.md](docs/2026-12-20-sysbox-v08-performance-batch2.md) | 120Hz Batch2/3 全过程：进程/启动项/网络/审计 AppKit 岛 Round、P95 9.6/9.3/6.66/5.6–6.28、footprint 84–121MB |
@@ -59,4 +60,5 @@
 | 2026-12-19 17:20 | ask | Helium+高 | SysBox 10 屏 UI/UX 逐屏视觉评审 | [打开](https://gemini.google.com/app/b6e164f6fab72c71) | [docs/2026-12-19-sysbox-gemini-visual-review.md](docs/2026-12-19-sysbox-gemini-visual-review.md) |
 | 2026-12-19 17:40 | ask | Helium+高 | SysBox GitHub 仓库 Ponytail 全仓质量体检（快照上传） | [打开](https://gemini.google.com/app/c8b47e3e00785922) | [docs/2026-12-19-sysbox-ponytail-audit.md](docs/2026-12-19-sysbox-ponytail-audit.md) |
 | 2026-12-19 20:52 | ask | Helium | SysBox 顶栏/分页/启动项/抽屉重构规范（3 张实机截图） | [打开](https://gemini.google.com/app/66e44b808f9d630b) | [docs/2026-12-19-sysbox-ui-redesign-spec.md](docs/2026-12-19-sysbox-ui-redesign-spec.md) |
-| 2026-12-20 04:35 | prd | Helium+高 | SysBox v0.8 需求澄清 + 详细 PRD（11 项 + P2） | [打开](https://gemini.google.com/app/b451b9c077557399) | [docs/2026-12-20-sysbox-v08-prd.md](docs/2026-12-20-sysbox-v08-prd.md) |
+| 2026-12-20 04:35 | prd | Helium+高 | SysBox v0.8 需求澄清 + 详细 PRD（11 项 + P2） | [打开](https://gemini.google.com/app/b451b9c077557399) | [docs/2026-12-20-sysbox-v081-prd.md](docs/2026-12-20-sysbox-v081-prd.md) | SysBox v0.8.1/v0.8.2 质量加固 PRD：AU-01~20（审计截断、提权 mv、超时回滚、同名 plist、扫描取消、du 软链、WiFi 主线程、假设置、批量代理、子进程执行器；P1/P2 延后） |
+| [docs/2026-12-20-sysbox-v08-prd.md](docs/2026-12-20-sysbox-v08-prd.md) |
