@@ -77,9 +77,9 @@ struct ProcessesView: View {
         let cores = store.logicalCPUCount
         let threshold = highCPUThreshold
         let highOnly = highCPUOnly
-        // 外部跳转请求只消费一次：晚到的旧结果不得重复定位（跨越 A.6 的翻页/筛选场景）。
+        // 这里只取快照、不清空：`$processes` 是 willSet 通知，本轮快照可能还不含目标 PID，
+        // 提前清空会把外部跳转请求吃掉（审计 P0）。真正的消费在 apply 命中目标之后。
         let revealPID = pendingRevealPID
-        pendingRevealPID = nil
         refreshGeneration &+= 1
         let generation = refreshGeneration
         filterTask?.cancel()
@@ -117,7 +117,11 @@ struct ProcessesView: View {
         highCPUCount = highCount
         rows = newRows
         pager = pager.clamped(total: rows.count)
-        guard let revealPID, let index = rows.firstIndex(where: { $0.pid == revealPID }) else { return }
+        guard let revealPID, let index = rows.firstIndex(where: { $0.pid == revealPID }) else {
+            // 没匹配到就保留请求，等下一次采样（进程刚启动 / 旧快照缺行都不会丢跳转）。
+            return
+        }
+        pendingRevealPID = nil
         // 外部跳转：先切到目标页，再由 ScrollViewReader 在下一帧定位（列表点击走不到这里）。
         pager.page = index / max(1, pager.pageSize) + 1
         reveal = RevealRequest(pid: revealPID)
@@ -133,7 +137,10 @@ struct ProcessesView: View {
     }
 
     private func goPage(_ target: Int) {
-        pager = SBPager(pageSize: pager.pageSize, page: target).clamped(total: rows.count)
+        // 用 copy 改 page：直接 new SBPager(pageSize:page:) 会把 pageSizes（12/24/全部 等）冲回默认档。
+        var next = pager
+        next.page = target
+        pager = next.clamped(total: rows.count)
     }
 
     private var selected: ProcessSample? {

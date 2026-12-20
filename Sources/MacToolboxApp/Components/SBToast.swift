@@ -82,7 +82,7 @@ final class SBToastCenter {
             return id
         }
 
-        var item = SBToastItem(id: UUID(), kind: kind, title: title, message: message, actionTitle: actionTitle,
+        let item = SBToastItem(id: UUID(), kind: kind, title: title, message: message, actionTitle: actionTitle,
                                onAction: onAction, duration: resolvedDuration, mergeKey: mergeKey)
         // 已满 3 条：最旧的立即退出
         while toasts.count >= 3, let oldest = toasts.first {
@@ -98,7 +98,6 @@ final class SBToastCenter {
         }
         schedule(id: item.id, duration: resolvedDuration)
         announce(item)
-        item.onAction = onAction
         return item.id
     }
 
@@ -300,21 +299,32 @@ private struct ToastProgressBar: View {
     @Environment(SBToastCenter.self) private var center
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.1)) { ctx in
-            let total = center.totals[toastID] ?? 1
-            let deadline = center.deadlines[toastID]
-            // 悬停暂停时 deadlines 为 nil，改用暂停时记录的剩余时间冻结进度，而不是归零。
-            let remaining = deadline.map { max(0, $0.timeIntervalSince(ctx.date)) } ?? (center.remaining[toastID] ?? 0)
-            let fraction = max(0, min(1, remaining / total))
-            GeometryReader { geo in
-                Rectangle()
-                    .fill(SBColor.accent.fill.opacity(0.4))
-                    .frame(width: geo.size.width * fraction, height: 2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        // 只有倒计时在跑时才需要 10 Hz 刷新；悬停暂停（deadline == nil）画一帧静态进度即可，
+        // 否则每条被悬停的 Toast 都会继续每秒重建 10 次视图（审计 P1）。
+        if let deadline = center.deadlines[toastID] {
+            TimelineView(.periodic(from: .now, by: 0.1)) { ctx in
+                bar(fraction: fraction(remaining: max(0, deadline.timeIntervalSince(ctx.date))))
             }
             .frame(height: 2)
+            .accessibilityHidden(true)
+        } else {
+            bar(fraction: fraction(remaining: center.remaining[toastID] ?? 0))
+                .frame(height: 2)
+                .accessibilityHidden(true)
         }
-        .frame(height: 2)
-        .accessibilityHidden(true)
+    }
+
+    private func fraction(remaining: TimeInterval) -> Double {
+        let total = center.totals[toastID] ?? 1
+        return max(0, min(1, remaining / total))
+    }
+
+    private func bar(fraction: Double) -> some View {
+        GeometryReader { geo in
+            Rectangle()
+                .fill(SBColor.accent.fill.opacity(0.4))
+                .frame(width: geo.size.width * fraction, height: 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }

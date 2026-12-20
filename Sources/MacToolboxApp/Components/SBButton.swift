@@ -54,7 +54,7 @@ private struct SBButtonStyleBody: View {
             .background { backgroundView }
             .overlay { strokeView }
             .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .opacity(isEnabled ? (isLoadingLike ? 1 : 1) : (kind == .primary || kind == .destructive ? 0.45 : 0.45))
+            .opacity(isEnabled ? 1 : 0.45)
             .scaleEffect(pressScale, anchor: .center)
             .animation(reduceMotion ? SBMotion.reduceFade
                                     : (configuration.isPressed ? .easeOut(duration: SBMotion.Duration.micro) : SBMotion.press),
@@ -65,8 +65,6 @@ private struct SBButtonStyleBody: View {
             .animation(reduceMotion ? nil : SBMotion.hoverOut, value: hovering)
             .accessibilityAddTraits(.isButton)
     }
-
-    private var isLoadingLike: Bool { !isEnabled }
 
     private var cornerRadius: CGFloat { kind == .link ? 4 : SBRadius.md }
 

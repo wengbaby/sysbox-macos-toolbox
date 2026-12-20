@@ -131,7 +131,7 @@ struct SBConfirmSheet: View {
                 .disabled(busy)
 
                 if request.destructive {
-                    SBButton(title: busy ? "正在执行…" : request.confirmTitle, systemImage: request.kind == .info ? nil : nil, kind: .destructive, isLoading: busy, isEnabled: canConfirm) {
+                    SBButton(title: busy ? "正在执行…" : request.confirmTitle, kind: .destructive, isLoading: busy, isEnabled: canConfirm) {
                         confirm()
                     }
                 } else {

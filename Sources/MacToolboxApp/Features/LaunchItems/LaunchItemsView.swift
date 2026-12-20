@@ -246,7 +246,10 @@ struct LaunchItemsView: View {
     }
 
     private func goPage(_ target: Int) {
-        pager = SBPager(pageSize: pager.pageSize, page: target).clamped(total: rows.count)
+        // 用 copy 改 page：直接 new SBPager(pageSize:page:) 会把 pageSizes（12/24/全部 等）冲回默认档。
+        var next = pager
+        next.page = target
+        pager = next.clamped(total: rows.count)
     }
 
     private func scheduleSearchRefresh() {
@@ -933,11 +936,7 @@ struct LaunchItemsView: View {
             drawerID = nil
             drawerShown = false
         }
-        savedFiltersIntact()
-    }
-
-    private func savedFiltersIntact() {
-        // 筛选状态全是本视图 @State：删除只刷新数据，不重置筛选（此处仅作意图声明，便于 review）。
+        // 筛选状态全是本视图 @State：删除只刷新数据，不重置筛选。
     }
 
     // MARK: - 状态映射

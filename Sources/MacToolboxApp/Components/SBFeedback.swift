@@ -190,7 +190,7 @@ struct SBSkeletonBlock: View {
             let w = width ?? geo.size.width
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(SBColor.bg.sunken)
-                if !reduceMotion {
+                if !reduceMotion && windowActive {
                     LinearGradient(colors: [.clear, SBColor.bg.surface.opacity(0.6), .clear],
                                    startPoint: .leading, endPoint: .trailing)
                         .frame(width: max(40, w * 0.45))
@@ -201,12 +201,17 @@ struct SBSkeletonBlock: View {
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         }
         .frame(width: width, height: height)
-        .onAppear {
-            guard !reduceMotion else { return }
-            phase = -0.5
-            withAnimation(SBMotion.shimmer) { phase = 1.1 }
-        }
+        .onAppear { restartShimmerIfNeeded() }
+        .onChange(of: windowActive) { _, _ in restartShimmerIfNeeded() }
+        .onChange(of: reduceMotion) { _, _ in restartShimmerIfNeeded() }
         .accessibilityHidden(true)
+    }
+
+    /// 只在「窗口活跃 + 允许动效」时跑微光：窗口被遮挡 / App 隐藏时不再驱动动画（审计 P1）。
+    private func restartShimmerIfNeeded() {
+        guard !reduceMotion, windowActive else { return }
+        phase = -0.5
+        withAnimation(SBMotion.shimmer) { phase = 1.1 }
     }
 }
 

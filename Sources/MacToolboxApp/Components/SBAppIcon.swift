@@ -22,6 +22,8 @@ final class SBAppIconStore {
     private var order: [String] = []
     /// 负缓存：取不到图标的包只记一次，避免每次翻页重复读盘。
     private var missing: Set<String> = []
+    /// 同一包的同时请求共用一次读取：列表一屏里同一个 .app 会出现几十次（审计 P1）。
+    private var inFlight: [String: Task<NSImage?, Never>] = [:]
 
     func icon(for bundlePath: String?) async -> NSImage? {
         guard let bundlePath, !bundlePath.isEmpty else { return nil }
@@ -30,7 +32,16 @@ final class SBAppIconStore {
             return hit
         }
         if missing.contains(bundlePath) { return nil }
-        guard let image = await Self.iconImage(bundlePath) else {
+        let task: Task<NSImage?, Never>
+        if let existing = inFlight[bundlePath] {
+            task = existing
+        } else {
+            task = Task { await Self.iconImage(bundlePath) }
+            inFlight[bundlePath] = task
+        }
+        let image = await task.value
+        inFlight[bundlePath] = nil
+        guard let image else {
             missing.insert(bundlePath)
             return nil
         }
@@ -53,14 +64,17 @@ final class SBAppIconStore {
     /// 无论来源多大，都先缩成 72×72（18 pt @4x）：缓存的是小图，
     /// 否则 512 个全尺寸位图会让 footprint 涨到 GB 级（实测 10 页翻页 445 MB → 1.9 GB）。
     nonisolated private static func iconImage(_ bundlePath: String) async -> NSImage? {
-        await Task.detached(priority: .utility) { () -> NSImage? in
-            // 直接给 ImageIO 文件 URL，不再整包读成 Data：只解码 72 px 缩略图，避免大块瞬时分配。
-            if let url = icnsURL(bundlePath), let cgImage = thumbnailCGImage(url: url) {
-                return NSImage(cgImage: cgImage, size: NSSize(width: 72, height: 72))
-            }
-            // shortcut: Assets.car 图标只能经 LaunchServices 取；单次后台调用，命中后走缓存
-            let image = NSWorkspace.shared.icon(forFile: bundlePath)
-            guard let rep = rasterize(image, pixels: 72) else { return nil }
+        // 纯文件 I/O + 解码留在后台：直接给 ImageIO 文件 URL，只解 72 px 缩略图。
+        if let url = icnsURL(bundlePath),
+           let cgImage = await Task.detached(priority: .utility, operation: { thumbnailCGImage(url: url) }).value {
+            return NSImage(cgImage: cgImage, size: NSSize(width: 72, height: 72))
+        }
+        // Assets.car 类应用只能经 LaunchServices 取图：NSWorkspace 不是线程安全的，
+        // 必须在主线程拿到 NSImage，再回后台做 72 px 降采样。
+        // shortcut: Assets.car 图标无法离线解析，单次主线程取图 + 缓存兜底
+        let fallback = await MainActor.run { NSWorkspace.shared.icon(forFile: bundlePath) }
+        return await Task.detached(priority: .utility) { () -> NSImage? in
+            guard let rep = rasterize(fallback, pixels: 72) else { return nil }
             let result = NSImage(size: NSSize(width: 72, height: 72))
             result.addRepresentation(rep)
             return result

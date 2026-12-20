@@ -165,7 +165,6 @@ struct NetworkConnectionsTab: View {
     @State private var processText = ""
     @State private var onlyListening = false
     @State private var didRequest = false
-    @State private var showAll = true
 
     private var filtered: [PortBinding] {
         var list = store.portBindings

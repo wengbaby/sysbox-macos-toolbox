@@ -8,6 +8,8 @@ struct NetworkDNSTab: View {
     @Environment(SBToastCenter.self) private var toasts
     @State private var editorShown = false
     @State private var confirm: SBConfirmRequest? = nil
+    /// 编辑 Sheet 收起后再弹确认框：等 onDismiss 真正结束，而不是靠 0.35 s 猜（会吞确认框）。
+    @State private var pendingApply: (servers: [String], services: Set<String>)? = nil
 
     private var enabledServices: [NetworkService] { store.proxyServices.filter { $0.isEnabled } }
 
@@ -20,12 +22,14 @@ struct NetworkDNSTab: View {
             SBInlineBanner(kind: .info, title: "DNS 修改需要管理员授权",
                            message: "写入经提权预确认与系统授权对话框；写入前自动保存快照，回读不一致时尝试恢复。企业 VPN 分域解析优先，修改全局 DNS 不影响被 VPN 接管的域。")
         }
-        .sheet(isPresented: $editorShown) {
+        .sheet(isPresented: $editorShown, onDismiss: {
+            guard let pending = pendingApply else { return }
+            pendingApply = nil
+            askApplyDNS(servers: pending.servers, services: pending.services)
+        }) {
             DNSEditSheet(services: enabledServices, currentServers: currentServersByService) { servers, services in
+                pendingApply = (servers, services)
                 editorShown = false
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                    askApplyDNS(servers: servers, services: services)
-                }
             }
             .environmentObject(store)
         }
