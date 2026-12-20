@@ -381,8 +381,12 @@ struct ProxyView: View {
             Group {
                 if editorUsesTwoColumns {
                     HStack(alignment: .top, spacing: SBSpace.s4) {
-                        editorIdentityColumn
-                        editorEndpointColumn
+                        // 两栏必须各自包成一个 VStack：@ViewBuilder 返回多个 sibling 时
+                        // HStack 会把每个 sibling 当成独立列（1180 下会碎成 8–9 个窄列）。
+                        VStack(alignment: .leading, spacing: SBSpace.s3) { editorIdentityColumn }
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                        VStack(alignment: .leading, spacing: SBSpace.s3) { editorEndpointColumn }
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
                     }
                 } else {
                     VStack(alignment: .leading, spacing: SBSpace.s3) {

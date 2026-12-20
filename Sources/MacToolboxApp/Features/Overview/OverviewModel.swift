@@ -37,6 +37,7 @@ struct OverviewSnapshot {
     var systemCPUSampledAt: Date? = nil
     /// 内存快照（v0.8：App / 联动 / 被压缩 分开，主值 = 三项之和，与「活动监视器」同口径）。
     var systemMemory: SystemMemorySample? = nil
+    var memoryHealth = MemorySampleHealth()
     var sensors: SensorSnapshot = .unavailable(reason: "尚未采样")
     var cpuHistory: [Double] = []
     var memHistory: [Double] = []
@@ -148,6 +149,7 @@ final class OverviewModel: ObservableObject {
         s.systemCPUPercent = store.systemCPUPercent
         s.systemCPUSampledAt = store.systemCPUSampledAt
         s.systemMemory = store.systemMemory
+        s.memoryHealth = store.memorySampleHealth
         s.sensors = store.sensors
         s.auditRecent = Array(store.auditEntries.suffix(4).reversed())
         s.sleepInhibitState = store.sleepInhibitState

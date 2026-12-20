@@ -160,19 +160,24 @@ struct OverviewView: View {
 
     private var memCard: some View {
         let loaded = snap.hasMemorySample
+        let degraded = snap.memoryHealth.isDegraded
         return SBMetricCard(overline: "02 · MEM",
                      value: SBReadout(value: loaded ? String(format: "%.1f", Double(memUsed) / 1_073_741_824) : "—",
                                       unit: "/ \(SBFormat.bytes(Double(memTotal)))", size: .xl),
                      graphic: SBSparkline(values: snap.memHistory, height: 34, valueRange: 0...100, capacity: 48),
                      footer: memoryFooterDetail,
-                     badgeAlternates: loaded ? memoryBadgeAlternates : [],
-                     footerAlternates: loaded ? memoryFooterAlternates : ["正在采样内存…"],
-                     help: "内存：已使用 = App 内存 + 联动内存 + 被压缩（与「活动监视器 → 已使用内存」同口径）；\(memorySwapLine)",
+                     badgeAlternates: degraded ? ["采样异常 · 点击重试"] : (loaded ? memoryBadgeAlternates : []),
+                     footerAlternates: degraded ? ["采样异常，正在重试"] : (loaded ? memoryFooterAlternates : ["正在采样内存…"]),
+                     badgeTextColor: degraded ? SBColor.status.warning.text : SBColor.text.tertiary,
+                     help: degraded ? "内存采样连续失败，点击重试" : "内存：已使用 = App 内存 + 联动内存 + 被压缩（与「活动监视器 → 已使用内存」同口径）；\(memorySwapLine)",
                      accessibilityLabel: "内存使用",
                      accessibilityValue: loaded
                         ? "已使用 \(SBFormat.bytes(Double(memUsed)))，共 \(SBFormat.bytes(Double(memTotal)))，App 内存 \(gb(snap.memApp)) GB，联动内存 \(gb(snap.memWired)) GB，被压缩 \(gb(snap.memCompressed)) GB，\(memorySwapLine)"
                         : "内存采样中，共 \(SBFormat.bytes(Double(memTotal)))",
-                     action: { app.select(.processes) })
+                     action: {
+                         if degraded { Task { store.refreshSystemMemory() } }
+                         else { app.select(.processes) }
+                     })
     }
 
     private func gb(_ bytes: UInt64) -> String {
@@ -615,6 +620,7 @@ struct SBMetricCard<Value: View, Graphic: View>: View {
     var badgeAlternates: [String] = []
     /// 副行降级文案（如内存三项）：为空时直接渲染 `footer`；非空时第一项即 `footer`。
     var footerAlternates: [String] = []
+    var badgeTextColor: Color = SBColor.text.tertiary
     var help: String = ""
     var accessibilityLabel: String = ""
     var accessibilityValue: String = ""
@@ -636,7 +642,7 @@ struct SBMetricCard<Value: View, Graphic: View>: View {
                             ForEach(badgeAlternates, id: \.self) { text in
                                 Text(text)
                                     .font(SBFont.caption)
-                                    .foregroundStyle(SBColor.text.tertiary)
+                                    .foregroundStyle(badgeTextColor)
                                     .lineLimit(1)
                             }
                         }
