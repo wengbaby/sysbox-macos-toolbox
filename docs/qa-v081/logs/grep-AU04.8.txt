@@ -1,6 +1,0 @@
-$ grep -n "源文件是否还在/FileManager.default.fileExists" LaunchItemService.swift
-176:        guard !fileManager.fileExists(atPath: path) else {
-240:        guard fileManager.fileExists(atPath: path) else {
-302:    /// 每一项都先做静态校验再动手；结束后按「源文件是否还在」判定真实结果（不信任命令退出码）。
-381:            if !fileManager.fileExists(atPath: job.path) {
-444:        guard let path = item.programPath, FileManager.default.fileExists(atPath: path) else {

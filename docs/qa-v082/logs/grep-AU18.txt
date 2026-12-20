@@ -1,3 +1,0 @@
-$ grep -REn deletePrivilegedItem|togglePrivilegedItem|deletionNotAvailableInTransitionState|setStateCommand|defaultRouteIPv6 /Users/wpc/code/deepseek-harness/mac工具箱/Sources
-/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Services/LaunchItemService.swift:279:            results.append(contentsOf: await deletePrivilegedItems(privilegedJobs))
-/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Services/LaunchItemService.swift:322:    private func deletePrivilegedItems(_ jobs: [(item: LaunchItem, path: String, destination: String)]) async -> [LaunchItemDeletion] {

@@ -39,6 +39,7 @@
 | [docs/design-review-v081.md](docs/design-review-v081.md) | v0.8.1 设计复核：设置假控件移除、传感器 °F、扫描取消/跳过、批量代理确认；pass（P0=0/P1=0），P2=3/P3=2 |
 | [docs/release-notes-v081.md](docs/release-notes-v081.md) | v0.8.1 发布说明：AU-01~10 质量加固、222 测试、已知未取证/口径 |
 | [docs/2026-12-21-sysbox-v100-network-repair-and-audit-prd.md](docs/2026-12-21-sysbox-v100-network-repair-and-audit-prd.md) | SysBox v1.0.0：二次审计 AU2-01~07、6 层网络体检 ND-01~05、分层网络修复 NR-01~05、Batch1~3 |
+| [docs/2026-12-21-sysbox-v100-acceptance.md](docs/2026-12-21-sysbox-v100-acceptance.md) | v1.0.0 Batch 1 验收矩阵与范围冻结：AU2-01/02/03/04 + NR-01 共 50 条判据、12 条基线核对、四条裁决（A1 只做五项 / A2 测试接缝 / A3 判据可观察 / A4 索引卫生替代 `.git` 瘦身）、Batch2/3 边界与接口前置、证据规范与 22 例测试门禁、G1–G5、11 条 PRD 冲突裁决（X1–X11）、待决 D-1（历史重写） |
 | [docs/2026-12-20-sysbox-v081-prd.md](docs/2026-12-20-sysbox-v081-prd.md) | SysBox v0.8.1/v0.8.2 质量加固 PRD：AU-01~20（审计截断、提权 mv、超时回滚、同名 plist、扫描取消、du 软链、WiFi 主线程、假设置、批量代理、子进程执行器；P1/P2 延后） |
 | [docs/2026-12-20-sysbox-v081-acceptance.md](docs/2026-12-20-sysbox-v081-acceptance.md) | v0.8.1 Batch1 验收矩阵与范围冻结：AU-01–AU-10 89 条判据（P0 全做、AU-11–20 延后）、12 条基线核对、三条裁决（只做 P0/可测性下沉/判据可观察）、27 项测试门禁、G1–G5、8 条 PRD 冲突裁决 |
 | [docs/2026-12-20-sysbox-v08-prd.md](docs/2026-12-20-sysbox-v08-prd.md) | SysBox v0.8 PRD（Gemini 详细版）：内存 App/Wired/Compressed 对齐活动监视器、进程点击不滚动、流量 hover、接口/审计分页、120Hz 门禁、代理响应式、命令面板禁滚轮、磁盘清理 v1、管理员助手状态中心、P2 清账 |

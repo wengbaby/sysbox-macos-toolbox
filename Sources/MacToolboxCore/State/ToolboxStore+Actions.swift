@@ -787,7 +787,7 @@ extension ToolboxStore {
         publicIP = await PublicIPService.query()
     }
 
-    /// 连通性测试：网关 / 公网 DNS / HTTPS。仅在用户点击时执行。
+    /// 连通性测试：网关 / 公网 DNS / HTTPS 三项并发（墙钟≈最慢单项，最坏不再累加）。仅在用户点击时执行，可取消。
     public func runConnectivityChecks() async {
         if isDemoMode {
             connectivityResults = DemoDataProvider.connectivityResults()
@@ -795,13 +795,26 @@ extension ToolboxStore {
         }
         guard !isTestingConnectivity else { return }
         isTestingConnectivity = true
+        connectivityRunToken &+= 1
+        let token = connectivityRunToken
+        // 取消会推进轮次号：旧任务的收尾与结果都不得覆盖取消后的状态（含「取消后立刻重开」那一轮）。
+        defer { if token == connectivityRunToken { isTestingConnectivity = false } }
         if defaultRoute == nil {
             defaultRoute = await networkService.defaultRoute()
         }
-        let gateway = await connectivityService.testGateway(defaultRoute?.gateway)
-        let dns = await connectivityService.testPublicDNS()
-        let https = await connectivityService.testHTTPS()
-        connectivityResults = [gateway, dns, https]
+        async let gateway = connectivityService.testGateway(defaultRoute?.gateway)
+        async let dns = connectivityService.testPublicDNS()
+        async let https = connectivityService.testHTTPS()
+        let gatewayResult = await gateway
+        let dnsResult = await dns
+        let httpsResult = await https
+        guard token == connectivityRunToken else { return }
+        connectivityResults = [gatewayResult, dnsResult, httpsResult]
+    }
+
+    /// 取消进行中的连通性测试：立即复位「测试中」，旧任务迟到的结果被轮次号作废。
+    public func cancelConnectivityChecks() {
+        connectivityRunToken &+= 1
         isTestingConnectivity = false
     }
 

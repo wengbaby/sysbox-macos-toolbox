@@ -9,10 +9,14 @@ public enum SystemTool: String, Sendable, CaseIterable, Hashable {
     case networksetup = "/usr/sbin/networksetup"
     case scutil = "/usr/sbin/scutil"
     case dscacheutil = "/usr/sbin/dscacheutil"
+    /// 提权：只有 `ipconfig set <enX> DHCP`（续租活跃网卡）这一种形状，见 `validatePrivileged`。
+    case ipconfig = "/usr/sbin/ipconfig"
     case launchctl = "/bin/launchctl"
     case killall = "/usr/bin/killall"
     case kill = "/bin/kill"
     case ping = "/sbin/ping"
+    /// 只读：IPv6 目标（macOS `ping` 只支持 IPv4）。不进提权白名单。
+    case ping6 = "/sbin/ping6"
     case dig = "/usr/bin/dig"
     case lsof = "/usr/sbin/lsof"
     case nettop = "/usr/bin/nettop"
@@ -38,7 +42,7 @@ public enum SystemTool: String, Sendable, CaseIterable, Hashable {
     /// 允许通过管理员授权（osascript 提权路径）执行的工具子集。
     /// 注意：`.pmset` 只有只读调用方（`pmset -g batt` 走非提权路径），不进提权白名单。
     public static let privilegedAllowed: Set<SystemTool> = [
-        .networksetup, .launchctl, .dscacheutil, .killall, .kill, .mv
+        .networksetup, .ipconfig, .route, .launchctl, .dscacheutil, .killall, .kill, .mv
     ]
 }
 
@@ -215,15 +219,22 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
     private func executeOffMain(executable: String, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
         let limit = maxOutputBytes
         let env = Self.sanitizedEnvironment()
-        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<CommandResult, Error>) in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    let result = try Self.execute(path: executable, arguments: arguments, timeout: timeout, maxOutputBytes: limit, environment: env)
-                    continuation.resume(returning: result)
-                } catch {
-                    continuation.resume(throwing: error)
+        // 协作式取消（AU2-03）：诊断页「取消」取消 Task 后，子进程必须真的被终止，不能留在后台跑完。
+        // 取消可能早于进程启动，CancellationBox 记下「已取消」，进程登记时补一次终止。
+        let box = CancellationBox()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<CommandResult, Error>) in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        let result = try Self.execute(path: executable, arguments: arguments, timeout: timeout, maxOutputBytes: limit, environment: env, onStart: { box.attach($0) })
+                        continuation.resume(returning: result)
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
                 }
             }
+        } onCancel: {
+            box.cancel()
         }
     }
 
@@ -346,10 +357,20 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
             }
         case .networksetup:
             try validateNetworksetupArguments(command.arguments)
+        case .ipconfig:
+            // 只放行续租物理网卡 DHCP：`ipconfig set enX DHCP`。
+            guard command.arguments.count == 3,
+                  command.arguments[0] == "set",
+                  InputValidator.isValidBSDDevice(command.arguments[1]),
+                  command.arguments[2] == "DHCP" else {
+                throw CommandError.invalidArgument("ipconfig 仅允许 `set <enX> DHCP`")
+            }
+        case .route:
+            try validateRouteDeleteArguments(command.arguments)
         case .killall:
-            // 目前只有刷新 DNS 缓存一个调用方：`killall -HUP mDNSResponder`。
-            guard command.arguments == ["-HUP", "mDNSResponder"] else {
-                throw CommandError.invalidArgument("killall 仅允许 -HUP mDNSResponder")
+            // 三组封闭参数：刷新 DNS 缓存、重启 DNS 解析服务、重启网络配置守护进程。
+            guard allowedKillallArguments.contains(command.arguments) else {
+                throw CommandError.invalidArgument("killall 参数不在白名单内")
             }
         case .dscacheutil:
             guard command.arguments == ["-flushcache"] else {
@@ -393,6 +414,42 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
             .resolvingSymlinksInPath().standardizedFileURL.path
     }
 
+    /// killall 提权白名单：三组封闭参数（参见 NR-01）。
+    public static let allowedKillallArguments: [[String]] = [
+        ["-HUP", "mDNSResponder"],
+        ["-TERM", "mDNSResponder"],
+        ["-TERM", "configd"]
+    ]
+
+    /// `route` 提权白名单：只允许删除指向 `utun*` 的 TUN 分裂/Fake-IP/默认残留路由。
+    /// 形状固定为 `-n delete -net <白名单 CIDR> -interface <utunX>` 或 `-n delete default -interface <utunX>`。
+    private static func validateRouteDeleteArguments(_ arguments: [String]) throws {
+        guard arguments.count == 5 || arguments.count == 6,
+              arguments[0] == "-n", arguments[1] == "delete" else {
+            throw CommandError.invalidArgument("route 仅允许 `-n delete ... -interface utunX`")
+        }
+        let destination: String
+        let interfaceName: String
+        if arguments.count == 6 {
+            guard arguments[2] == "-net", arguments[4] == "-interface" else {
+                throw CommandError.invalidArgument("route 删除网段的参数形状不合法")
+            }
+            destination = arguments[3]
+            interfaceName = arguments[5]
+            guard InputValidator.isRepairRouteCIDR(destination) else {
+                throw CommandError.invalidArgument("route 只允许删除白名单内的 TUN 残留网段")
+            }
+        } else {
+            guard arguments[2] == "default", arguments[3] == "-interface" else {
+                throw CommandError.invalidArgument("route 删除默认路由的参数形状不合法")
+            }
+            interfaceName = arguments[4]
+        }
+        guard InputValidator.isValidTunnelInterface(interfaceName) else {
+            throw CommandError.invalidArgument("route 只允许删除指向 utunX 的残留路由")
+        }
+    }
+
     /// networksetup 提权参数白名单：只放行本项目真实使用的子命令与参数形状，
     /// 防止调用方（或未来的代码改动）把任意 networksetup 选项塞进提权批次。
     private static func validateNetworksetupArguments(_ arguments: [String]) throws {
@@ -413,6 +470,13 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
                   InputValidator.isValidServiceName(arguments[1]),
                   arguments[2] == "on" || arguments[2] == "off" else {
                 throw CommandError.invalidArgument("networksetup 开关参数不合法")
+            }
+        case "-setnetworkserviceenabled":
+            // 网卡重置（L3 修复）：`networksetup -setnetworkserviceenabled <服务名> on|off`。
+            guard arguments.count == 3,
+                  InputValidator.isValidServiceName(arguments[1]),
+                  arguments[2] == "on" || arguments[2] == "off" else {
+                throw CommandError.invalidArgument("networksetup 服务启停参数不合法")
             }
         case "-setautoproxyurl":
             guard arguments.count == 3,
@@ -472,7 +536,7 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
         return env
     }
 
-    private static func execute(path: String, arguments: [String], timeout: TimeInterval, maxOutputBytes: Int, environment: [String: String]) throws -> CommandResult {
+    private static func execute(path: String, arguments: [String], timeout: TimeInterval, maxOutputBytes: Int, environment: [String: String], onStart: ((Process) -> Void)? = nil) throws -> CommandResult {
         let started = Date()
         guard !arguments.contains(where: { $0.contains("\0") }) else {
             throw CommandError.invalidArgument("参数包含 NUL 字符")
@@ -498,22 +562,12 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
 
         let outBuffer = LockedBuffer(limit: maxOutputBytes)
         let errBuffer = LockedBuffer(limit: maxOutputBytes)
-        outPipe.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            if chunk.isEmpty {
-                handle.readabilityHandler = nil
-            } else {
-                outBuffer.append(chunk)
-            }
-        }
-        errPipe.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            if chunk.isEmpty {
-                handle.readabilityHandler = nil
-            } else {
-                errBuffer.append(chunk)
-            }
-        }
+        // 读句柄回调与收尾排空必须串行：旧实现里「回调读到字节」与「drainRemaining 读剩余字节」
+        // 分属两条队列，回调可能在排空之后才落库，导致尾部字节乱序（AU2-02）。
+        let outQueue = DispatchQueue(label: "sysbox.runner.stdout")
+        let errQueue = DispatchQueue(label: "sysbox.runner.stderr")
+        Self.installReader(outPipe.fileHandleForReading, queue: outQueue, buffer: outBuffer)
+        Self.installReader(errPipe.fileHandleForReading, queue: errQueue, buffer: errBuffer)
 
         // 退出信号由 terminationHandler 投递，不再轮询 isRunning（旧实现每条命令固定多花 25–35ms）。
         // 必须在 run 之前挂上，否则极短命命令可能在挂之前就退出，信号永远等不到。
@@ -526,23 +580,29 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
             errPipe.fileHandleForReading.readabilityHandler = nil
             throw CommandError.launchFailed(error.localizedDescription)
         }
+        // 登记必须在 run 之后：只有真正起来的进程才谈得上终止（未 run 的 Process.terminate() 可能打到进程组）。
+        onStart?(process)
 
         var timedOut = false
+        var abandoned = false
         if exited.wait(timeout: .now() + max(timeout, 0.05)) == .timedOut {
             timedOut = true
             if process.isRunning { process.terminate() }
             if exited.wait(timeout: .now() + 0.25) == .timedOut {
                 if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-                _ = exited.wait(timeout: .now() + 1)
+                // SIGKILL 后仍未退出（卡在不可中断状态）：跳过 waitUntilExit，否则工作线程永久阻塞。
+                // 管道读端不显式 close：句柄随作用域释放，避免与仍在排队的回调争用已关闭的 fd。
+                if exited.wait(timeout: .now() + 1) == .timedOut { abandoned = true }
             }
         }
-        process.waitUntilExit()
+        // `terminationStatus` 只在进程确已退出时有效；被放弃的进程不触碰它（exitCode 固定 -1）。
+        if !abandoned { process.waitUntilExit() }
         // 先停止流式读取，再把管道里剩余字节排空：大输出（ps/lsof）的尾部不会丢。
         // 不用 readDataToEndOfFile：超时被杀的子进程若有孙进程仍持有写端，等 EOF 会永久阻塞。
         outPipe.fileHandleForReading.readabilityHandler = nil
         errPipe.fileHandleForReading.readabilityHandler = nil
-        Self.drainRemaining(outPipe.fileHandleForReading, into: outBuffer)
-        Self.drainRemaining(errPipe.fileHandleForReading, into: errBuffer)
+        outQueue.sync { Self.drainRemaining(outPipe.fileHandleForReading, into: outBuffer) }
+        errQueue.sync { Self.drainRemaining(errPipe.fileHandleForReading, into: errBuffer) }
         let stdoutData = outBuffer.snapshot()
         let stderrData = errBuffer.snapshot()
         let stdout = String(decoding: stdoutData, as: UTF8.self)
@@ -559,6 +619,21 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
         )
     }
 
+    /// 把「读一次 + 追加」整体放到串行队列上：drainRemaining 在同一队列 sync 执行，
+    /// 因此回调读到的字节一定先于排空字节落库，尾部不会乱序。
+    private static func installReader(_ handle: FileHandle, queue: DispatchQueue, buffer: LockedBuffer) {
+        handle.readabilityHandler = { handle in
+            queue.sync {
+                let chunk = handle.availableData
+                if chunk.isEmpty {
+                    handle.readabilityHandler = nil
+                } else {
+                    buffer.append(chunk)
+                }
+            }
+        }
+    }
+
     /// 非阻塞排空管道剩余字节（原因见调用处）。
     private static func drainRemaining(_ handle: FileHandle, into buffer: LockedBuffer) {
         let fd = handle.fileDescriptor
@@ -570,6 +645,30 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
             guard count > 0 else { return }
             buffer.append(Data(chunk[0..<count]))
         }
+    }
+}
+
+/// 取消登记盒：Task 取消与子进程启动可能赛跑，取消早到时由 `attach` 补一次终止。
+private final class CancellationBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var process: Process?
+    private var cancelled = false
+
+    func attach(_ child: Process) {
+        lock.lock()
+        let killNow = cancelled
+        if !killNow { process = child }
+        lock.unlock()
+        if killNow { child.terminate() }
+    }
+
+    func cancel() {
+        lock.lock()
+        cancelled = true
+        let running = process
+        process = nil
+        lock.unlock()
+        running?.terminate()
     }
 }
 

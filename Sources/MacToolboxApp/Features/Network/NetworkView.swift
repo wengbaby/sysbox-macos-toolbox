@@ -45,8 +45,8 @@ struct NetworkPageView: View {
         }
         .onChange(of: app.refreshToken) { _, _ in
             sbRun {
+                // refreshNetwork() 已含 routes()（netstat v4+v6 各一条）；不要再追加一次路由读取，那样每次刷新要跑两遍。
                 await store.refreshNetwork()
-                await store.refreshRoutes()
                 await store.refreshPorts()
             }
         }
@@ -62,7 +62,6 @@ struct NetworkPageView: View {
             SBIconButton(systemImage: "arrow.clockwise", label: "刷新网络信息", help: "重新读取接口、路由、连接与 DNS（⌘R）") {
                 sbRun {
                     await store.refreshNetwork()
-                    await store.refreshRoutes()
                     await store.refreshPorts()
                 }
             }

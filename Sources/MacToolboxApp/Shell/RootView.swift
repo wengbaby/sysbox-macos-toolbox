@@ -344,8 +344,8 @@ struct RootView: View {
             case .wifi:
                 await store.refreshWiFi()
             case .network:
+                // refreshNetwork() 已含 routes()；不要再追加一次路由读取，否则一次刷新跑两遍 netstat（AU2-03）。
                 await store.refreshNetwork()
-                await store.refreshRoutes()
             case .tools:
                 await store.refreshSystem()
                 await store.refreshQuickActionStates()

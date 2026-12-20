@@ -212,8 +212,12 @@ public final class NetworkInfoService: @unchecked Sendable {
             return PingResult(target: target, transmitted: 0, received: 0, packetLossPercent: 100, minMs: nil, avgMs: nil, maxMs: nil, stddevMs: nil, rawSummary: "目标不合法")
         }
         let n = max(1, min(count, 10))
+        // macOS `ping` 只处理 IPv4：IPv6 目标必须走 `ping6`，且 `ping6` 没有 `-W` 毫秒参数（超时由执行器兜底）。
+        let isIPv6 = InputValidator.isValidIPv6(value)
+        let tool: SystemTool = isIPv6 ? .ping6 : .ping
+        let arguments = isIPv6 ? ["-c", String(n), value] : ["-c", String(n), "-W", "1000", value]
         do {
-            let result = try await executor.run(.ping, ["-c", String(n), "-W", "1000", value], timeout: timeout)
+            let result = try await executor.run(tool, arguments, timeout: timeout)
             if result.timedOut {
                 return PingResult(target: value, transmitted: n, received: 0, packetLossPercent: 100, minMs: nil, avgMs: nil, maxMs: nil, stddevMs: nil, rawSummary: "ping 超时")
             }

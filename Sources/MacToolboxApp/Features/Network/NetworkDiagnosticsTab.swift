@@ -20,6 +20,7 @@ struct NetworkDiagnosticsTab: View {
     @State private var pingResult: PingResult? = nil
     @State private var pingRunning = false
     @State private var pingTouched = false
+    @State private var pingTask: Task<Void, Never>? = nil
 
     // DNS
     @State private var dnsTarget = ""
@@ -27,6 +28,10 @@ struct NetworkDiagnosticsTab: View {
     @State private var dnsResult: DNSQueryResult? = nil
     @State private var dnsRunning = false
     @State private var dnsTouched = false
+    @State private var dnsTask: Task<Void, Never>? = nil
+
+    // 连通性
+    @State private var connectivityTask: Task<Void, Never>? = nil
 
     private let dnsTypes = ["A", "AAAA", "CNAME", "MX", "TXT"]
     private let pingCounts = [3, 5, 10]
@@ -70,6 +75,16 @@ struct NetworkDiagnosticsTab: View {
                 case .dns: dnsSection
                 }
             }
+        }
+        .onDisappear {
+            // 离开本页即作废在跑的探测（切页 / 切网络子页）：别让被丢弃的视图继续占着「测试中」。
+            connectivityTask?.cancel()
+            connectivityTask = nil
+            store.cancelConnectivityChecks()
+            pingTask?.cancel()
+            pingTask = nil
+            dnsTask?.cancel()
+            dnsTask = nil
         }
     }
 
@@ -126,7 +141,11 @@ struct NetworkDiagnosticsTab: View {
                 }
                 Spacer()
                 SBButton(title: store.isTestingConnectivity ? "测试中…" : "开始连通性测试", systemImage: "dot.radiowaves.left.and.right", kind: .secondary, size: .small, isLoading: store.isTestingConnectivity) {
-                    sbRun { await store.runConnectivityChecks() }
+                    startConnectivity()
+                }
+                if store.isTestingConnectivity {
+                    SBButton(title: "取消", kind: .secondary, size: .small) { cancelConnectivity() }
+                        .accessibilityIdentifier("diag-cancel-connectivity")
                 }
             }
             if store.connectivityResults.isEmpty {
@@ -174,11 +193,15 @@ struct NetworkDiagnosticsTab: View {
                 SBButton(title: pingRunning ? "正在 Ping…" : "开始", systemImage: "play.fill", kind: .secondary, size: .regular, isLoading: pingRunning, isEnabled: pingValid) {
                     runPing()
                 }
+                if pingRunning {
+                    SBButton(title: "取消", kind: .secondary, size: .regular) { cancelPing() }
+                        .accessibilityIdentifier("diag-cancel-ping")
+                }
             }
             if pingRunning {
                 HStack(spacing: SBSpace.s2) {
                     ProgressView().controlSize(.small)
-                    Text("正在执行 ping -c \(pingCount) -W 1000 \(trimmedPingTarget) …（等待返回；不可中途取消）")
+                    Text("正在执行 ping -c \(pingCount) \(trimmedPingTarget) …（可随时取消，结果不写回）")
                         .font(SBFont.monoS).foregroundStyle(SBColor.text.secondary)
                 }
             }
@@ -222,17 +245,36 @@ struct NetworkDiagnosticsTab: View {
         .background(SBColor.bg.sunken, in: RoundedRectangle(cornerRadius: SBRadius.md, style: .continuous))
     }
 
+    private func startConnectivity() {
+        connectivityTask?.cancel()
+        connectivityTask = Task { await store.runConnectivityChecks() }
+    }
+
+    private func cancelConnectivity() {
+        connectivityTask?.cancel()
+        connectivityTask = nil
+        store.cancelConnectivityChecks()
+    }
+
     private func runPing() {
         guard pingValid else { return }
         let target = trimmedPingTarget
         let count = pingCount
         pingRunning = true
         pingResult = nil
-        Task {
+        pingTask = Task {
             let result = await store.ping(target, count: count)
+            guard !Task.isCancelled else { return }
             pingRunning = false
             pingResult = result
         }
+    }
+
+    /// 真取消：先复位空闲态，被取消的 Task 回来时不再写结果（避免取消后又弹旧结果）。
+    private func cancelPing() {
+        pingTask?.cancel()
+        pingTask = nil
+        pingRunning = false
     }
 
     // MARK: - DNS 查询
@@ -249,6 +291,10 @@ struct NetworkDiagnosticsTab: View {
                 Spacer(minLength: 0)
                 SBButton(title: dnsRunning ? "查询中…" : "查询", systemImage: "magnifyingglass", kind: .secondary, size: .regular, isLoading: dnsRunning, isEnabled: dnsValid) {
                     runDNSQuery()
+                }
+                if dnsRunning {
+                    SBButton(title: "取消", kind: .secondary, size: .regular) { cancelDNSQuery() }
+                        .accessibilityIdentifier("diag-cancel-dns")
                 }
             }
             if let result = dnsResult {
@@ -285,10 +331,17 @@ struct NetworkDiagnosticsTab: View {
         let type = dnsType
         dnsRunning = true
         dnsResult = nil
-        Task {
+        dnsTask = Task {
             let result = await store.dnsQuery(target, type: type)
+            guard !Task.isCancelled else { return }
             dnsRunning = false
             dnsResult = result
         }
+    }
+
+    private func cancelDNSQuery() {
+        dnsTask?.cancel()
+        dnsTask = nil
+        dnsRunning = false
     }
 }

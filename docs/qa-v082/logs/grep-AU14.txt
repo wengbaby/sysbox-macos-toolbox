@@ -1,9 +1,0 @@
-$ grep -nE refreshToken|refreshAll|keyboardShortcut\("r" /Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxApp/Shell/SysBoxApp.swift /Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/State/ToolboxStore.swift
-/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxApp/Shell/SysBoxApp.swift:83:            // AU-14：⌘R 只通知当前页刷新（各页 onChange(of: refreshToken) 自理），
-/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxApp/Shell/SysBoxApp.swift:85:            Button("刷新当前页") { app.refreshToken &+= 1 }
-/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxApp/Shell/SysBoxApp.swift:86:                .keyboardShortcut("r", modifiers: .command)
-/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxApp/Shell/SysBoxApp.swift:88:                app.refreshToken &+= 1
-/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxApp/Shell/SysBoxApp.swift:90:                    await store.refreshAll()
-/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxApp/Shell/SysBoxApp.swift:94:            .keyboardShortcut("r", modifiers: [.command, .shift])
-/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/State/ToolboxStore.swift:458:    public func refreshAll() async {
-/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/State/ToolboxStore.swift:752:            Task { await refreshAll() }

@@ -1,7 +1,0 @@
-$ grep -n "recordAudit" ToolboxStore+Actions.swift (超时回滚审计)
-7:    func recordAudit(
-72:            recordAudit(module: "D2 进程", action: "终止进程（SIGTERM）", target: target, result: .success, rollback: .notApplicable, privilege: sample.isOwnedByCurrentUser ? .L1 : .L2, authorization: sample.isOwnedByCurrentUser ? .userPreconfirmation : .systemAuthorizationDialog)
-86:            recordAudit(module: "D2 进程", action: action, target: target, result: .success, privilege: sample.isOwnedByCurrentUser ? .L1 : .L2, authorization: sample.isOwnedByCurrentUser ? .userPreconfirmation : .systemAuthorizationDialog)
-100:            recordAudit(module: "D2 进程", action: action, target: target, result: cancelled ? .cancelled : .failure, privilege: sample.isOwnedByCurrentUser ? .L1 : .L2, authorization: cancelled ? .degradedNotExecuted : (sample.isOwnedByCurrentUser ? .userPreconfirmation : .systemAuthorizationDialog), detail: message)
-114:            recordAudit(module: "D2 进程", action: "挂起进程（SIGSTOP）", target: target, result: .success, rollback: .rollbackAvailable, privilege: sample.isOwnedByCurrentUser ? .L1 : .L2, authorization: sample.isOwnedByCurrentUser ? .userPreconfirmation : .systemAuthorizationDialog)
-130:            recordAudit(module: "D2 进程", action: "恢复进程（SIGCONT）", target: target, result: .success, privilege: sample.isOwnedByCurrentUser ? .L1 : .L2, authorization: sample.isOwnedByCurrentUser ? .userPreconfirmation : .systemAuthorizationDialog)

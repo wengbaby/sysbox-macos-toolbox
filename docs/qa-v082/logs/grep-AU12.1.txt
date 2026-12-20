@@ -1,5 +1,0 @@
-$ grep -nE suspendedPIDs|formIntersection /Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/State/ToolboxStore.swift
-82:    @Published public internal(set) var suspendedPIDs: Set<Int32> = []
-522:        guard !suspendedPIDs.isEmpty else { return }
-524:        let pruned = suspendedPIDs.intersection(alive)
-525:        if pruned != suspendedPIDs { suspendedPIDs = pruned }

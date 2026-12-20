@@ -1,2 +1,0 @@
-$ grep -n "600" AuditLogger.swift (AU01.8 不得引入 600 平摊)
-197:        let fd = open(path, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0o600)

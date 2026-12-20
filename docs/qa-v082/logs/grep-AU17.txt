@@ -1,5 +1,0 @@
-$ grep -REl QuickAction|WiFi|PublicIP /Users/wpc/code/deepseek-harness/mac工具箱/Tests/MacToolboxCoreTests
-/Users/wpc/code/deepseek-harness/mac工具箱/Tests/MacToolboxCoreTests/QuickActionServiceTests.swift
-/Users/wpc/code/deepseek-harness/mac工具箱/Tests/MacToolboxCoreTests/WiFiNamingTests.swift
-/Users/wpc/code/deepseek-harness/mac工具箱/Tests/MacToolboxCoreTests/PublicIPServiceTests.swift
-/Users/wpc/code/deepseek-harness/mac工具箱/Tests/MacToolboxCoreTests/SettingsAuditStoreTests.swift

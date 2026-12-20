@@ -1,2 +1,0 @@
-$ grep -REn menuBarShowCPU|menuBarShowThroughput|historyRetentionDays /Users/wpc/code/deepseek-harness/mac工具箱/Sources
-(无命中)

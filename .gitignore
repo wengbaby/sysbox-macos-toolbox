@@ -13,3 +13,12 @@ xcuserdata/
 .agent-teams/
 
 graphify-out/cache/
+
+# v1.0 AU2-04: build/cache artifacts
+dist/*.dmg
+__pycache__/
+*.pyc
+docs/qa-*/logs/
+docs/qa-*/baseline/
+docs/qa-*/after/
+docs/qa-*/data/compare-*/

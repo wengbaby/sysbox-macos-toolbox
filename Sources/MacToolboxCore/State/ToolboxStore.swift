@@ -163,6 +163,8 @@ public final class ToolboxStore: ObservableObject {
     @Published public internal(set) var connectivityResults: [ConnectivityResult] = []
     @Published public internal(set) var publicIP: PublicIPState = .idle
     @Published public internal(set) var isTestingConnectivity = false
+    /// 连通性测试轮次号：取消后旧任务的结果与收尾都作废（`ToolboxStore+Actions` 读写）。
+    var connectivityRunToken = 0
     @Published public internal(set) var networkLoaded = false
 
     // MARK: 系统工具
@@ -219,6 +221,7 @@ public final class ToolboxStore: ObservableObject {
         systemCPUReader: SystemCPUReader = SystemCPUReader(),
         systemMemoryReader: SystemMemoryReader = SystemMemoryReader(),
         sensorService: SensorService = SensorService(),
+        connectivityFetcher: DiagnosticHTTP.Fetcher? = nil,
         startProxyMonitor: Bool = true
     ) {
         let resolvedSettings = settingsStore ?? SettingsStore.shared
@@ -235,7 +238,8 @@ public final class ToolboxStore: ObservableObject {
         self.wifiService = WiFiService()
         let network = NetworkInfoService(executor: executor)
         self.networkService = network
-        self.connectivityService = ConnectivityService(networkInfoService: network)
+        // `connectivityFetcher` 只是测试接缝：HTTPS 探测注入假 fetcher 才能确定性地测并发与取消。
+        self.connectivityService = ConnectivityService(networkInfoService: network, fetcher: connectivityFetcher)
         self.systemToolsService = SystemToolsService(executor: executor)
         self.quickActionService = QuickActionService(executor: executor, network: network)
         self.systemCPUReader = systemCPUReader

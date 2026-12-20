@@ -27,8 +27,8 @@ public enum PingOutputParser {
                     }
                 }
             }
-            if line.hasPrefix("round-trip min/avg/max/stddev") || line.contains("min/avg/max/stddev =") {
-                guard let equals = line.firstIndex(of: "=") else { continue }
+            // `ping` 输出 `stddev`，`ping6` 输出 `std-dev`：统一按前缀 + `=` 取四/三个数。
+            if line.hasPrefix("round-trip"), let equals = line.firstIndex(of: "=") {
                 let values = line[line.index(after: equals)...]
                     .trimmingCharacters(in: .whitespaces)
                     .replacingOccurrences(of: " ms", with: "")

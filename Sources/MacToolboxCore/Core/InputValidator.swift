@@ -159,6 +159,27 @@ public enum InputValidator {
         return isValidIPv4(value) || isValidIPv6(value)
     }
 
+    // MARK: 网络修复白名单（NR-01）
+
+    /// 续租 DHCP 的物理网卡名：只允许 `en0`–`en99`。
+    public static func isValidBSDDevice(_ device: String) -> Bool {
+        device.range(of: "\\Aen[0-9]{1,2}\\z", options: .regularExpression) != nil
+    }
+
+    /// TUN 隧道接口名：只允许 `utun0`–`utun99`。
+    public static func isValidTunnelInterface(_ name: String) -> Bool {
+        name.range(of: "\\Autun[0-9]{1,2}\\z", options: .regularExpression) != nil
+    }
+
+    /// `route delete` 允许删除的残留路由目标（封闭白名单）：TUN 分裂路由与 Fake-IP 段。
+    public static let repairRouteCIDRs: Set<String> = [
+        "0.0.0.0/1", "128.0.0.0/1", "198.18.0.0/15", "198.18.0.0/16"
+    ]
+
+    public static func isRepairRouteCIDR(_ destination: String) -> Bool {
+        repairRouteCIDRs.contains(destination)
+    }
+
     // MARK: Launchd
 
     public static func isValidLaunchLabel(_ label: String) -> Bool {
