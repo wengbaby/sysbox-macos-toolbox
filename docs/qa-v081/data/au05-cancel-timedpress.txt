@@ -1,0 +1,1 @@
+press=0 elapsed_ms=60.1 elapsed_us=60070 polls=1 expect=«开始扫描»

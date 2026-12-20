@@ -1,0 +1,8 @@
+audit_fixture=/Users/wpc/code/deepseek-harness/mac工具箱/docs/qa-v081/fixtures/audit-truncated-4mb.jsonl
+bytes=4868792 boundary=674488 boundary_byte=0xb8 prev=0xe4
+boundary_is_mid_char=true
+scan_fixture=/Users/wpc/code/deepseek-harness/mac工具箱/docs/qa-v081/fixtures/scan-tree
+  AU-05 取证前执行：chmod 000 "/Users/wpc/code/deepseek-harness/mac工具箱/docs/qa-v081/fixtures/scan-tree/no-read"；测完 chmod 755 恢复。
+du_fixture=/Users/wpc/code/deepseek-harness/mac工具箱/docs/qa-v081/fixtures/du (du-d1-k.txt 使用未解析软链路径；期望见 expected.json)
+
+提示：AU-05 夹具含 chmod 000 目录，清理需先 chmod 755 "/Users/wpc/code/deepseek-harness/mac工具箱/docs/qa-v081/fixtures/scan-tree/no-read"。

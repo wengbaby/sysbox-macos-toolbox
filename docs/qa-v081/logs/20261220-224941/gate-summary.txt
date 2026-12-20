@@ -1,0 +1,4 @@
+SysBox v0.8.1 Batch1 门禁 @ 20261220-224941
+root=/Users/wpc/code/deepseek-harness/mac工具箱 head=9cc1ed1 baseline=855341c
+测试门槛: baseline=188 + 新增≥24 => ≥212
+G1 release: exit=0 warnings=0 errors=0 | tests-build: exit=0 warnings=0 errors=0 -> PASS

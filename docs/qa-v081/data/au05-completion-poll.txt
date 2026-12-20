@@ -1,0 +1,8 @@
+t=2s         AXStaticText value=«扫描中… 已检查 0 个文件» [560,1022 124x14]
+t=4s         AXStaticText value=«扫描中… 已检查 0 个文件» [560,1022 124x14]
+t=6s         AXStaticText value=«扫描中… 已检查 0 个文件» [560,1022 124x14]
+t=8s         AXStaticText value=«扫描中… 已检查 0 个文件» [560,1022 124x14]
+t=10s         AXStaticText value=«扫描中… 已检查 0 个文件» [560,1022 124x14]
+t=12s         AXStaticText value=«扫描中… 已检查 0 个文件» [560,1022 124x14]
+t=14s         AXStaticText value=«扫描中… 已检查 0 个文件» [560,1022 124x14]
+t=16s         AXStaticText value=«扫描完成：20 个 ≥ 50 MB · 共检查 109120 个文件 · 跳过 1 个无权限目录» [536,1015 364x14]

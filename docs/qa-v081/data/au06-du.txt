@@ -1,0 +1,11 @@
+300	/Users/wpc/code/deepseek-harness/mac工具箱/docs/qa-v081/fixtures/du/root/DerivedData
+120	/Users/wpc/code/deepseek-harness/mac工具箱/docs/qa-v081/fixtures/du/root/Caches
+40	/Users/wpc/code/deepseek-harness/mac工具箱/docs/qa-v081/fixtures/du/root/Logs
+--- ls -l ---
+lrwxr-xr-x@ 1 wpc  staff  75 Dec 20 22:49 docs/qa-v081/fixtures/du/root -> /Users/wpc/code/deepseek-harness/mac工具箱/docs/qa-v081/fixtures/du/real
+
+docs/qa-v081/fixtures/du/real:
+total 0
+drwxr-xr-x@ 3 wpc  staff  96 Dec 20 22:49 Caches
+drwxr-xr-x@ 3 wpc  staff  96 Dec 20 22:49 DerivedData
+drwxr-xr-x@ 3 wpc  staff  96 Dec 20 22:49 Logs

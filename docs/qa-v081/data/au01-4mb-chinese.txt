@@ -1,0 +1,4 @@
+fixture bytes= 4868792
+boundary=size-4MiB=674488
+boundary byte=0xb8 (10xxxxxx = 中文第2/3字节)
+首行残行应被丢弃；尾部 20 条合法记录可解

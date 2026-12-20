@@ -39,7 +39,7 @@ ERR=$(grep -Ec 'error: ' "$LOG/build.log" || true)
 G1=FAIL
 if [[ "$REL_EXIT" -eq 0 && "$REL_WARN" -eq 0 && "$REL_ERR" -eq 0 && "$BUILD_EXIT" -eq 0 && "$WARN" -eq 0 && "$ERR" -eq 0 ]]; then G1=PASS; fi
 record "G1 release: exit=$REL_EXIT warnings=$REL_WARN errors=$REL_ERR | tests-build: exit=$BUILD_EXIT warnings=$WARN errors=$ERR -> $G1"
-echo "release: exit=$REL_EXIT w=$REL_WARN e=$REL_ERR；tests: exit=$BUILD_EXIT w=$WARN e=$ERR -> $G1"
+echo "release: exit=$REL_EXIT w=$REL_WARN e=${REL_ERR}；tests: exit=$BUILD_EXIT w=$WARN e=$ERR -> $G1"
 
 say "G2 测试（swift test）"
 swift test > "$LOG/test.log" 2>&1
@@ -59,7 +59,7 @@ APP=FAIL
 if bash scripts/build_app.sh > "$LOG/app-build.log" 2>&1; then
   if codesign --verify --deep --strict build/MacToolbox.app > "$LOG/codesign.log" 2>&1; then APP=PASS; fi
 fi
-record "G3 app 组装 -> $APP（log: app-build.log / codesign.log）"
+record "G3 app 组装 -> ${APP}（log: app-build.log / codesign.log）"
 echo "-> $APP"
 
 say "G4 DMG"
@@ -72,18 +72,19 @@ if bash scripts/build_dmg.sh > "$LOG/dmg-build.log" 2>&1; then
     record "G4 DMG=$DMG_PATH size=$(du -h "$DMG_PATH" | cut -f1) version=$VERSION 期望=$EXPECT_VERSION -> PASS"
   fi
 fi
-[[ "$DMG" == FAIL ]] && record "G4 DMG -> FAIL（log: dmg-build.log / dmg-verify.log, version=$VERSION）"
+[[ "$DMG" == FAIL ]] && record "G4 DMG -> FAIL（log: dmg-build.log / dmg-verify.log, version=${VERSION}）"
 echo "-> $DMG (version=$VERSION, expect=$EXPECT_VERSION)"
 
 say "G5 静态契约 + grep 证据"
 bash "$QA/scripts/static-checks.sh" > "$LOG/static.log" 2>&1
 STATIC_EXIT=$?
 G5=FAIL; [[ "$STATIC_EXIT" -eq 0 ]] && G5=PASS
-record "G5 static -> $G5（log: static.log；grep 证据: $QA/logs/grep-*.txt）"
+record "G5 static -> ${G5}（log: static.log；grep 证据: $QA/logs/grep-*.txt）"
 tail -1 "$LOG/static.log" | sed 's/^/  /'
 
 say "汇总"
 record "----------------------------------------"
+G3="$APP"; G4="$DMG"
 record "RESULT: G1=$G1 G2=$G2 G3=$G3 G4=$G4 G5=$G5"
 cat "$LOG/gate-summary.txt"
 echo

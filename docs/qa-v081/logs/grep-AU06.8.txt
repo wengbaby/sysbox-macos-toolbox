@@ -1,0 +1,11 @@
+$ grep -n "canonicalPath" DiskCleanupService.swift
+147:            paths.insert(canonicalPath(of: URL(fileURLWithPath: path)))
+159:    public static func canonicalPath(of url: URL) -> String {
+266:            return lhs.canonicalPath < rhs.canonicalPath
+351:        let urls = Self.parseNULSeparatedPaths(listing.stdout).filter { !Self.isDenied(Self.canonicalPath(of: $0)) }
+366:                return urls.map { CacheEntry(url: $0, allocatedBytes: partial[Self.canonicalPath(of: $0)]) }
+370:            return urls.map { CacheEntry(url: $0, allocatedBytes: sizes[Self.canonicalPath(of: $0)]) }
+397:            guard !Self.isDenied(Self.canonicalPath(of: url)) else { continue }
+458:        ["-x", canonicalPath(of: root), "-maxdepth", "1", "-mindepth", "1", "(", "-type", "d", "-o", "-type", "l", ")", "-print0"]
+462:        ["-d", "1", "-k", canonicalPath(of: root)]
+473:        let rootPath = canonicalPath(of: root)

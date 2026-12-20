@@ -1,0 +1,42 @@
+Building for debugging...
+[0/4] Write swift-version--58304C5D6DBC2206.txt
+Build complete! (0.12s)
+Test Suite 'Selected tests' started at 2026-12-20 23:11:58.986.
+Test Suite 'MacToolboxPackageTests.xctest' started at 2026-12-20 23:11:58.987.
+Test Suite 'CoreHardeningV081Tests' started at 2026-12-20 23:11:58.987.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testCorruptLinesAreSkippedWithoutLosingValidEntriesOrWritingFile]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testCorruptLinesAreSkippedWithoutLosingValidEntriesOrWritingFile]' passed (0.583 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testDiskScanControlCancelIsVisibleWithin100ms]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testDiskScanControlCancelIsVisibleWithin100ms]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testDiskScanControlCountsSkippedEntriesConcurrently]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testDiskScanControlCountsSkippedEntriesConcurrently]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testDiskScanControlRepeatedCancelIsIdempotent]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testDiskScanControlRepeatedCancelIsIdempotent]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testDuAndFindArgumentsResolveSymlinkedRoot]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testDuAndFindArgumentsResolveSymlinkedRoot]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testGeneratedTrashDestinationPassesPrivilegedMVValidation]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testGeneratedTrashDestinationPassesPrivilegedMVValidation]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testNoTruncationRoundTripsAllEntries]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testNoTruncationRoundTripsAllEntries]' passed (0.016 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testParseDuSizesMatchesThroughSymlinkedRootPrefix]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testParseDuSizesMatchesThroughSymlinkedRootPrefix]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testSameNamedPlistInOneBatchGetsDistinctTrashTargets]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testSameNamedPlistInOneBatchGetsDistinctTrashTargets]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testTemperatureTextUsesSingleFormatForBothUnits]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testTemperatureTextUsesSingleFormatForBothUnits]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testTrashDestinationIsUniqueAcrossRepeatsAndThreads]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testTrashDestinationIsUniqueAcrossRepeatsAndThreads]' passed (0.009 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testTruncatedTailKeepsEntriesWhenCutSplitsAChineseCharacter]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testTruncatedTailKeepsEntriesWhenCutSplitsAChineseCharacter]' passed (0.147 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testWindowStartingOnLineBoundaryKeepsEveryEntry]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testWindowStartingOnLineBoundaryKeepsEveryEntry]' passed (0.614 seconds).
+Test Suite 'CoreHardeningV081Tests' passed at 2026-12-20 23:12:00.363.
+	 Executed 13 tests, with 0 failures (0 unexpected) in 1.375 (1.376) seconds
+Test Suite 'MacToolboxPackageTests.xctest' passed at 2026-12-20 23:12:00.363.
+	 Executed 13 tests, with 0 failures (0 unexpected) in 1.375 (1.377) seconds
+Test Suite 'Selected tests' passed at 2026-12-20 23:12:00.363.
+	 Executed 13 tests, with 0 failures (0 unexpected) in 1.375 (1.377) seconds
+◇ Test run started.
+↳ Testing Library Version: 1902
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.

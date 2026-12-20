@@ -1,2 +1,2 @@
 $ grep -REn menuBarShowCPU|menuBarShowThroughput|historyRetentionDays /Users/wpc/code/deepseek-harness/mac工具箱/Sources
-/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Settings/AppSettings.swift:57:    // 旧配置 JSON 里的 menuBarShowCPU / menuBarShowThroughput / historyRetentionDays 已无读取处，
+(无命中)

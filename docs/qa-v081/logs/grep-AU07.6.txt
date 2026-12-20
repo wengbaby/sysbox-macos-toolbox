@@ -1,0 +1,3 @@
+$ grep -n "serial\|queue\|perform" WiFiService.swift (CoreWLANSession 串行)
+381:    private let queue = DispatchQueue(label: "com.sysbox.corewlan.serial", qos: .userInitiated)
+384:    func perform<T>(_ work: @escaping (CWInterface) throws -> T) async throws -> T {

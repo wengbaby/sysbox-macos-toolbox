@@ -1,0 +1,7 @@
+$ region SystemCommand.execute（排空与信号量）
+44:        // 退出信号由 terminationHandler 投递，不再轮询 isRunning（旧实现每条命令固定多花 25–35ms）。
+46:        let exited = DispatchSemaphore(value: 0)
+47:        process.terminationHandler = { _ in exited.signal() }
+67:        // 不用 readDataToEndOfFile：超时被杀的子进程若有孙进程仍持有写端，等 EOF 会永久阻塞。
+70:        Self.drainRemaining(outPipe.fileHandleForReading, into: outBuffer)
+71:        Self.drainRemaining(errPipe.fileHandleForReading, into: errBuffer)

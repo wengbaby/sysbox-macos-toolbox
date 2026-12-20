@@ -1,0 +1,4 @@
+version=0.8.1 build=5 commit=9cc1ed1 baseline=855341c
+window=1440x900 appearance=light injected=false
+captured_by=qa-engineer(t5) via screencapture -l + open -g (no activation)
+shot=AU08-sensors-fahrenheit-1440x900-light.png

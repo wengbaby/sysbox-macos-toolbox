@@ -173,11 +173,15 @@ assert_region_present "$CORE/Services/LaunchItemService.swift" trashDestination 
 # ---------- AU-05 ----------
 assert_file_present "$APP/Features/Tools/ToolsView.swift" \
   'withTaskCancellationHandler' 'AU05.4 取消经 withTaskCancellationHandler 桥接'
-assert_file_present "$APP/Features/Tools/ToolsView.swift" \
-  '(skippedCount|skipped) \+= 1' 'AU05.6 跳过目录计数累加'
+assert_file_present "$CORE/Services/DiskScanSupport.swift" \
+  'noteSkipped' 'AU05.6 跳过计数在 Core（DiskScanControl.noteSkipped）'
+assert_file_present "$CORE/Services/DiskScanSupport.swift" \
+  'skip(ped)?Count \+= 1' 'AU05.6 跳过计数累加（Core 单一实现）'
 assert_file_present "$APP/Features/Tools/ToolsView.swift" '跳过' 'AU05.6 摘要展示跳过数'
 assert_file_present "$APP/Features/Tools/ToolsView.swift" \
   'noteSkipped|errorHandler' 'AU05.6 errorHandler 与 resourceValues 两处计入'
+assert_file_absent "$APP/Features/Tools/ToolsView.swift" \
+  '(class|struct|var|let) ScanFlag' 'AU05.4 旧 App 本地 ScanFlag 已移除'
 
 # ---------- AU-06 ----------
 du_ok=$(python3 - "$CORE/Services/DiskCleanupService.swift" "$QA/scripts/lib/swift_region.py" <<'PY'
@@ -216,9 +220,11 @@ method_scan_evidence 'AU07.1' "$CORE/Services/WiFiService.swift" 'CWWiFiClient|C
 assert_code_absent "$ROOT/Sources" '(menuBarShowCPU|menuBarShowThroughput|historyRetentionDays)' \
   'AU08.1 三个假设置字段/控件零代码引用'
 grep_evidence 'AU08.1' grep -REn 'menuBarShowCPU|menuBarShowThroughput|historyRetentionDays' "$ROOT/Sources"
-assert_file_present "$APP/Features/Tools/ToolsView.swift" 'sbTemperatureText' 'AU08.5 温度单一格式化实现'
+assert_file_present "$CORE/Services/DiskScanSupport.swift" 'SensorFormatting' 'AU08.5 温度格式化下沉 Core（SensorFormatting）'
+assert_file_present "$CORE/Services/DiskScanSupport.swift" 'temperatureText' 'AU08.5 温度单一格式化实现'
+assert_file_absent "$APP/Features/Tools/ToolsView.swift" 'func sbTemperatureText' 'AU08.5 旧 App 私有格式化已移除'
 assert_region_present "$APP/Features/Tools/ToolsView.swift" sensorText \
-  '(temperatureUnit|sbTemperatureText)' 'AU08.4 传感器文案按设置单位格式化'
+  '(temperatureUnit|SensorFormatting)' 'AU08.4 传感器文案按设置单位格式化'
 assert_region_absent "$APP/Features/Tools/ToolsView.swift" sensorRow \
   'Text\(reading\.displayText\)' 'AU08.4 传感器行不再直接打印恒 °C 文案'
 
