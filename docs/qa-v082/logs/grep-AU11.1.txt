@@ -1,0 +1,3 @@
+$ grep -REn requiresAttention|permissionSummary|fullDiskAccess /Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxApp/Shell/RootView.swift
+/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxApp/Shell/RootView.swift:179:        return PermissionSummary.requiresAttention(permissions) ? 1 : 0
+/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxApp/Shell/RootView.swift:313:        return PermissionSummary.requiresAttention(permissions)

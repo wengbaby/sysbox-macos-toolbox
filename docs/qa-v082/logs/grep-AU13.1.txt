@@ -1,0 +1,5 @@
+$ grep -nE URLSession|invalidate|sharedSession /Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Services/NetworkInfoService.swift
+248:/// 诊断用的共享 ephemeral 会话（AU-13）：原先每次诊断都新建 `URLSession` 且从不 `invalidate`，
+253:    public static let session: URLSession = {
+254:        let configuration = URLSessionConfiguration.ephemeral
+258:        return URLSession(configuration: configuration)

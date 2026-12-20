@@ -1,0 +1,2 @@
+SysBox v0.8.2 Batch2 门禁 @ 20261221-001256
+root=/Users/wpc/code/deepseek-harness/mac工具箱 head=409da33

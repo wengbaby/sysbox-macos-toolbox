@@ -31,6 +31,8 @@
 | [docs/2026-12-19-sysbox-v06-ponytail-review.md](docs/2026-12-19-sysbox-v06-ponytail-review.md) | v0.6 Ponytail 增量审计：CPU/GPU 温度“峰值标成平均”已修；剩余进程页重复页脚、抽屉壳重复、私有传感器 API 版本风险等 P2/P3 |
 | [docs/2026-12-20-sysbox-v07-ponytail-perf-review.md](docs/2026-12-20-sysbox-v07-ponytail-perf-review.md) | v0.7 列表卡顿 Ponytail 深度分析：Wi-Fi 同步 XPC 570ms→0、图标缓存 1.7GB→50MB、双触发/每键排序→后台+防抖、翻页 P95 1ms |
 | [docs/2026-12-19-sysbox-v07-prd.md](docs/2026-12-19-sysbox-v07-prd.md) | SysBox v0.7 PRD：统一 52pt 顶栏/去标题高亮、总览四卡等宽与系统 CPU、1440×900 响应式窗口、进程/启动项 50 条分页、Wi-Fi 卡片等高、侧栏 64pt 图标 rail、应用图标 |
+| [docs/qa-v082-report.md](docs/qa-v082-report.md) | v0.8.2 QA：258/258、0 warning、DMG VALID、AU-11~18 全 PASS |
+| [docs/release-notes-v082.md](docs/release-notes-v082.md) | v0.8.2 发布说明：AU-11~18、258 测试、已知限制 |
 | [docs/qa-v081-report.md](docs/qa-v081-report.md) | v0.8.1 QA：222/222、0 warning、DMG VALID、89 条 72 通过/11 部分/6 未取证、G2 PASS |
 | [docs/design-review-v081.md](docs/design-review-v081.md) | v0.8.1 设计复核：设置假控件移除、传感器 °F、扫描取消/跳过、批量代理确认；pass（P0=0/P1=0），P2=3/P3=2 |
 | [docs/release-notes-v081.md](docs/release-notes-v081.md) | v0.8.1 发布说明：AU-01~10 质量加固、222 测试、已知未取证/口径 |
