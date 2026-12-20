@@ -61,4 +61,3 @@
 | 2026-12-19 17:40 | ask | Helium+高 | SysBox GitHub 仓库 Ponytail 全仓质量体检（快照上传） | [打开](https://gemini.google.com/app/c8b47e3e00785922) | [docs/2026-12-19-sysbox-ponytail-audit.md](docs/2026-12-19-sysbox-ponytail-audit.md) |
 | 2026-12-19 20:52 | ask | Helium | SysBox 顶栏/分页/启动项/抽屉重构规范（3 张实机截图） | [打开](https://gemini.google.com/app/66e44b808f9d630b) | [docs/2026-12-19-sysbox-ui-redesign-spec.md](docs/2026-12-19-sysbox-ui-redesign-spec.md) |
 | 2026-12-20 04:35 | prd | Helium+高 | SysBox v0.8 需求澄清 + 详细 PRD（11 项 + P2） | [打开](https://gemini.google.com/app/b451b9c077557399) | [docs/2026-12-20-sysbox-v08-prd.md](docs/2026-12-20-sysbox-v08-prd.md) |
-| [docs/2026-12-20-sysbox-v08-prd.md](docs/2026-12-20-sysbox-v08-prd.md) |
