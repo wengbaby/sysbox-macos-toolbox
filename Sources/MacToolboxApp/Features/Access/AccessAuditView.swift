@@ -18,7 +18,7 @@ struct AccessAuditView: View {
     @State private var focusSearchFlag = false
     @State private var didRestorePageState = false
     /// 审计分页（PRD P1-3）：默认 20 条/页，20 / 50 / 100。
-    @State private var pager = SBPager(pageSize: 20, page: 1, pageSizes: [20, 50, 100])
+    @State private var pager = SBPager(pageSize: 10, page: 1, pageSizes: [10, 20, 50])
     @State private var expandedEntryID: AuditEntry.ID? = nil
     /// 授权自检结果（核心层只读探测：账户 / 签名形态 / 定位 / FDA / 授权模式）。
     @State private var health: PrivilegeHealthReport? = nil
