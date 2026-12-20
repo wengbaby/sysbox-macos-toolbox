@@ -818,6 +818,59 @@ extension ToolboxStore {
         isTestingConnectivity = false
     }
 
+    // MARK: 网络修复（NR-02 / NR-03）
+
+    /// 只读生成修复方案：命令预览、风险等级、冲突进程、写前快照都在这里产出，不写任何系统配置。
+    /// - Parameter before: 修复前 6 层体检（诊断页当前报告）；不传时 L2 一键修复会自行补采一次。
+    public func inspectNetworkRepair(_ action: NetworkRepairAction,
+                                     before: NetworkHealthReport? = nil) async -> NetworkRepairPlan {
+        await networkRepairService.inspect(action, before: before)
+    }
+
+    /// 执行修复方案：单次管理员授权批处理 → 收敛等待 → 6 层复测 → 审计。
+    /// 用户在授权框取消时零变更，只写一条「已取消」审计。
+    @discardableResult
+    public func repairNetwork(_ plan: NetworkRepairPlan, confirmed: Bool = true) async -> ActionResult {
+        guard !isDemoMode else { return demoBlocked() }
+        guard confirmed else { return .failure("请先在预确认面板中确认网络修复") }
+        if plan.isBlocked {
+            showToast(.warning, "修复条件不满足，已中止", detail: plan.blockedReason)
+            return .failure(plan.blockedReason ?? "修复条件不满足，已中止")
+        }
+        if plan.isEmpty {
+            showToast(.info, "没有需要修复的项", detail: plan.notes.joined(separator: " · "))
+            return .ok("没有需要执行的修复步骤", detail: plan.notes.first)
+        }
+        let target = plan.affectedServices.isEmpty
+            ? plan.action.title
+            : "\(plan.action.title) · \(plan.affectedServices.joined(separator: "、"))"
+        let result = await networkRepairService.execute(plan)
+        if result.busy {
+            showToast(.info, result.message)
+            return .failure(result.message)
+        }
+        if result.cancelled {
+            recordAudit(module: "D3 网络", action: plan.action.auditName, target: target,
+                        result: .cancelled, privilege: .L2, authorization: .degradedNotExecuted,
+                        detail: "用户取消管理员授权，未执行任何命令，未保留可回滚快照")
+            showToast(.info, "已取消管理员授权，未修改任何系统设置", detail: "零变更。")
+            return .failure(result.message, detail: result.detail)
+        }
+        recordAudit(module: "D3 网络", action: plan.action.auditName, target: target,
+                    result: result.success ? .success : .failure,
+                    rollback: result.snapshotID == nil ? .notApplicable : .rollbackAvailable,
+                    privilege: .L2, authorization: .systemAuthorizationDialog,
+                    detail: "等级 \(plan.level.displayName) · \(result.auditDetail)")
+        await refreshNetwork()
+        if result.success, result.recovered == true {
+            showToast(.success, result.message, detail: result.comparison?.afterSummary)
+        } else {
+            showToast(.warning, result.message, detail: result.comparison?.afterSummary ?? result.detail)
+        }
+        return ActionResult(success: result.success, message: result.message,
+                            detail: result.comparison?.afterSummary ?? result.detail)
+    }
+
     public func ping(_ target: String, count: Int = 3) async -> PingResult {
         if isDemoMode {
             let ok = InputValidator.isValidDiagnosticTarget(target)
@@ -826,12 +879,22 @@ extension ToolboxStore {
         return await networkService.ping(target, count: count)
     }
 
-    public func dnsQuery(_ target: String, type: String) async -> DNSQueryResult {
+    /// DNS 查询：`server` 为 nil 时走系统解析路径，否则以 `@server` 指定上游（ND-02）。
+    public func dnsQuery(_ target: String, type: String, server: String? = nil) async -> DNSQueryResult {
         if isDemoMode {
             let ok = InputValidator.isValidDiagnosticTarget(target) && InputValidator.isValidDNSType(type)
-            return DNSQueryResult(target: target, recordType: type.uppercased(), records: ok ? ["203.0.113.10"] : [], durationMs: 12, message: ok ? nil : "目标或记录类型不合法")
+            let source = server.map { "指定 @\($0)" } ?? "系统默认（resolver）"
+            return DNSQueryResult(target: target, recordType: type.uppercased(), records: ok ? ["203.0.113.10"] : [], durationMs: 12, message: ok ? nil : "目标或记录类型不合法", source: source)
         }
-        return await networkService.dnsQuery(target, type: type)
+        return await networkService.dnsQuery(target, type: type, server: server)
+    }
+
+    /// macOS 系统真实解析（`dscacheutil -q host`，只读）：与指定上游 DNS 结果对照，排查 hosts / scoped DNS / Fake-IP。
+    public func systemResolve(_ domain: String) async -> DNSQueryResult {
+        if isDemoMode {
+            return DNSQueryResult(target: domain, recordType: "SYSTEM", records: ["203.0.113.10"], durationMs: 9, message: nil, source: "系统解析（dscacheutil）")
+        }
+        return await networkService.systemResolve(domain)
     }
 }
 

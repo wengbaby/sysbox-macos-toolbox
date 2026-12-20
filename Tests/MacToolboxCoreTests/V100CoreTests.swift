@@ -310,6 +310,19 @@ final class NetworkRepairWhitelistTests: XCTestCase {
         XCTAssertEqual(SystemTool.ipconfig.rawValue, "/usr/sbin/ipconfig")
     }
 
+    /// 回归护栏：白名单里的每个绝对路径都必须真实存在且可执行。
+    /// （曾经把 `dscacheutil` 写成 `/usr/sbin/dscacheutil`，在 macOS 26 上直接 launchFailed。）
+    func testEveryWhitelistedToolPathExistsAndIsExecutable() {
+        let fileManager = FileManager.default
+        for tool in SystemTool.allCases {
+            var isDirectory: ObjCBool = false
+            XCTAssertTrue(fileManager.fileExists(atPath: tool.rawValue, isDirectory: &isDirectory), "白名单路径不存在：\(tool) → \(tool.rawValue)")
+            XCTAssertFalse(isDirectory.boolValue, "白名单路径是目录：\(tool.rawValue)")
+            XCTAssertTrue(fileManager.isExecutableFile(atPath: tool.rawValue), "白名单路径不可执行：\(tool.rawValue)")
+        }
+        XCTAssertEqual(SystemTool.dscacheutil.rawValue, "/usr/bin/dscacheutil", "dscacheutil 真实路径在 /usr/bin")
+    }
+
     func testValidatorHelpers() {
         XCTAssertTrue(InputValidator.isValidBSDDevice("en0"))
         XCTAssertTrue(InputValidator.isValidBSDDevice("en99"))

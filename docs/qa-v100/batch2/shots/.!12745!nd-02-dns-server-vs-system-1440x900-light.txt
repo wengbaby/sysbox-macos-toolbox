@@ -1,0 +1,4 @@
+# 截图铭牌
+file=nd-02-dns-server-vs-system-1440x900-light.png
+sha256=9b41a5f3e2b05ad6113c7763835f0618b08a0c225d8e50b45f40bd4541724ff2
+desc=DNS 查询：上游选择 阿里 223.5.5.5（dig @223.5.5.5）与系统真实解析 mDNSResponder 并发对照，example.com A 两侧一致（104.20.23.154 / 172.66.147.243）；系统行独立标注来源，不写成「公共 DNS」

@@ -20,6 +20,7 @@ public final class ToolboxStore: ObservableObject {
     let wifiService: WiFiService
     let networkService: NetworkInfoService
     let connectivityService: ConnectivityService
+    let networkRepairService: NetworkRepairService
     let systemToolsService: SystemToolsService
     let quickActionService: QuickActionService
     let systemCPUReader: SystemCPUReader
@@ -240,6 +241,14 @@ public final class ToolboxStore: ObservableObject {
         self.networkService = network
         // `connectivityFetcher` 只是测试接缝：HTTPS 探测注入假 fetcher 才能确定性地测并发与取消。
         self.connectivityService = ConnectivityService(networkInfoService: network, fetcher: connectivityFetcher)
+        // 修复后复测走 ND-01 的 6 层体检（PRD NR-02 步骤 4；同一套层定义与判定）。
+        self.networkRepairService = NetworkRepairService(
+            executor: executor,
+            repository: proxyRepository,
+            proxy: proxy,
+            network: network,
+            diagnoser: NetworkDiagnosticsService(executor: executor)
+        )
         self.systemToolsService = SystemToolsService(executor: executor)
         self.quickActionService = QuickActionService(executor: executor, network: network)
         self.systemCPUReader = systemCPUReader

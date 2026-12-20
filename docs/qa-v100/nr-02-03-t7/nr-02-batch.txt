@@ -1,0 +1,18 @@
+# NR-02 一键修复：mock 场景「1 个受影响服务（Wi-Fi：死代理 127.0.0.1:7897 + DNS 198.18.0.2）+ 3 条 utun3 残留路由」
+# 来源：NetworkRepairTests.testTunnelExitRunsOneBatchInFixedOrder 断言的同一列表（复现：swift test --filter NetworkRepairTests）
+# 提权批次数：1（runPrivilegedBatch == 1，runPrivileged == 0）；顺序固定：清代理 → DHCP DNS → 删 utun 路 → 刷 DNS 缓存
+1  networksetup -setwebproxystate Wi-Fi off
+2  networksetup -setsecurewebproxystate Wi-Fi off
+3  networksetup -setsocksfirewallproxystate Wi-Fi off
+4  networksetup -setautoproxystate Wi-Fi off
+5  networksetup -setproxyautodiscovery Wi-Fi off
+6  networksetup -setproxybypassdomains Wi-Fi Empty
+7  networksetup -setdnsservers Wi-Fi Empty
+8  route -n delete -net 0.0.0.0/1 -interface utun3          [allowsFailure]
+9  route -n delete -net 128.0.0.0/1 -interface utun3        [allowsFailure]
+10 route -n delete default -interface utun3                 [allowsFailure]
+11 dscacheutil -flushcache
+12 killall -HUP mDNSResponder                               [allowsFailure]
+
+# 未命中的服务（例：USB 10/100/1000 LAN，直连且 DNS 正常）不出现在任何命令里（NR-02.12）。
+# 失败回滚批次（仅在批次非零/超时时产生）：代理按快照回写 + DNS 回写修复前值 + dscacheutil -flushcache。

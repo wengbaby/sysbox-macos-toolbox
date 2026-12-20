@@ -101,7 +101,7 @@ final class V100NetworkDiagnosticsTests: XCTestCase {
         XCTAssertEqual(gateway?.success, false)
         XCTAssertEqual(gateway?.message, "网关无响应（可能禁 Ping 或不可达）")
         let dns = store.connectivityResults.first { $0.kind == .publicDNS }
-        XCTAssertEqual(dns?.target, "223.5.5.5")
+        XCTAssertEqual(dns?.target, "apple.com @223.5.5.5 / @1.1.1.1", "ND-01 修正：真实指定 @server，不再拿假的 223.5.5.5 当目标")
         XCTAssertEqual(dns?.success, false)
         XCTAssertEqual(dns?.message, "无解析结果")
         let https = store.connectivityResults.first { $0.kind == .https }

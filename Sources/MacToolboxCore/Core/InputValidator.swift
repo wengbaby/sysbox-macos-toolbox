@@ -182,6 +182,33 @@ public enum InputValidator {
         repairRouteCIDRs.contains(destination)
     }
 
+    // MARK: 网络诊断（ND-01）
+
+    /// `198.18.0.0/15` Fake-IP 段：TUN 代理常把 DNS 结果伪造成该段地址。
+    public static func isFakeIPAddress(_ address: String) -> Bool {
+        guard let octets = ipv4Octets(address) else { return false }
+        return octets.0 == 198 && (octets.1 == 18 || octets.1 == 19)
+    }
+
+    /// `169.254.0.0/16` 自指派无效地址（没有拿到 DHCP 租约）。
+    public static func isLinkLocalIPv4(_ address: String) -> Bool {
+        guard let octets = ipv4Octets(address) else { return false }
+        return octets.0 == 169 && octets.1 == 254
+    }
+
+    /// 代理端点是否指向本机：`127.0.0.1` / `localhost` / `::1`。
+    public static func isLoopbackHost(_ host: String) -> Bool {
+        let value = host.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return value == "127.0.0.1" || value == "localhost" || value == "::1"
+    }
+
+    private static func ipv4Octets(_ address: String) -> (UInt8, UInt8)? {
+        var addr = in_addr()
+        guard inet_pton(AF_INET, address, &addr) == 1 else { return nil }
+        let value = UInt32(bigEndian: addr.s_addr)
+        return (UInt8((value >> 24) & 0xFF), UInt8((value >> 16) & 0xFF))
+    }
+
     // MARK: Launchd
 
     public static func isValidLaunchLabel(_ label: String) -> Bool {

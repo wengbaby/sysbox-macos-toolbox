@@ -1,0 +1,4 @@
+# 截图铭牌
+file=nd-04-export-preview-960x700-light.png
+sha256=b3bc5c491232132457c621b102503ddcdb0e873e09a2929ab9a282dd6b22c33c
+desc=导出 Markdown：走既有 SBPreviewPayload 预览 sheet（标题「诊断报告（Markdown）」，可复制保存），无 NSSavePanel、无静默写盘

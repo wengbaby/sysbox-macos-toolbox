@@ -195,6 +195,8 @@ public struct DNSQueryResult: Sendable, Equatable {
     public let records: [String]
     public let durationMs: Double
     public let message: String?
+    /// 来源标记（ND-02.7）：系统解析 / 指定 server / 系统默认，UI 据此区分「公共 DNS」与「本机解析」。
+    public var source: String = "系统默认（resolver）"
 
     public var succeeded: Bool { !records.isEmpty }
 }

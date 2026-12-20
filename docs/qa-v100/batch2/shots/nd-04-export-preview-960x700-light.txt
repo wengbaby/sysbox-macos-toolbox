@@ -1,0 +1,14 @@
+# 截图铭牌
+file=nd-04-export-preview-960x700-light.png
+sha256=b3bc5c491232132457c621b102503ddcdb0e873e09a2929ab9a282dd6b22c33c
+desc=导出 Markdown：走既有 SBPreviewPayload 预览 sheet（标题「诊断报告（Markdown）」，可复制保存）；无 NSSavePanel、无静默写盘
+version=0.9.1 / Build 8（未 commit，工作区）
+baseline_commit=867e66d
+app_process_start=Mon Dec 21 07:34:03 2026
+captured_at=2026-12-21 07:36:45 +0800
+loadavg={ 15.08 24.38 22.70 }
+window=960x700 appearance=light appearance_follows_system=yes
+injected=false（无 mock；真实 dig / dscacheutil / 真实系统代理与 DNS 配置）
+capture=screencapture -l <cgid>（AX 驱动：/tmp/sbaxv8 windows|frame|press|dump，/tmp/sbdrive click|type|key|pick|setbar）
+operator=frontend-developer(t8)
+evidence_origin=前台操作禁令下达前的 AX 驱动采集（已停止）；所拍构建与最终工作树的差异仅限「自定义…」分支的提示/报错文案，本组截图不含该分支，视觉与最终代码一致

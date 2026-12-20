@@ -1,0 +1,4 @@
+# 截图铭牌
+file=nd-04-copy-toast-960x700-light.png
+sha256=c08cc857b8613de06fc067526f9ca41399f0bf791a61176f53ec1dd23981b0d3
+desc=复制诊断报告：toast「已复制诊断报告 / Markdown 已写入剪贴板（URL 已脱敏）」，剪贴板内容为合法 Markdown（与预览逐字一致，仅采集时间不同）

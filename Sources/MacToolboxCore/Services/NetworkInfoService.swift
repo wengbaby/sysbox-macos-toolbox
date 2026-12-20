@@ -227,25 +227,72 @@ public final class NetworkInfoService: @unchecked Sendable {
         }
     }
 
-    public func dnsQuery(_ target: String, type: String) async -> DNSQueryResult {
+    /// DNS 查询。`server == nil` 表示走系统默认解析器（不带 `@server`）；指定服务器时以 `@server` 作为首个参数。
+    public func dnsQuery(_ target: String, type: String, server: String? = nil) async -> DNSQueryResult {
         let value = target.trimmingCharacters(in: .whitespacesAndNewlines)
         let recordType = type.uppercased()
         guard InputValidator.isValidDiagnosticTarget(value), InputValidator.isValidDNSType(recordType) else {
             return DNSQueryResult(target: target, recordType: type, records: [], durationMs: 0, message: "目标或记录类型不合法")
         }
+        if let server, !InputValidator.isValidDNSServer(server) {
+            return DNSQueryResult(target: value, recordType: recordType, records: [], durationMs: 0, message: "DNS 服务器不合法")
+        }
         let started = Date()
         do {
-            let result = try await executor.run(.dig, ["+short", "+time=2", "+tries=1", value, recordType], timeout: 8)
+            var arguments = ["+short", "+time=2", "+tries=1", value, recordType]
+            if let server { arguments.insert("@\(server)", at: 0) }
+            let result = try await executor.run(.dig, arguments, timeout: 8)
             let duration = Date().timeIntervalSince(started) * 1000
             if result.timedOut {
                 return DNSQueryResult(target: value, recordType: recordType, records: [], durationMs: duration, message: "DNS 查询超时")
             }
             let records = result.stdout.split(whereSeparator: \.isNewline).map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             let message: String? = records.isEmpty ? (result.exitCode == 0 ? "无解析结果" : "DNS 查询失败（退出码 \(result.exitCode)）") : nil
-            return DNSQueryResult(target: value, recordType: recordType, records: records, durationMs: duration, message: message)
+            var outcome = DNSQueryResult(target: value, recordType: recordType, records: records, durationMs: duration, message: message)
+            outcome.source = server.map { "指定 @\($0)" } ?? "系统默认（resolver）"
+            return outcome
         } catch {
             return DNSQueryResult(target: value, recordType: recordType, records: [], durationMs: Date().timeIntervalSince(started) * 1000, message: error.localizedDescription)
         }
+    }
+
+    /// macOS 系统真实解析（`dscacheutil` → mDNSResponder + scoped resolver + `/etc/hosts`）。
+    /// `recordType` 固定为 `SYSTEM`；`records` 是解析出的地址，便于与指定上游 DNS 结果对照。
+    public func systemResolve(_ domain: String) async -> DNSQueryResult {
+        let value = domain.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard InputValidator.isValidDiagnosticTarget(value) else {
+            return DNSQueryResult(target: domain, recordType: "SYSTEM", records: [], durationMs: 0, message: "目标不合法")
+        }
+        let started = Date()
+        do {
+            let result = try await executor.run(.dscacheutil, ["-q", "host", "-a", "name", value], timeout: 5)
+            let duration = Date().timeIntervalSince(started) * 1000
+            if result.timedOut {
+                return DNSQueryResult(target: value, recordType: "SYSTEM", records: [], durationMs: duration, message: "系统解析超时")
+            }
+            let records = Self.parseDSCacheHost(result.stdout)
+            let message: String? = records.isEmpty
+                ? (result.exitCode == 0 ? "系统无解析结果" : "系统解析失败（退出码 \(result.exitCode)）")
+                : nil
+            var outcome = DNSQueryResult(target: value, recordType: "SYSTEM", records: records, durationMs: duration, message: message)
+            outcome.source = "系统解析（dscacheutil）"
+            return outcome
+        } catch {
+            return DNSQueryResult(target: value, recordType: "SYSTEM", records: [], durationMs: Date().timeIntervalSince(started) * 1000, message: error.localizedDescription)
+        }
+    }
+
+    /// 解析 `dscacheutil -q host -a name <domain>` 输出（`ip_address:` / `ipv6_address:` 两行式）。
+    static func parseDSCacheHost(_ output: String) -> [String] {
+        var addresses: [String] = []
+        for rawLine in output.split(whereSeparator: \.isNewline) {
+            let line = String(rawLine).trimmingCharacters(in: .whitespaces)
+            for prefix in ["ip_address:", "ipv6_address:"] where line.hasPrefix(prefix) {
+                let value = line.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+                if InputValidator.isValidIPAddress(value), !addresses.contains(value) { addresses.append(value) }
+            }
+        }
+        return addresses
     }
 }
 
@@ -263,35 +310,129 @@ public enum DiagnosticHTTP {
     }()
 
     public static let defaultFetcher: Fetcher = { try await session.data(for: $0) }
+
+    /// 显式禁用系统代理的会话：`connectionProxyDictionary = [:]` 表示「不使用任何代理」，
+    /// 用来区分「直连出口 IP」与「当前通道出口 IP」（ND-03）。
+    public static let directSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 6
+        configuration.timeoutIntervalForResource = 8
+        configuration.waitsForConnectivity = false
+        configuration.connectionProxyDictionary = [:]
+        return URLSession(configuration: configuration)
+    }()
+
+    public static let directFetcher: Fetcher = { try await directSession.data(for: $0) }
 }
 
 /// 公网出口 IP 查询：仅用户主动触发，失败降级不编造。
 public enum PublicIPService {
-    public static let endpointString = "https://api.ipify.org?format=json"
+    /// 单个公网 IP 源。主源返回 JSON（`{"ip":"..."}`），备用源返回纯文本。
+    public struct Source: Sendable, Equatable {
+        public enum Payload: String, Sendable {
+            case jsonIP
+            case plainText
+        }
+
+        public let name: String
+        public let url: String
+        public let payload: Payload
+
+        public init(name: String, url: String, payload: Payload) {
+            self.name = name
+            self.url = url
+            self.payload = payload
+        }
+    }
+
+    /// 主备源（ND-03）：按顺序降级，任一成功即返回。
+    public static let sources: [Source] = [
+        Source(name: "api.ipify.org", url: "https://api.ipify.org?format=json", payload: .jsonIP),
+        Source(name: "icanhazip.com", url: "https://icanhazip.com", payload: .plainText),
+        Source(name: "ip.sb", url: "https://ip.sb", payload: .plainText)
+    ]
+
+    public static var endpointString: String { sources[0].url }
 
     /// `fetcher` 仅用于测试注入（不发真实网络请求）。
     public static func query(timeout: TimeInterval = 6, fetcher: DiagnosticHTTP.Fetcher? = nil) async -> PublicIPState {
-        guard let url = URL(string: endpointString) else {
-            return .unavailable(reason: "查询地址无效")
-        }
-        var request = URLRequest(url: url)
-        request.httpMethod = "GET"
-        request.timeoutInterval = timeout
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("SysBox/1.0 (manual public IP query)", forHTTPHeaderField: "User-Agent")
-        do {
-            let (data, response) = try await (fetcher ?? DiagnosticHTTP.defaultFetcher)(request)
-            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-                return .unavailable(reason: "公网 IP 查询服务返回异常状态")
+        await query(sources: sources, timeout: timeout, fetcher: fetcher ?? DiagnosticHTTP.defaultFetcher)
+    }
+
+    /// 直连出口 vs 当前通道出口双栏查询（ND-03）。只在用户主动点击时调用，构造/闲置期零网络请求。
+    public static func queryChannels(
+        timeout: TimeInterval = 6,
+        directFetcher: DiagnosticHTTP.Fetcher? = nil,
+        proxiedFetcher: DiagnosticHTTP.Fetcher? = nil
+    ) async -> DualChannelPublicIP {
+        async let direct = query(sources: sources, timeout: timeout, fetcher: directFetcher ?? DiagnosticHTTP.directFetcher)
+        async let proxied = query(sources: sources, timeout: timeout, fetcher: proxiedFetcher ?? DiagnosticHTTP.defaultFetcher)
+        return DualChannelPublicIP(direct: await direct, proxied: await proxied, queriedAt: Date())
+    }
+
+    /// 依次尝试主备源；全部失败时把每个源的原因拼进降级文案（不编造 IP）。
+    static func query(sources: [Source], timeout: TimeInterval, fetcher: @escaping DiagnosticHTTP.Fetcher) async -> PublicIPState {
+        var failures: [String] = []
+        for source in sources {
+            guard let url = URL(string: source.url) else {
+                failures.append("\(source.name) 地址无效")
+                continue
             }
+            var request = URLRequest(url: url)
+            request.httpMethod = "GET"
+            request.timeoutInterval = timeout
+            request.setValue(source.payload == .jsonIP ? "application/json" : "text/plain", forHTTPHeaderField: "Accept")
+            request.setValue("SysBox/1.0 (manual public IP query)", forHTTPHeaderField: "User-Agent")
+            do {
+                let (data, response) = try await fetcher(request)
+                guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+                    failures.append("\(source.name) 响应异常状态")
+                    continue
+                }
+                guard let ip = parseIP(data: data, payload: source.payload), InputValidator.isValidIPAddress(ip) else {
+                    failures.append("\(source.name) 响应无法解析")
+                    continue
+                }
+                return .success(ip: ip, provider: source.name, queriedAt: Date())
+            } catch {
+                failures.append("\(source.name) 查询失败：\(InputValidator.sanitizeForLog(error.localizedDescription, maxLength: 80))")
+            }
+        }
+        return .unavailable(reason: "公网 IP 查询失败（主备源均不可用）：" + failures.joined(separator: "；"))
+    }
+
+    private static func parseIP(data: Data, payload: Source.Payload) -> String? {
+        switch payload {
+        case .jsonIP:
             guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let ip = object["ip"] as? String, InputValidator.isValidIPAddress(ip) else {
-                return .unavailable(reason: "公网 IP 查询响应无法解析")
-            }
-            return .success(ip: ip, provider: "api.ipify.org", queriedAt: Date())
-        } catch {
-            return .unavailable(reason: "公网 IP 查询失败：\(InputValidator.sanitizeForLog(error.localizedDescription, maxLength: 120))")
+                  let ip = object["ip"] as? String else { return nil }
+            return ip.trimmingCharacters(in: .whitespacesAndNewlines)
+        case .plainText:
+            let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            return text.isEmpty ? nil : text
         }
+    }
+}
+
+/// ND-03 双通道结果：`direct` 显式禁用系统代理，`proxied` 跟随系统代理。
+public struct DualChannelPublicIP: Sendable, Equatable {
+    public let direct: PublicIPState
+    public let proxied: PublicIPState
+    public let queriedAt: Date
+
+    public init(direct: PublicIPState, proxied: PublicIPState, queriedAt: Date = Date()) {
+        self.direct = direct
+        self.proxied = proxied
+        self.queriedAt = queriedAt
+    }
+
+    public var directIP: String? { direct.ipAddress }
+    public var proxiedIP: String? { proxied.ipAddress }
+
+    /// 两个通道都成功且出口 IP 不同 → 说明当前确实走了代理/VPN。
+    public var isExitDifferent: Bool {
+        guard let directIP, let proxiedIP else { return false }
+        return directIP != proxiedIP
     }
 }
 
@@ -320,16 +461,27 @@ public final class ConnectivityService: @unchecked Sendable {
         )
     }
 
+    /// 真实并发执行 `dig @223.5.5.5` 与 `@1.1.1.1`（ND-01 修正旧版「假装指定服务器」）。
     public func testPublicDNS() async -> ConnectivityResult {
-        let target = "223.5.5.5"
         let started = Date()
-        let result = await network.dnsQuery("apple.com", type: "A")
-        let latency = Date().timeIntervalSince(started) * 1000
-        guard result.succeeded else {
-            return ConnectivityResult(kind: .publicDNS, target: target, success: false, latencyMs: nil, message: result.message ?? "DNS 解析失败")
+        async let primaryProbe = network.dnsQuery("apple.com", type: "A", server: "223.5.5.5")
+        async let backupProbe = network.dnsQuery("apple.com", type: "A", server: "1.1.1.1")
+        let primary = await primaryProbe
+        let backup = await backupProbe
+        if primary.succeeded {
+            return ConnectivityResult(kind: .publicDNS, target: "apple.com @223.5.5.5", success: true, latencyMs: Date().timeIntervalSince(started) * 1000, message: nil)
         }
-        // 同时测试公共 DNS 连通性：无法直接指定服务器（保持零额外命令），用解析成功代表 DNS 可用。
-        return ConnectivityResult(kind: .publicDNS, target: "apple.com（DNS A 记录）", success: true, latencyMs: latency, message: nil)
+        if backup.succeeded {
+            return ConnectivityResult(
+                kind: .publicDNS,
+                target: "apple.com @1.1.1.1",
+                success: true,
+                latencyMs: Date().timeIntervalSince(started) * 1000,
+                message: "223.5.5.5 不可用，已切换到 1.1.1.1"
+            )
+        }
+        let reason = primary.message ?? backup.message ?? "公共 DNS 解析失败"
+        return ConnectivityResult(kind: .publicDNS, target: "apple.com @223.5.5.5 / @1.1.1.1", success: false, latencyMs: nil, message: reason)
     }
 
     public func testHTTPS() async -> ConnectivityResult {

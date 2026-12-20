@@ -1,0 +1,14 @@
+# 截图铭牌
+file=nd-04-copy-toast-960x700-light.png
+sha256=c08cc857b8613de06fc067526f9ca41399f0bf791a61176f53ec1dd23981b0d3
+desc=复制诊断报告：toast「已复制诊断报告 / Markdown 已写入剪贴板（URL 已脱敏）」；剪贴板内容与预览逐字一致（仅采集时间不同）
+version=0.9.1 / Build 8（未 commit，工作区）
+baseline_commit=867e66d
+app_process_start=Mon Dec 21 07:34:03 2026
+captured_at=2026-12-21 07:37:02 +0800
+loadavg={ 15.08 24.38 22.70 }
+window=960x700 appearance=light appearance_follows_system=yes
+injected=false（无 mock；真实 dig / dscacheutil / 真实系统代理与 DNS 配置）
+capture=screencapture -l <cgid>（AX 驱动：/tmp/sbaxv8 windows|frame|press|dump，/tmp/sbdrive click|type|key|pick|setbar）
+operator=frontend-developer(t8)
+evidence_origin=前台操作禁令下达前的 AX 驱动采集（已停止）；所拍构建与最终工作树的差异仅限「自定义…」分支的提示/报错文案，本组截图不含该分支，视觉与最终代码一致

@@ -1,0 +1,4 @@
+# 截图铭牌
+file=nd-02-upstream-picker-1440x900-light.png
+sha256=8f15fc51e6b0825c58c2263a0aa18b5fbbd07920cce56d7a46ee7bdeadd75521
+desc=上游 DNS 选择器展开：系统默认 / 阿里 223.5.5.5 / 腾讯 119.29.29.29 / Cloudflare 1.1.1.1 / Google 8.8.8.8 / 自定义…（6 项，自定义走 InputValidator.isValidDNSServer 校验）

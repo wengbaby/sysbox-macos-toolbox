@@ -8,7 +8,8 @@ import Darwin
 public enum SystemTool: String, Sendable, CaseIterable, Hashable {
     case networksetup = "/usr/sbin/networksetup"
     case scutil = "/usr/sbin/scutil"
-    case dscacheutil = "/usr/sbin/dscacheutil"
+    /// 真实路径是 `/usr/bin/dscacheutil`（`/usr/sbin/dscacheutil` 在 macOS 26 上不存在）。
+    case dscacheutil = "/usr/bin/dscacheutil"
     /// 提权：只有 `ipconfig set <enX> DHCP`（续租活跃网卡）这一种形状，见 `validatePrivileged`。
     case ipconfig = "/usr/sbin/ipconfig"
     case launchctl = "/bin/launchctl"
