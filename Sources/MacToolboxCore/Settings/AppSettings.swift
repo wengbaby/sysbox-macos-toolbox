@@ -28,12 +28,9 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var theme: AppTheme
     public var refreshInterval: Double
     public var autoRefreshEnabled: Bool
-    public var menuBarShowCPU: Bool
-    public var menuBarShowThroughput: Bool
     public var temperatureUnit: TemperatureUnit
     public var demoMode: Bool
     public var auditLoggingEnabled: Bool
-    public var historyRetentionDays: Int
     public var showInternalInterfaces: Bool
     public var sleepInhibitMinutes: Int
 
@@ -41,31 +38,27 @@ public struct AppSettings: Codable, Sendable, Equatable {
         theme: AppTheme = .system,
         refreshInterval: Double = 2.0,
         autoRefreshEnabled: Bool = true,
-        menuBarShowCPU: Bool = false,
-        menuBarShowThroughput: Bool = false,
         temperatureUnit: TemperatureUnit = .celsius,
         demoMode: Bool = false,
         auditLoggingEnabled: Bool = true,
-        historyRetentionDays: Int = 7,
         showInternalInterfaces: Bool = false,
         sleepInhibitMinutes: Int = 60
     ) {
         self.theme = theme
         self.refreshInterval = refreshInterval
         self.autoRefreshEnabled = autoRefreshEnabled
-        self.menuBarShowCPU = menuBarShowCPU
-        self.menuBarShowThroughput = menuBarShowThroughput
         self.temperatureUnit = temperatureUnit
         self.demoMode = demoMode
         self.auditLoggingEnabled = auditLoggingEnabled
-        self.historyRetentionDays = historyRetentionDays
         self.showInternalInterfaces = showInternalInterfaces
         self.sleepInhibitMinutes = sleepInhibitMinutes
     }
 
+    // 旧配置 JSON 里的 menuBarShowCPU / menuBarShowThroughput / historyRetentionDays 已无读取处，
+    // 字段与 CodingKeys 一并删除：JSONDecoder 忽略未知键，旧文件仍可解码。
     private enum CodingKeys: String, CodingKey {
-        case theme, refreshInterval, autoRefreshEnabled, menuBarShowCPU, menuBarShowThroughput
-        case temperatureUnit, demoMode, auditLoggingEnabled, historyRetentionDays, showInternalInterfaces, sleepInhibitMinutes
+        case theme, refreshInterval, autoRefreshEnabled
+        case temperatureUnit, demoMode, auditLoggingEnabled, showInternalInterfaces, sleepInhibitMinutes
     }
 
     public init(from decoder: Decoder) throws {
@@ -74,12 +67,9 @@ public struct AppSettings: Codable, Sendable, Equatable {
         theme = try c.decodeIfPresent(AppTheme.self, forKey: .theme) ?? defaults.theme
         refreshInterval = try c.decodeIfPresent(Double.self, forKey: .refreshInterval) ?? defaults.refreshInterval
         autoRefreshEnabled = try c.decodeIfPresent(Bool.self, forKey: .autoRefreshEnabled) ?? defaults.autoRefreshEnabled
-        menuBarShowCPU = try c.decodeIfPresent(Bool.self, forKey: .menuBarShowCPU) ?? defaults.menuBarShowCPU
-        menuBarShowThroughput = try c.decodeIfPresent(Bool.self, forKey: .menuBarShowThroughput) ?? defaults.menuBarShowThroughput
         temperatureUnit = try c.decodeIfPresent(TemperatureUnit.self, forKey: .temperatureUnit) ?? defaults.temperatureUnit
         demoMode = try c.decodeIfPresent(Bool.self, forKey: .demoMode) ?? defaults.demoMode
         auditLoggingEnabled = try c.decodeIfPresent(Bool.self, forKey: .auditLoggingEnabled) ?? defaults.auditLoggingEnabled
-        historyRetentionDays = try c.decodeIfPresent(Int.self, forKey: .historyRetentionDays) ?? defaults.historyRetentionDays
         showInternalInterfaces = try c.decodeIfPresent(Bool.self, forKey: .showInternalInterfaces) ?? defaults.showInternalInterfaces
         sleepInhibitMinutes = try c.decodeIfPresent(Int.self, forKey: .sleepInhibitMinutes) ?? defaults.sleepInhibitMinutes
     }
@@ -88,7 +78,6 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var normalized: AppSettings {
         var copy = self
         copy.refreshInterval = min(max(refreshInterval, 0.5), 30.0)
-        copy.historyRetentionDays = min(max(historyRetentionDays, 1), 30)
         copy.sleepInhibitMinutes = min(max(sleepInhibitMinutes, 1), 12 * 60)
         return copy
     }

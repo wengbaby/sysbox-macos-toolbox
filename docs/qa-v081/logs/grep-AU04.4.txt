@@ -1,0 +1,2 @@
+$ grep -REn DateFormatter /Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Services/LaunchItemService.swift
+/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Services/LaunchItemService.swift:392:    /// `mv -n` 不会因撞名而静默跳过。不用共享 `DateFormatter`（非线程安全），只用整数时间戳 + UUID 前缀。

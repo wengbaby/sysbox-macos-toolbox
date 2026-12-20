@@ -1,0 +1,33 @@
+$ bash -c exec python3 '/Users/wpc/code/deepseek-harness/mac工具箱/docs/qa-v081/scripts/lib/swift_region.py' '/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Audit/AuditLogger.swift' load
+{
+        guard let fileURL else { return }
+        // O_NOFOLLOW：日志路径被替换为符号链接时直接失败，不读目标文件。
+        let fd = open(fileURL.path, O_RDONLY | O_NOFOLLOW)
+        guard fd >= 0 else { return }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        // 日志由本进程轮转，但外部文件可能被异常放大；只读尾部 4MB，避免主线程启动 OOM。
+        let limit: UInt64 = 4 * 1024 * 1024
+        guard let size = try? handle.seekToEnd() else { return }
+        let readSize: UInt64 = min(size, limit)
+        let windowStart = size - readSize
+        // 截断读取只有首行可能是残行：起点前一字节是换行（或窗口首字节就是换行）说明窗口从行首开始，不能丢行。
+        var startsMidLine = false
+        if windowStart > 0 {
+            try? handle.seek(toOffset: windowStart - 1)
+            startsMidLine = ((try? handle.read(upToCount: 1)) ?? nil)?.first != 0x0A
+        }
+        try? handle.seek(toOffset: windowStart)
+        let data = (try? handle.readToEnd()) ?? Data()
+        // 尾部截断可能从多字节 UTF-8 字符中间切开：用不可失败的解码（坏字节变成 U+FFFD），
+        // 否则 String(data:encoding:) 返回 nil，整份日志被静默清空。
+        var lines = String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline)
+        if startsMidLine, data.first != 0x0A, !lines.isEmpty { lines.removeFirst() }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        var loaded: [AuditEntry] = []
+        for line in lines {
+            guard let lineData = String(line).data(using: .utf8), let entry = try? decoder.decode(AuditEntry.self, from: lineData) else { continue }
+            loaded.append(entry)
+        }
+        entries = Array(loaded.suffix(maxEntries))
+    }

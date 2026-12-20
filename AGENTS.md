@@ -32,6 +32,7 @@
 | [docs/2026-12-20-sysbox-v07-ponytail-perf-review.md](docs/2026-12-20-sysbox-v07-ponytail-perf-review.md) | v0.7 列表卡顿 Ponytail 深度分析：Wi-Fi 同步 XPC 570ms→0、图标缓存 1.7GB→50MB、双触发/每键排序→后台+防抖、翻页 P95 1ms |
 | [docs/2026-12-19-sysbox-v07-prd.md](docs/2026-12-19-sysbox-v07-prd.md) | SysBox v0.7 PRD：统一 52pt 顶栏/去标题高亮、总览四卡等宽与系统 CPU、1440×900 响应式窗口、进程/启动项 50 条分页、Wi-Fi 卡片等高、侧栏 64pt 图标 rail、应用图标 |
 | [docs/2026-12-20-sysbox-v081-prd.md](docs/2026-12-20-sysbox-v081-prd.md) | SysBox v0.8.1/v0.8.2 质量加固 PRD：AU-01~20（审计截断、提权 mv、超时回滚、同名 plist、扫描取消、du 软链、WiFi 主线程、假设置、批量代理、子进程执行器；P1/P2 延后） |
+| [docs/2026-12-20-sysbox-v081-acceptance.md](docs/2026-12-20-sysbox-v081-acceptance.md) | v0.8.1 Batch1 验收矩阵与范围冻结：AU-01–AU-10 89 条判据（P0 全做、AU-11–20 延后）、12 条基线核对、三条裁决（只做 P0/可测性下沉/判据可观察）、27 项测试门禁、G1–G5、8 条 PRD 冲突裁决 |
 | [docs/2026-12-20-sysbox-v08-prd.md](docs/2026-12-20-sysbox-v08-prd.md) | SysBox v0.8 PRD（Gemini 详细版）：内存 App/Wired/Compressed 对齐活动监视器、进程点击不滚动、流量 hover、接口/审计分页、120Hz 门禁、代理响应式、命令面板禁滚轮、磁盘清理 v1、管理员助手状态中心、P2 清账 |
 | [docs/2026-12-20-sysbox-v08-performance-batch1.md](docs/2026-12-20-sysbox-v08-performance-batch1.md) | 120Hz Batch1 测量校准与 footprint 拆账：AppKit 岛前后、Commit 口径、AG/AX 占比 |
 | [docs/2026-12-20-sysbox-v08-performance-batch2.md](docs/2026-12-20-sysbox-v08-performance-batch2.md) | 120Hz Batch2/3 全过程：进程/启动项/网络/审计 AppKit 岛 Round、P95 9.6/9.3/6.66/5.6–6.28、footprint 84–121MB |

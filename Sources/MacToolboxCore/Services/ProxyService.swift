@@ -2,6 +2,7 @@ import Foundation
 
 public enum ProxyServiceError: Error, LocalizedError, Equatable {
     case commandTimedOut
+    case applyTimedOut(rolledBack: Bool)
     case commandOutputError(String)
     case preReadFailed(String)
     case snapshotNotPersisted(String)
@@ -14,6 +15,10 @@ public enum ProxyServiceError: Error, LocalizedError, Equatable {
         switch self {
         case .commandTimedOut:
             return "系统代理命令执行超时"
+        case .applyTimedOut(let rolledBack):
+            return rolledBack
+                ? "代理写入超时，已自动恢复修改前快照"
+                : "代理写入超时，回滚失败，请在代理页手动回滚检查"
         case .commandOutputError(let output):
             return "networksetup 报告错误：\(output)"
         case .preReadFailed(let reason):
@@ -30,6 +35,17 @@ public enum ProxyServiceError: Error, LocalizedError, Equatable {
         case .invalidSnapshot:
             return "快照数据不完整，无法回滚"
         }
+    }
+}
+
+/// 多服务批处理的单个计划：该服务要写入的目标配置（不同服务可用不同配置）。
+public struct ProxyServicePlan: Sendable, Equatable {
+    public let service: String
+    public let configuration: ProxyConfiguration
+
+    public init(service: String, configuration: ProxyConfiguration) {
+        self.service = service
+        self.configuration = configuration
     }
 }
 
@@ -118,11 +134,32 @@ public final class ProxyService: @unchecked Sendable {
 
     // MARK: 写入
 
-    /// 应用代理配置到指定服务：预读快照 → 单次系统授权 → 写入 → 回读校验 → 不一致自动回滚。
+    /// 应用同一份配置到多个服务（`applyBatch` 的等价包装）。
     @discardableResult
     public func apply(_ configuration: ProxyConfiguration, to services: [String], reason: String = "应用代理配置", recordSnapshot: Bool = true) async throws -> ProxySnapshot {
         let uniqueServices = try validatedServices(services)
         try configuration.validate()
+        return try await applyBatch(
+            uniqueServices.map { ProxyServicePlan(service: $0, configuration: configuration) },
+            reason: reason,
+            recordSnapshot: recordSnapshot
+        )
+    }
+
+    /// 多服务一次提权批处理：预读快照 → 单次系统授权 → 写入 → 回读校验 → 任一步失败按快照回滚全部服务。
+    /// 用户在唯一一次授权框点取消时批次未执行，系统零变更。
+    @discardableResult
+    public func applyBatch(_ plans: [ProxyServicePlan], reason: String = "应用代理配置", recordSnapshot: Bool = true) async throws -> ProxySnapshot {
+        guard !plans.isEmpty else { throw ProxyValidationError.emptyServices }
+        var seen = Set<String>()
+        let uniquePlans = plans.filter { seen.insert($0.service).inserted }
+        for plan in uniquePlans {
+            guard InputValidator.isValidServiceName(plan.service) else {
+                throw ProxyValidationError.invalidServiceName(plan.service)
+            }
+            try plan.configuration.validate()
+        }
+        let uniqueServices = uniquePlans.map(\.service)
 
         // 预读失败 → 中止写入。绝不把「未知」当成直连快照，否则失败回滚会清空用户原配置。
         let pre: [String: ProxyConfiguration]
@@ -133,16 +170,20 @@ public final class ProxyService: @unchecked Sendable {
         }
         let snapshot = ProxySnapshot(reason: reason, services: uniqueServices, configurations: pre)
 
-        let commands: [PrivilegedCommand]
-        do {
-            commands = try batchCommands(configuration: configuration, services: uniqueServices)
-        } catch {
-            throw error
+        var commands: [PrivilegedCommand] = []
+        for plan in uniquePlans {
+            for arguments in try ProxyCommandBuilder.commands(for: plan.configuration, service: plan.service) {
+                commands.append(PrivilegedCommand(tool: .networksetup, arguments: arguments))
+            }
         }
 
         do {
             let result = try await executor.runPrivilegedBatch(commands, timeout: 60)
-            if result.timedOut { throw ProxyServiceError.commandTimedOut }
+            if result.timedOut {
+                // 超时前可能已写入部分命令：先按快照回滚，再把回滚结果带进错误。
+                let rolled = await tryRestore(pre, services: uniqueServices)
+                throw ProxyServiceError.applyTimedOut(rolledBack: rolled)
+            }
             let output = result.combinedOutput
             if NetworksetupOutputParser.isErrorOutput(output) {
                 let rolled = await tryRestore(pre, services: uniqueServices)
@@ -153,7 +194,8 @@ public final class ProxyService: @unchecked Sendable {
             case .authorizationCancelled:
                 throw error
             default:
-                let rolled = await tryRestore(pre, services: uniqueServices)
+                // 命令失败时批次可能只执行了一半：只回滚实际偏离快照的服务（AU09.5）。
+                let rolled = await rollbackChanged(pre, services: uniqueServices)
                 throw ProxyServiceError.applyFailed(message: error.localizedDescription, rolledBack: rolled)
             }
         } catch let error as ProxyServiceError {
@@ -171,13 +213,13 @@ public final class ProxyService: @unchecked Sendable {
             throw ProxyServiceError.verificationFailed(services: uniqueServices, rolledBack: rolled)
         }
         var mismatched: [String] = []
-        for service in uniqueServices {
-            guard let actual = post[service] else {
-                mismatched.append(service)
+        for plan in uniquePlans {
+            guard let actual = post[plan.service] else {
+                mismatched.append(plan.service)
                 continue
             }
-            if !configuration.normalizedEquals(actual) {
-                mismatched.append(service)
+            if !plan.configuration.normalizedEquals(actual) {
+                mismatched.append(plan.service)
             }
         }
         if !mismatched.isEmpty {
@@ -254,16 +296,6 @@ public final class ProxyService: @unchecked Sendable {
         return unique
     }
 
-    private func batchCommands(configuration: ProxyConfiguration, services: [String]) throws -> [PrivilegedCommand] {
-        var commands: [PrivilegedCommand] = []
-        for service in services {
-            for args in try ProxyCommandBuilder.commands(for: configuration, service: service) {
-                commands.append(PrivilegedCommand(tool: .networksetup, arguments: args))
-            }
-        }
-        return commands
-    }
-
     private func restoreCommands(_ configurations: [String: ProxyConfiguration], services: [String]) throws -> [PrivilegedCommand] {
         var commands: [PrivilegedCommand] = []
         for service in services {
@@ -295,5 +327,19 @@ public final class ProxyService: @unchecked Sendable {
         } catch {
             return false
         }
+    }
+
+    /// 失败回滚：只回滚实际偏离快照的服务（未变更的服务不重写）。
+    /// 回读失败时无法判断谁被改过，退回全量回滚（宁可多写一条，也不留下半改状态）。
+    private func rollbackChanged(_ configurations: [String: ProxyConfiguration], services: [String]) async -> Bool {
+        guard let current = try? await readConfigurations(for: services) else {
+            return await tryRestore(configurations, services: services)
+        }
+        let changed = services.filter { service in
+            guard let expected = configurations[service], let actual = current[service] else { return true }
+            return !expected.normalizedEquals(actual)
+        }
+        guard !changed.isEmpty else { return true }
+        return await tryRestore(configurations, services: changed)
     }
 }

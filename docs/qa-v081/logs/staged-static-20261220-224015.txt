@@ -1,0 +1,55 @@
+== SysBox v0.8.1 Batch1 静态检查（只读，判据 acceptance §4）==
+root: /Users/wpc/code/deepseek-harness/mac工具箱
+
+PASS String\(data:.*encoding: \.utf8\)                          0 命中
+PASS String\(decoding:                                          命中 /String\(decoding:/
+FAIL size > readSize                                            未命中 /size > readSize/
+PASS (removeFirst\(\)|dropFirst|firstIndex\(of: *0x0A|firstIndex\(of: *"\\n") 命中 /(removeFirst\(\)|dropFirst|firstIndex\(of: *0x0A|firstIndex\(of: *"\\n")/
+PASS hasPrefix\("/Users/"\)                                     0 命中
+PASS contains\("/\.Trash/"\)                                    0 命中
+PASS resolvingSymlinksInPath                                    命中 /resolvingSymlinksInPath/
+PASS trashRoot                                                  命中 /trashRoot/
+PASS lastPathComponent                                          命中 /lastPathComponent/
+FAIL AU03.1 代理超时分支先回滚                         区域内未找到分支 /if result\.timedOut/
+FAIL AU03.5 DNS 超时分支先回滚                           区域内未找到分支 /if result\.timedOut/
+PASS AU03.2 代理错误文案含回滚结果                   /Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Services/ProxyService.swift:20:                ? "代理写入超时，已自动回滚到修改前快照"
+PASS AU03.6 DNS 错误文案含回滚结果                     /Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Services/NetworkInfoService.swift:22:            return rolledBack ? "DNS 回读校验不一致（\(names)），已恢复修改前配置" : "DNS 回读校验不一致（\(names)），且自动恢复失败，请手动检查"
+PASS AU04.4 无共享 static DateFormatter                      0 命中
+PASS (UUID|uuidString|shortID|batchIndex|sequence)              命中 /(UUID|uuidString|shortID|batchIndex|sequence)/
+PASS AU05.4 取消经 withTaskCancellationHandler 桥接        /Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxApp/Features/Tools/ToolsView.swift:541:/// 只读大文件扫描器（Task.detached 后台枚举；取消经 withTaskCancellationHandler 桥接；跳过不可读条目并计数）。
+PASS AU05.6 跳过目录计数累加                            /Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxApp/Features/Tools/ToolsView.swift:557:        func noteSkipped() { lock.lock(); skippedCount += 1; lock.unlock() }
+PASS AU05.6 摘要展示跳过数                               /Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxApp/Features/Tools/ToolsView.swift:396:                           message: "SysBox 不会在后台静默删除文件，也不提供通用 shell 清理；受保护目录的读取受「完全磁盘访问」授权约束，未授权时扫描会跳过并说明。")
+PASS AU05.6 errorHandler 与 resourceValues 两处计入        /Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxApp/Features/Tools/ToolsView.swift:557:        func noteSkipped() { lock.lock(); skippedCount += 1; lock.unlock() }
+PASS AU06.1 parseDuSizes 先规范化路径再比前缀         规范化在 hasPrefix 之前
+PASS CWWiFiClient|CWInterface                                   0 命中
+PASS hardware\.perform                                          命中 /hardware\.perform/
+PASS CWWiFiClient|CWInterface                                   0 命中
+PASS hardware\.perform                                          命中 /hardware\.perform/
+PASS CWWiFiClient|CWInterface                                   0 命中
+PASS hardware\.perform                                          命中 /hardware\.perform/
+PASS authorizationStatus                                        0 命中
+PASS AU08.1 三个假设置字段/控件零代码引用         0 代码引用
+PASS AU08.5 温度单一格式化实现                         /Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxApp/Features/Tools/ToolsView.swift:616:private func sbTemperatureText(_ celsius: Double?, unit: TemperatureUnit) -> String {
+PASS (temperatureUnit|sbTemperatureText)                        命中 /(temperatureUnit|sbTemperatureText)/
+PASS Text\(reading\.displayText\)                               0 命中
+PASS AU09.1 存在多服务批处理接口 applyBatch           /Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Services/ProxyService.swift:152:    public func applyBatch(_ plans: [ProxyServicePlan], reason: String = "应用代理配置", recordSnapshot: Bool = true) async throws -> ProxySnapshot {
+PASS AU09.1 单次提权批处理                               count=1
+PASS AU09.1 applyProxy 只调用一次代理应用              count=1
+PASS for .* in services                                         0 命中
+FAIL AU09.2 取消授权分支零回滚/零写入               区域内未见 authorizationCancelled 分支
+PASS AU10.1 全文件无 usleep                                 0 命中
+PASS terminationHandler                                         命中 /terminationHandler/
+PASS DispatchSemaphore                                          命中 /DispatchSemaphore/
+PASS (drainRemaining|readDataToEndOfFile)                       命中 /(drainRemaining|readDataToEndOfFile)/
+INFO tests:audit|4MB|truncat                                    Tests/MacToolboxCoreTests/V081CoreHardeningTests.swift,Tests/MacToolboxCoreTests/ArchitectureBatterySamplingTests.swift,Tests/MacToolboxCoreTests/SystemMetricsSensorTests.swift,Tests/MacToolboxCoreTests/StorePublishThrottlingTests.swift,Tests/MacToolboxCoreTests/SettingsAuditStoreTests.swift,
+INFO tests:Trash|trash                                          Tests/MacToolboxCoreTests/V081CoreHardeningTests.swift,Tests/MacToolboxCoreTests/DiskCleanupTimeoutTests.swift,Tests/MacToolboxCoreTests/DiskCleanupTests.swift,Tests/MacToolboxCoreTests/SystemMetricsSensorTests.swift,Tests/MacToolboxCoreTests/QualityHardeningTests.swift,
+INFO tests:timedOut|applyTimedOut                               Tests/MacToolboxCoreTests/DiskCleanupTimeoutTests.swift,Tests/MacToolboxCoreTests/ProxyAndNetworkTests.swift,Tests/MacToolboxCoreTests/QualityHardeningTests.swift,
+INFO tests:plist|collision                                      Tests/MacToolboxCoreTests/V081CoreHardeningTests.swift,Tests/MacToolboxCoreTests/DiskCleanupTests.swift,Tests/MacToolboxCoreTests/SystemMetricsSensorTests.swift,Tests/MacToolboxCoreTests/QualityHardeningTests.swift,Tests/MacToolboxCoreTests/CoreLogicTests.swift,Tests/MacToolboxCoreTests/SettingsAuditStoreTests.swift,
+INFO tests:cancel|取消                                        Tests/MacToolboxCoreTests/ProxyAndNetworkTests.swift,Tests/MacToolboxCoreTests/QualityHardeningTests.swift,Tests/MacToolboxCoreTests/StorePublishThrottlingTests.swift,Tests/MacToolboxCoreTests/SettingsAuditStoreTests.swift,
+INFO tests:symlink|软链                                       Tests/MacToolboxCoreTests/V081CoreHardeningTests.swift,Tests/MacToolboxCoreTests/SystemMetricsSensorTests.swift,Tests/MacToolboxCoreTests/CoreLogicTests.swift,
+INFO tests:MainActor|WiFi                                       Tests/MacToolboxCoreTests/V081CoreHardeningTests.swift,Tests/MacToolboxCoreTests/ArchitectureBatterySamplingTests.swift,Tests/MacToolboxCoreTests/SystemMetricsSensorTests.swift,Tests/MacToolboxCoreTests/StorePublishThrottlingTests.swift,Tests/MacToolboxCoreTests/SettingsAuditStoreTests.swift,
+INFO tests:temperatureUnit|fahrenheit                           Tests/MacToolboxCoreTests/SettingsAuditStoreTests.swift,
+INFO tests:batch|批量                                         Tests/MacToolboxCoreTests/V081CoreHardeningTests.swift,Tests/MacToolboxCoreTests/DiskCleanupTests.swift,Tests/MacToolboxCoreTests/SystemMetricsSensorTests.swift,Tests/MacToolboxCoreTests/QualityHardeningTests.swift,Tests/MacToolboxCoreTests/CoreLogicTests.swift,
+INFO tests:2 ?MB|terminationHandler|largeOutput                 Tests/MacToolboxCoreTests/QualityHardeningTests.swift,Tests/MacToolboxCoreTests/StorePublishThrottlingTests.swift,
+
+PASS=36 FAIL=4（INFO 不计入）

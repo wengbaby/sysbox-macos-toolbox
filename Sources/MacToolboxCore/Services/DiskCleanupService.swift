@@ -453,12 +453,13 @@ public final class DiskCleanupService: @unchecked Sendable {
         return args
     }
 
+    /// `find -x`：NUL 分隔的绝对路径。root 先解析软链，否则软链过去的 DerivedData/Caches 枚举不到子项。
     static func firstLevelFindArguments(root: URL) -> [String] {
-        ["-x", root.standardizedFileURL.path, "-maxdepth", "1", "-mindepth", "1", "(", "-type", "d", "-o", "-type", "l", ")", "-print0"]
+        ["-x", canonicalPath(of: root), "-maxdepth", "1", "-mindepth", "1", "(", "-type", "d", "-o", "-type", "l", ")", "-print0"]
     }
 
     static func duArguments(root: URL) -> [String] {
-        ["-d", "1", "-k", root.standardizedFileURL.path]
+        ["-d", "1", "-k", canonicalPath(of: root)]
     }
 
     /// `find -print0`：NUL 分隔的绝对路径。
@@ -473,9 +474,10 @@ public final class DiskCleanupService: @unchecked Sendable {
         var sizes: [String: UInt64] = [:]
         for line in output.split(separator: "\n") {
             guard let tab = line.firstIndex(of: "\t"), let kilobytes = UInt64(line[..<tab]) else { continue }
-            let path = String(line[line.index(after: tab)...])
+            // du 按传入的 root 原样回显路径（软链前缀不解析）：先规范化再比较前缀，否则软链目录的体积恒为 0。
+            let path = canonicalPath(of: URL(fileURLWithPath: String(line[line.index(after: tab)...])))
             guard path.hasPrefix(rootPath + "/") else { continue }
-            sizes[canonicalPath(of: URL(fileURLWithPath: path))] = kilobytes * 1_024
+            sizes[path] = kilobytes * 1_024
         }
         return sizes
     }

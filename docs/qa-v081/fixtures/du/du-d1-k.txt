@@ -1,0 +1,3 @@
+300	/Users/wpc/code/deepseek-harness/mac工具箱/docs/qa-v081/fixtures/du/root/DerivedData
+120	/Users/wpc/code/deepseek-harness/mac工具箱/docs/qa-v081/fixtures/du/root/Caches
+40	/Users/wpc/code/deepseek-harness/mac工具箱/docs/qa-v081/fixtures/du/root/Logs

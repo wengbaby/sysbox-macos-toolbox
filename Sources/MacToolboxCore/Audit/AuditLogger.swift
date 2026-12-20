@@ -155,13 +155,23 @@ public final class AuditLogger: ObservableObject {
         let limit: UInt64 = 4 * 1024 * 1024
         guard let size = try? handle.seekToEnd() else { return }
         let readSize: UInt64 = min(size, limit)
-        try? handle.seek(toOffset: size > readSize ? size - readSize : 0)
+        let windowStart = size - readSize
+        // 截断读取只有首行可能是残行：起点前一字节是换行（或窗口首字节就是换行）说明窗口从行首开始，不能丢行。
+        var startsMidLine = false
+        if windowStart > 0 {
+            try? handle.seek(toOffset: windowStart - 1)
+            startsMidLine = ((try? handle.read(upToCount: 1)) ?? nil)?.first != 0x0A
+        }
+        try? handle.seek(toOffset: windowStart)
         let data = (try? handle.readToEnd()) ?? Data()
-        guard let text = String(data: data, encoding: .utf8) else { return }
+        // 尾部截断可能从多字节 UTF-8 字符中间切开：用不可失败的解码（坏字节变成 U+FFFD），
+        // 否则 String(data:encoding:) 返回 nil，整份日志被静默清空。
+        var lines = String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline)
+        if startsMidLine, data.first != 0x0A, !lines.isEmpty { lines.removeFirst() }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         var loaded: [AuditEntry] = []
-        for line in text.split(whereSeparator: \.isNewline) {
+        for line in lines {
             guard let lineData = String(line).data(using: .utf8), let entry = try? decoder.decode(AuditEntry.self, from: lineData) else { continue }
             loaded.append(entry)
         }

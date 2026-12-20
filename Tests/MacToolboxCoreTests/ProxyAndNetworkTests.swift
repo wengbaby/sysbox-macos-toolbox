@@ -145,6 +145,10 @@ final class FakeProxyExecutor: SystemCommandExecuting, @unchecked Sendable {
     var state: [String: ProxyConfiguration]
     var denyAuthorization = false
     var mismatchOnce = false
+    /// 前 N 次提权批次返回 `timedOut = true`（用于 AU-03 超时回滚）。
+    var timedOutBatchesRemaining = 0
+    /// 批次内执行到第 N 条命令时失败（用于 AU-09 中途失败统一回滚）。
+    var failAfterCommands: Int?
     /// 让指定的读命令失败，用于验证「预读失败必须中止写入」。
     var failReadFlag: String?
     private(set) var privilegedBatches: [[PrivilegedCommand]] = []
@@ -197,6 +201,15 @@ final class FakeProxyExecutor: SystemCommandExecuting, @unchecked Sendable {
         try lock.withLock {
             if denyAuthorization { throw CommandError.authorizationCancelled }
             privilegedBatches.append(commands)
+            if timedOutBatchesRemaining > 0 {
+                timedOutBatchesRemaining -= 1
+                return CommandResult(executable: "fake(privileged)", arguments: [], exitCode: -1, stdout: "", stderr: "", timedOut: true)
+            }
+            if let failAfter = failAfterCommands {
+                failAfterCommands = nil
+                applyLocked(Array(commands.prefix(failAfter)))
+                throw CommandError.nonZeroExit(executable: "fake(privileged)", code: 1, stderr: "simulated failure")
+            }
             if mismatchOnce {
                 mismatchOnce = false
                 return CommandResult(executable: "fake(privileged)", arguments: [], exitCode: 0, stdout: "", stderr: "")
@@ -460,6 +473,8 @@ final class ProxyServiceTests: XCTestCase {
 final class FakeDNSServiceExecutor: SystemCommandExecuting, @unchecked Sendable {
     var state: [String: [String]]
     var failRead = false
+    /// 前 N 次提权批次返回 `timedOut = true`（用于 AU-03 超时回滚）。
+    var timedOutBatchesRemaining = 0
     private(set) var privilegedBatches: [[PrivilegedCommand]] = []
     private let lock = NSLock()
 
@@ -488,6 +503,10 @@ final class FakeDNSServiceExecutor: SystemCommandExecuting, @unchecked Sendable 
     func runPrivilegedBatch(_ commands: [PrivilegedCommand], timeout: TimeInterval) async throws -> CommandResult {
         lock.withLock {
             privilegedBatches.append(commands)
+            if timedOutBatchesRemaining > 0 {
+                timedOutBatchesRemaining -= 1
+                return CommandResult(executable: "fake(privileged)", arguments: [], exitCode: -1, stdout: "", stderr: "", timedOut: true)
+            }
             for command in commands where command.tool == .networksetup {
                 let args = command.arguments
                 guard args.first == "-setdnsservers", args.count >= 3 else { continue }

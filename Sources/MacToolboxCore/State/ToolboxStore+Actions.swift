@@ -413,7 +413,10 @@ extension ToolboxStore {
 
     private func handleProxyApplyFailure(_ message: String, services: [String], reason: String) -> ActionResult {
         lastProxyError = message
-        recordAudit(module: "D3 代理", action: "应用代理配置（\(reason)）", target: services.joined(separator: "、"), result: message.contains("回滚") && message.contains("已自动恢复") ? .rolledBack : .failure, rollback: message.contains("未完成") ? .rollbackFailed : .rolledBack, privilege: .L2, authorization: .systemAuthorizationDialog, detail: message)
+        // result 如实记 failure；回滚结论写在 rollback 字段与 detail 文案里（AU03.7）。
+        let rolledBack = message.contains("已自动恢复") || message.contains("已自动回滚")
+        let needsManual = message.contains("回滚失败") || message.contains("手动回滚") || message.contains("未完成")
+        recordAudit(module: "D3 代理", action: "应用代理配置（\(reason)）", target: services.joined(separator: "、"), result: .failure, rollback: rolledBack ? .rolledBack : (needsManual ? .rollbackFailed : .notApplicable), privilege: .L2, authorization: .systemAuthorizationDialog, detail: message)
         showToast(.error, "代理修改失败", detail: message)
         return .failure(message)
     }
@@ -456,20 +459,18 @@ extension ToolboxStore {
             }
             commandsConfigs.append((service, config))
         }
-        // 若多服务配置不同（主机端口不同），逐个服务应用；相同则合并一次授权。
-        let first = commandsConfigs.first?.1
-        if let first, commandsConfigs.allSatisfy({ $0.1.normalizedEquals(first) }) {
-            return await applyProxy(first, to: services, confirmed: true, reason: enabled ? "开启代理开关" : "关闭代理开关")
-        }
+        // 配置不同也合并成一次提权批处理：只弹 1 次授权框；取消零变更，失败按统一快照回滚全部服务。
+        let reason = enabled ? "开启代理开关" : "关闭代理开关"
         beginProxyMutation()
         do {
-            for (service, config) in commandsConfigs {
-                _ = try await proxyService.apply(config, to: [service], reason: enabled ? "开启代理开关" : "关闭代理开关")
-            }
+            _ = try await proxyService.applyBatch(
+                commandsConfigs.map { ProxyServicePlan(service: $0.0, configuration: $0.1) },
+                reason: reason
+            )
             endProxyMutation()
             await refreshProxy()
             let message = "已\(enabled ? "开启" : "关闭") \(services.joined(separator: "、")) 的系统代理"
-            recordAudit(module: "D3 代理", action: enabled ? "开启代理开关" : "关闭代理开关", target: services.joined(separator: "、"), result: .success, rollback: .rollbackAvailable, privilege: .L2, authorization: .systemAuthorizationDialog)
+            recordAudit(module: "D3 代理", action: reason, target: services.joined(separator: "、"), result: .success, rollback: .rollbackAvailable, privilege: .L2, authorization: .systemAuthorizationDialog)
             showToast(.success, message)
             return .ok(message)
         } catch let error as CommandError {
@@ -735,9 +736,11 @@ extension ToolboxStore {
     }
 
     private func handleDNSFailure(_ message: String, services: [String]) -> ActionResult {
-        let rolledBack = message.contains("已恢复") && message.contains("回读校验不一致")
-        let result: AuditResult = rolledBack ? .rolledBack : (isCancellation(message) ? .cancelled : .failure)
-        recordAudit(module: "D3 网络", action: "修改 DNS", target: services.joined(separator: "、"), result: result, rollback: rolledBack ? .rolledBack : .notApplicable, privilege: .L2, authorization: .systemAuthorizationDialog, detail: message)
+        // result 保持既有判据（回读不一致且已恢复才算已回滚）；回滚字段按文案如实标注。
+        let restored = message.contains("已恢复") || message.contains("已自动回滚")
+        let needsManual = message.contains("恢复失败") || message.contains("手动")
+        let result: AuditResult = (message.contains("已恢复") && message.contains("回读校验不一致")) ? .rolledBack : (isCancellation(message) ? .cancelled : .failure)
+        recordAudit(module: "D3 网络", action: "修改 DNS", target: services.joined(separator: "、"), result: result, rollback: restored ? .rolledBack : (needsManual ? .rollbackFailed : .notApplicable), privilege: .L2, authorization: .systemAuthorizationDialog, detail: message)
         showToast(.error, "DNS 修改失败", detail: message)
         return .failure(message)
     }

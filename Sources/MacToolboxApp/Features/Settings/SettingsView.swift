@@ -299,18 +299,6 @@ struct SettingsView: View {
                         app.menuBarEnabled = v
                     }.controlSize(.small).fixedSize()
                 }
-                SBDivider(inset: 14)
-                settingsRow(title: "附加显示 CPU 使用率", subtitle: "在菜单栏图标旁显示 CPU 百分比（单核基准合计 ÷ 逻辑核心数）") {
-                    SBToggle(title: "菜单栏显示 CPU", isOn: settings.menuBarShowCPU, showLabel: false) { v in
-                        store.settingsStore.update { $0.menuBarShowCPU = v }
-                    }.controlSize(.small).fixedSize()
-                }
-                SBDivider(inset: 14)
-                settingsRow(title: "附加显示吞吐", subtitle: "在菜单栏图标旁显示系统实时网络速率") {
-                    SBToggle(title: "菜单栏显示吞吐", isOn: settings.menuBarShowThroughput, showLabel: false) { v in
-                        store.settingsStore.update { $0.menuBarShowThroughput = v }
-                    }.controlSize(.small).fixedSize()
-                }
             }
             SBInlineBanner(kind: .info, title: "菜单栏面板",
                            message: "点击菜单栏图标打开 320 pt 快捷面板：CPU / 内存 / 网速 / 电池四格读数与快捷动作（切换代理方案、防休眠、打开主窗口、退出）。")
@@ -354,13 +342,6 @@ struct SettingsView: View {
                 }
             }
             settingsGroup("历史与数据") {
-                settingsRow(title: "历史保留天数", subtitle: "当前版本历史吞吐仅驻留内存（最近 120 点）；SQLite 历史归档在后续版本接入") {
-                    Stepper(value: Binding(get: { settings.historyRetentionDays }, set: { v in store.settingsStore.update { $0.historyRetentionDays = v } }), in: 1...30) {
-                        Text("\(settings.historyRetentionDays) 天").font(SBFont.monoM).foregroundStyle(SBColor.text.primary)
-                    }
-                    .fixedSize()
-                }
-                SBDivider(inset: 14)
                 settingsRow(title: "接口页显示全部接口", subtitle: "包含 awdl0 / llw0 / anpi* 等系统内部接口；默认折叠") {
                     SBToggle(title: "显示全部接口", isOn: settings.showInternalInterfaces, showLabel: false) { v in
                         store.settingsStore.update { $0.showInternalInterfaces = v }

@@ -22,13 +22,13 @@ final class SettingsStoreTests: XCTestCase {
             settings.refreshInterval = 5.0
             settings.theme = .dark
             settings.demoMode = true
-            settings.menuBarShowCPU = true
+            settings.temperatureUnit = .fahrenheit
         }
         let reloaded = SettingsStore(defaults: defaults)
         XCTAssertEqual(reloaded.settings.refreshInterval, 5.0)
         XCTAssertEqual(reloaded.settings.theme, .dark)
         XCTAssertTrue(reloaded.settings.demoMode)
-        XCTAssertTrue(reloaded.settings.menuBarShowCPU)
+        XCTAssertEqual(reloaded.settings.temperatureUnit, .fahrenheit)
 
         store.update { $0.refreshInterval = 100 }
         XCTAssertEqual(store.settings.refreshInterval, 30.0, "刷新间隔被归一化到上限")
@@ -44,7 +44,15 @@ final class SettingsStoreTests: XCTestCase {
         let decoded = try JSONDecoder().decode(AppSettings.self, from: legacy)
         XCTAssertEqual(decoded.refreshInterval, 4.0)
         XCTAssertEqual(decoded.theme, .system)
-        XCTAssertEqual(decoded.historyRetentionDays, 7)
+        XCTAssertEqual(decoded.sleepInhibitMinutes, 60)
+    }
+
+    /// 旧配置里已删除的三个死键不得让解码失败（AU-08 向前兼容）。
+    func testDecodeIgnoresRemovedLegacyKeys() throws {
+        let legacy = "{\"refreshInterval\":4.0,\"menuBarShowCPU\":true,\"menuBarShowThroughput\":true,\"historyRetentionDays\":30}".data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: legacy)
+        XCTAssertEqual(decoded.refreshInterval, 4.0)
+        XCTAssertEqual(decoded, AppSettings(refreshInterval: 4.0))
     }
 }
 

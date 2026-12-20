@@ -538,7 +538,7 @@ struct DiskToolsTab: View {
 
 }
 
-/// 只读大文件扫描器（Task.detached 后台枚举；可取消；跳过不可读条目并计数）。
+/// 只读大文件扫描器（Task.detached 后台枚举；取消经 withTaskCancellationHandler 桥接；跳过不可读条目并计数）。
 enum SBDiskScanner {
     struct Result {
         let files: [LargeFileItem]
@@ -546,27 +546,46 @@ enum SBDiskScanner {
         let skippedDirectories: Int
     }
 
+    /// detached 任务不继承外层取消信号，取消与跳过计数由这个加锁标志在两处共享。
+    private final class ScanFlag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var cancelled = false
+        private var skippedCount = 0
+
+        var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
+        func cancel() { lock.lock(); cancelled = true; lock.unlock() }
+        func noteSkipped() { lock.lock(); skippedCount += 1; lock.unlock() }
+        var skipped: Int { lock.lock(); defer { lock.unlock() }; return skippedCount }
+    }
+
     static func scan(root: URL, minBytes: Int64, limit: Int, progress: @escaping @Sendable (Int) -> Void) async -> Swift.Result<Result, Error> {
-        await Task.detached(priority: .utility) {
-            enumerateSynchronously(root: root, minBytes: minBytes, limit: limit, progress: progress)
-        }.value
+        let flag = ScanFlag()
+        return await withTaskCancellationHandler(operation: {
+            await Task.detached(priority: .utility) {
+                enumerateSynchronously(root: root, minBytes: minBytes, limit: limit, flag: flag, progress: progress)
+            }.value
+        }, onCancel: {
+            flag.cancel()
+        })
     }
 
     /// 同步枚举实现（在 detached task 中运行；不含 await，避免在异步上下文使用同步迭代器）。
-    private static func enumerateSynchronously(root: URL, minBytes: Int64, limit: Int, progress: @Sendable (Int) -> Void) -> Swift.Result<Result, Error> {
+    private static func enumerateSynchronously(root: URL, minBytes: Int64, limit: Int, flag: ScanFlag, progress: @Sendable (Int) -> Void) -> Swift.Result<Result, Error> {
         guard FileManager.default.fileExists(atPath: root.path) else {
             return .failure(NSError(domain: "SysBox.DiskScan", code: 1, userInfo: [NSLocalizedDescriptionKey: "目录不存在：\(root.path)"]))
         }
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .isDirectoryKey, .totalFileAllocatedSizeKey]
-        guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants], errorHandler: { _, _ in true }) else {
+        guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants], errorHandler: { _, _ in
+            flag.noteSkipped()
+            return true
+        }) else {
             return .failure(NSError(domain: "SysBox.DiskScan", code: 2, userInfo: [NSLocalizedDescriptionKey: "无法创建目录枚举器（权限不足）"]))
         }
         var scanned = 0
-        var skipped = 0
         var found: [LargeFileItem] = []
         var lastReport = 0
         while let object = enumerator.nextObject() {
-            if Task.isCancelled { break }
+            if flag.isCancelled { break }
             guard let url = object as? URL else { continue }
             do {
                 let values = try url.resourceValues(forKeys: Set(keys))
@@ -583,13 +602,22 @@ enum SBDiskScanner {
                     }
                 }
             } catch {
-                skipped += 1
+                flag.noteSkipped()
             }
         }
-        if Task.isCancelled { return .failure(CancellationError()) }
+        if flag.isCancelled { return .failure(CancellationError()) }
         progress(scanned)
         let top = found.sorted { $0.bytes > $1.bytes }.prefix(limit)
-        return .success(Result(files: Array(top), scanned: scanned, skippedDirectories: skipped))
+        return .success(Result(files: Array(top), scanned: scanned, skippedDirectories: flag.skipped))
+    }
+}
+
+/// 温度统一格式化（电池页与传感器页共用；缺项显示「—」而不是 0）。
+private func sbTemperatureText(_ celsius: Double?, unit: TemperatureUnit) -> String {
+    guard let celsius else { return "—" }
+    switch unit {
+    case .celsius: return String(format: "%.1f °C", celsius)
+    case .fahrenheit: return String(format: "%.1f °F", celsius * 9 / 5 + 32)
     }
 }
 
@@ -619,14 +647,6 @@ struct BatteryToolsTab: View {
                 .accessibilityLabel("正在读取电池信息")
             }
         }
-    }
-
-    private func tempText(_ celsius: Double?) -> String {
-        guard let celsius else { return "—" }
-        if store.settings.temperatureUnit == .fahrenheit {
-            return String(format: "%.1f °F", celsius * 9 / 5 + 32)
-        }
-        return String(format: "%.1f °C", celsius)
     }
 
     private func batteryContent(_ b: BatteryInfo) -> some View {
@@ -663,7 +683,7 @@ struct BatteryToolsTab: View {
                         batteryFact("设计容量", b.designCapacitymAh.map { "\($0) mAh" } ?? "—")
                         batteryFact("最大容量", b.maxCapacitymAh.map { "\($0) mAh" } ?? "—")
                         batteryFact("循环次数", b.cycleCount.map { "\($0) 次" } ?? "—")
-                        batteryFact("温度", tempText(b.temperatureCelsius))
+                        batteryFact("温度", sbTemperatureText(b.temperatureCelsius, unit: store.settings.temperatureUnit))
                         batteryFact("系统 Condition", b.systemCondition ?? "—")
                         batteryFact("电压", b.voltageMillivolts.map { String(format: "%.2f V", Double($0) / 1000) } ?? "—")
                         batteryFact("电流", b.amperageMilliamps.map { "\($0) mA" } ?? "—")
@@ -778,6 +798,13 @@ struct SensorsToolsTab: View {
 
     // MARK: 单行读数
 
+    /// 温度按设置单位显示；其余通道沿用核心层文案（RPM / 停转）。
+    private func sensorText(_ reading: SensorReading) -> String {
+        guard reading.isAvailable else { return "—" }
+        if reading.unit == .celsius { return sbTemperatureText(reading.value, unit: store.settings.temperatureUnit) }
+        return reading.displayText
+    }
+
     private func sensorRow(_ title: String, symbol: String, reading: SensorReading, aggregation: String = "平均") -> some View {
         HStack(alignment: .firstTextBaseline, spacing: SBSpace.s2) {
             Image(systemName: symbol)
@@ -789,7 +816,7 @@ struct SensorsToolsTab: View {
                 .foregroundStyle(SBColor.text.primary)
             Spacer(minLength: SBSpace.s2)
             if reading.isAvailable {
-                Text(reading.displayText)
+                Text(sensorText(reading))
                     .font(SBFont.monoM)
                     .foregroundStyle(SBColor.text.primary)
                     .monospacedDigit()
@@ -812,7 +839,7 @@ struct SensorsToolsTab: View {
         .frame(minHeight: 24)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(title)
-        .accessibilityValue(reading.isAvailable ? reading.displayText : "不可用，\(reading.reason ?? "原因未知")")
+        .accessibilityValue(reading.isAvailable ? sensorText(reading) : "不可用，\(reading.reason ?? "原因未知")")
     }
 
     // MARK: 本机信息

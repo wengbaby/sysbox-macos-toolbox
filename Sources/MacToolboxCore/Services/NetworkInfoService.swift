@@ -9,6 +9,7 @@ public enum NetworkServiceError: Error, LocalizedError, Equatable {
     case verificationFailed(services: [String], rolledBack: Bool)
     case commandFailed(String)
     case timedOut
+    case applyTimedOut(rolledBack: Bool)
 
     public var errorDescription: String? {
         switch self {
@@ -21,6 +22,10 @@ public enum NetworkServiceError: Error, LocalizedError, Equatable {
             return rolledBack ? "DNS 回读校验不一致（\(names)），已恢复修改前配置" : "DNS 回读校验不一致（\(names)），且自动恢复失败，请手动检查"
         case .commandFailed(let message): return "系统命令失败：\(message)"
         case .timedOut: return "系统命令执行超时"
+        case .applyTimedOut(let rolledBack):
+            return rolledBack
+                ? "DNS 写入超时，已恢复修改前配置"
+                : "DNS 写入超时，自动恢复失败，请手动检查 DNS 配置"
         }
     }
 }
@@ -128,7 +133,11 @@ public final class NetworkInfoService: @unchecked Sendable {
         }
         do {
             let result = try await executor.runPrivilegedBatch(commands, timeout: 60)
-            if result.timedOut { throw NetworkServiceError.timedOut }
+            if result.timedOut {
+                // 超时前可能已写入部分服务：先按预读快照恢复，再把恢复结果带进错误。
+                let rolled = await restoreDNS(pre, services: unique)
+                throw NetworkServiceError.applyTimedOut(rolledBack: rolled)
+            }
             if result.exitCode != 0 || NetworksetupOutputParser.isErrorOutput(result.combinedOutput) {
                 let rolled = await restoreDNS(pre, services: unique)
                 throw NetworkServiceError.verificationFailed(services: unique, rolledBack: rolled)

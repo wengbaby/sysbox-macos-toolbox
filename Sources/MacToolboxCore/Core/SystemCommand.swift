@@ -52,8 +52,10 @@ public struct CommandResult: Sendable, Equatable {
     public let stderr: String
     public let timedOut: Bool
     public let duration: TimeInterval
+    /// 输出超过执行器的 `maxOutputBytes` 上限而被截断：调用方据此区分「命令只输出这么多」与「被切掉了」。
+    public let outputTruncated: Bool
 
-    public init(executable: String, arguments: [String], exitCode: Int32, stdout: String, stderr: String, timedOut: Bool = false, duration: TimeInterval = 0) {
+    public init(executable: String, arguments: [String], exitCode: Int32, stdout: String, stderr: String, timedOut: Bool = false, duration: TimeInterval = 0, outputTruncated: Bool = false) {
         self.executable = executable
         self.arguments = arguments
         self.exitCode = exitCode
@@ -61,6 +63,7 @@ public struct CommandResult: Sendable, Equatable {
         self.stderr = stderr
         self.timedOut = timedOut
         self.duration = duration
+        self.outputTruncated = outputTruncated
     }
 
     public var succeeded: Bool { exitCode == 0 && !timedOut }
@@ -200,13 +203,22 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
     }
 
     public func run(_ tool: SystemTool, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
-        let path = tool.rawValue
+        try await executeOffMain(executable: tool.rawValue, arguments: arguments, timeout: timeout)
+    }
+
+    /// 测试接缝（internal，不对外）：绕过 `SystemTool` 白名单执行任意可执行文件 + 参数数组，
+    /// 仅供「大输出不截断 / 交错流 / 短命令耗时」回归测试使用；业务代码一律走 `run(_:arguments:timeout:)`。
+    func runForTesting(executable: String, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
+        try await executeOffMain(executable: executable, arguments: arguments, timeout: timeout)
+    }
+
+    private func executeOffMain(executable: String, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
         let limit = maxOutputBytes
         let env = Self.sanitizedEnvironment()
         return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<CommandResult, Error>) in
             DispatchQueue.global(qos: .userInitiated).async {
                 do {
-                    let result = try Self.execute(path: path, arguments: arguments, timeout: timeout, maxOutputBytes: limit, environment: env)
+                    let result = try Self.execute(path: executable, arguments: arguments, timeout: timeout, maxOutputBytes: limit, environment: env)
                     continuation.resume(returning: result)
                 } catch {
                     continuation.resume(throwing: error)
@@ -360,12 +372,25 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
                 throw CommandError.invalidArgument("mv 源必须是 /Library LaunchAgents|LaunchDaemons 下的 .plist")
             }
             let destinationURL = URL(fileURLWithPath: destination).standardizedFileURL
-            guard destinationURL.path.hasPrefix("/Users/"), destinationURL.path.contains("/.Trash/") else {
-                throw CommandError.invalidArgument("mv 目标必须是当前用户废纸篓")
+            // 目标父目录必须严格等于当前用户废纸篓根目录：其他账户、深层子目录、软链跳转一律拒绝。
+            let resolvedParent = destinationURL.deletingLastPathComponent()
+                .resolvingSymlinksInPath().standardizedFileURL.path
+            guard resolvedParent == trashRootPath else {
+                throw CommandError.invalidArgument("mv 目标父目录必须是当前用户废纸篓根目录")
+            }
+            let name = destinationURL.lastPathComponent
+            guard !name.isEmpty, name != ".", name != "..", !name.contains("/") else {
+                throw CommandError.invalidArgument("mv 目标文件名不合法")
             }
         default:
             break
         }
+    }
+
+    /// 当前用户废纸篓根目录的规范化路径（相对组件与软链全部解析）。
+    public static var trashRootPath: String {
+        URL(fileURLWithPath: NSHomeDirectory() + "/.Trash")
+            .resolvingSymlinksInPath().standardizedFileURL.path
     }
 
     /// networksetup 提权参数白名单：只放行本项目真实使用的子命令与参数形状，
@@ -490,6 +515,10 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
             }
         }
 
+        // 退出信号由 terminationHandler 投递，不再轮询 isRunning（旧实现每条命令固定多花 25–35ms）。
+        // 必须在 run 之前挂上，否则极短命命令可能在挂之前就退出，信号永远等不到。
+        let exited = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in exited.signal() }
         do {
             try process.run()
         } catch {
@@ -498,28 +527,22 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
             throw CommandError.launchFailed(error.localizedDescription)
         }
 
-        let deadline = Date().addingTimeInterval(max(timeout, 0.05))
         var timedOut = false
-        while process.isRunning {
-            if Date() >= deadline {
-                timedOut = true
-                process.terminate()
-                let grace = Date().addingTimeInterval(0.25)
-                while process.isRunning && Date() < grace {
-                    usleep(10_000)
-                }
-                if process.isRunning {
-                    kill(process.processIdentifier, SIGKILL)
-                }
-                break
+        if exited.wait(timeout: .now() + max(timeout, 0.05)) == .timedOut {
+            timedOut = true
+            if process.isRunning { process.terminate() }
+            if exited.wait(timeout: .now() + 0.25) == .timedOut {
+                if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+                _ = exited.wait(timeout: .now() + 1)
             }
-            usleep(10_000)
         }
         process.waitUntilExit()
-        // 等待 readabilityHandler 收尾。
-        usleep(25_000)
+        // 先停止流式读取，再把管道里剩余字节排空：大输出（ps/lsof）的尾部不会丢。
+        // 不用 readDataToEndOfFile：超时被杀的子进程若有孙进程仍持有写端，等 EOF 会永久阻塞。
         outPipe.fileHandleForReading.readabilityHandler = nil
         errPipe.fileHandleForReading.readabilityHandler = nil
+        Self.drainRemaining(outPipe.fileHandleForReading, into: outBuffer)
+        Self.drainRemaining(errPipe.fileHandleForReading, into: errBuffer)
         let stdoutData = outBuffer.snapshot()
         let stderrData = errBuffer.snapshot()
         let stdout = String(decoding: stdoutData, as: UTF8.self)
@@ -531,8 +554,22 @@ public struct SafeProcessRunner: SystemCommandExecuting, @unchecked Sendable {
             stdout: stdout,
             stderr: stderr,
             timedOut: timedOut,
-            duration: Date().timeIntervalSince(started)
+            duration: Date().timeIntervalSince(started),
+            outputTruncated: outBuffer.truncated || errBuffer.truncated
         )
+    }
+
+    /// 非阻塞排空管道剩余字节（原因见调用处）。
+    private static func drainRemaining(_ handle: FileHandle, into buffer: LockedBuffer) {
+        let fd = handle.fileDescriptor
+        let flags = fcntl(fd, F_GETFL)
+        if flags >= 0 { _ = fcntl(fd, F_SETFL, flags | O_NONBLOCK) }
+        var chunk = [UInt8](repeating: 0, count: 64 * 1024)
+        while true {
+            let count = chunk.withUnsafeMutableBytes { read(fd, $0.baseAddress, $0.count) }
+            guard count > 0 else { return }
+            buffer.append(Data(chunk[0..<count]))
+        }
     }
 }
 
@@ -540,6 +577,8 @@ private final class LockedBuffer: @unchecked Sendable {
     private let lock = NSLock()
     private var data = Data()
     private let limit: Int
+    /// 有过超出上限的字节被丢弃（AU10.7：截断必须可观测，不得静默丢数据）。
+    private var wasTruncated = false
 
     init(limit: Int) {
         self.limit = limit
@@ -552,6 +591,9 @@ private final class LockedBuffer: @unchecked Sendable {
         if data.count < limit {
             let remaining = limit - data.count
             data.append(chunk.prefix(remaining))
+            if chunk.count > remaining { wasTruncated = true }
+        } else {
+            wasTruncated = true
         }
     }
 
@@ -559,5 +601,11 @@ private final class LockedBuffer: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return data
+    }
+
+    var truncated: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return wasTruncated
     }
 }

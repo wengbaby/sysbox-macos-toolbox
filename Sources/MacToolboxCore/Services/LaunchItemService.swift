@@ -388,20 +388,15 @@ public final class LaunchItemService: @unchecked Sendable {
         }
     }
 
-    /// 废纸篓目标路径：带时间戳避免覆盖同名 plist（`mv -n` 兜底，冲突时保留源文件）。
-    private func trashDestination(for path: String) -> String {
+    /// 废纸篓目标路径：秒级时间戳 + 8 位短 UUID，同秒删除同名 plist（Agents/Daemons 同名）也各占一个目标，
+    /// `mv -n` 不会因撞名而静默跳过。不用共享 `DateFormatter`（非线程安全），只用整数时间戳 + UUID 前缀。
+    /// internal（非 private）以便单测直接断言唯一性。
+    func trashDestination(for path: String) -> String {
         let name = (path as NSString).lastPathComponent
         let base = name.hasSuffix(".plist") ? String(name.dropLast(6)) : name
-        let stamp = Self.trashStampFormatter.string(from: Date())
-        return NSHomeDirectory() + "/.Trash/" + base + " " + stamp + ".plist"
+        let stamp = Int(Date().timeIntervalSince1970)
+        return NSHomeDirectory() + "/.Trash/" + base + "-\(stamp)-\(UUID().uuidString.prefix(8)).plist"
     }
-
-    private static let trashStampFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd HHmmss"
-        return formatter
-    }()
 
     // MARK: 删除路径护栏
 

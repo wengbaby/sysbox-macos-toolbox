@@ -122,7 +122,7 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
 
     /// 仅在进入 Wi-Fi 模块、用户触发时调用（延迟申请定位）。
     public func requestLocationAuthorization() {
-        guard locationManager.authorizationStatus == .notDetermined, !didRequestAuthorization else { return }
+        guard cachedAuthorization == .notDetermined, !didRequestAuthorization else { return }
         didRequestAuthorization = true
         locationManager.requestWhenInUseAuthorization()
     }
@@ -140,10 +140,6 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
             self.cachedAuthorization = status
             self.objectWillChange.send()
         }
-    }
-
-    private var interface: CWInterface? {
-        CWWiFiClient.shared().interface()
     }
 
     nonisolated private static let noHardwareMessage = "未检测到活跃 Wi-Fi 接口（可能无 Wi-Fi 硬件或接口已停用）"
@@ -299,9 +295,6 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
     // MARK: 操作
 
     public func join(network: WiFiNetwork, password: String?) async -> ActionResult {
-        guard interface != nil else {
-            return .failure("未检测到活跃 Wi-Fi 接口")
-        }
         let auth = authorizationStatus
         if auth == .denied || auth == .restricted {
             return .failure("定位服务不可用，系统不允许识别/加入该 Wi-Fi 网络", detail: "请在系统设置 → 隐私与安全性 → 定位服务 中授权后重试。")
@@ -323,22 +316,23 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
                 try iface.associate(to: target, password: password)
             }
             return .ok("已请求加入 Wi-Fi「\(network.ssid ?? "")」", detail: "连接建立可能需要数秒；密码仅通过 CoreWLAN 会话传递，不落盘。")
+        } catch CoreWLANError.noInterface {
+            return .failure("未检测到活跃 Wi-Fi 接口")
         } catch {
             return .failure("加入 Wi-Fi 失败：\(Self.describe(error))", detail: "请核对密码，或改用系统 Wi-Fi 菜单加入。")
         }
     }
 
     public func disconnect() async -> ActionResult {
-        guard let iface = interface else {
-            return .failure("未检测到活跃 Wi-Fi 接口")
-        }
-        guard iface.powerOn() else {
-            return .failure("Wi-Fi 已关闭")
-        }
         do {
             try await hardware.perform { iface in
+                guard iface.powerOn() else { throw CoreWLANError.powerOff }
                 iface.disassociate()
             }
+        } catch CoreWLANError.noInterface {
+            return .failure("未检测到活跃 Wi-Fi 接口")
+        } catch CoreWLANError.powerOff {
+            return .failure("Wi-Fi 已关闭")
         } catch {
             return .failure("断开 Wi-Fi 失败：\(Self.describe(error))")
         }
@@ -346,14 +340,13 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
     }
 
     public func setPower(_ on: Bool) async -> ActionResult {
-        guard interface != nil else {
-            return .failure("未检测到活跃 Wi-Fi 接口")
-        }
         do {
             try await hardware.perform { iface in
                 try iface.setPower(on)
             }
             return .ok(on ? "已开启 Wi-Fi" : "已关闭 Wi-Fi")
+        } catch CoreWLANError.noInterface {
+            return .failure("未检测到活跃 Wi-Fi 接口")
         } catch {
             return .failure("\(on ? "开启" : "关闭") Wi-Fi 失败：\(Self.describe(error))", detail: "可尝试在系统设置 → Wi-Fi 中切换，或在支持的情况下授予管理员权限。")
         }
