@@ -377,6 +377,10 @@ struct ProxyView: View {
     private var editorUsesTwoColumns: Bool { pageWidth >= 820 }
 
     @ViewBuilder private var editorForm: some View {
+        // 动作栏放在表单之前：页面本身可滚动，放底部会掉到窗口外（G.7）。
+        editorActionBar
+        Rectangle().fill(SBColor.border.hairline).frame(height: 1)
+
         ScrollView {
             Group {
                 if editorUsesTwoColumns {
@@ -400,9 +404,13 @@ struct ProxyView: View {
         .frame(maxHeight: 320)
 
         editorMessages
+        Text("写入经系统管理员授权，每次认证、不缓存密码；写入后自动回读校验，不一致时尝试自动恢复修改前快照。Host、端口、PAC URL 与忽略条目均在本机校验。")
+            .font(SBFont.caption)
+            .foregroundStyle(SBColor.text.tertiary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
 
-        Rectangle().fill(SBColor.border.hairline).frame(height: 1)
-
+    private var editorActionBar: some View {
         HStack(spacing: SBSpace.s2) {
             SBButton(title: "取消", kind: .secondary, size: .small) { cancelEditing() }
             SBButton(title: "保存方案", systemImage: "square.and.arrow.down", kind: .secondary, size: .small,
@@ -418,10 +426,6 @@ struct ProxyView: View {
             }
         }
         .padding(.top, SBSpace.s1)
-        Text("写入经系统管理员授权，每次认证、不缓存密码；写入后自动回读校验，不一致时尝试自动恢复修改前快照。Host、端口、PAC URL 与忽略条目均在本机校验。")
-            .font(SBFont.caption)
-            .foregroundStyle(SBColor.text.tertiary)
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// G.9：校验失败给行内提示，并让「保存方案」保持 disabled。

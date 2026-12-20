@@ -169,6 +169,7 @@ struct OverviewView: View {
                      badgeAlternates: degraded ? ["采样异常 · 点击重试"] : (loaded ? memoryBadgeAlternates : []),
                      footerAlternates: degraded ? ["采样异常，正在重试"] : (loaded ? memoryFooterAlternates : ["正在采样内存…"]),
                      badgeTextColor: degraded ? SBColor.status.warning.text : SBColor.text.tertiary,
+                     footerLineLimit: 2,
                      help: degraded ? "内存采样连续失败，点击重试" : "内存：已使用 = App 内存 + 联动内存 + 被压缩（与「活动监视器 → 已使用内存」同口径）；\(memorySwapLine)",
                      accessibilityLabel: "内存使用",
                      accessibilityValue: loaded
@@ -621,6 +622,7 @@ struct SBMetricCard<Value: View, Graphic: View>: View {
     /// 副行降级文案（如内存三项）：为空时直接渲染 `footer`；非空时第一项即 `footer`。
     var footerAlternates: [String] = []
     var badgeTextColor: Color = SBColor.text.tertiary
+    var footerLineLimit: Int = 1
     var help: String = ""
     var accessibilityLabel: String = ""
     var accessibilityValue: String = ""
@@ -677,7 +679,7 @@ struct SBMetricCard<Value: View, Graphic: View>: View {
                 }
             }
             .padding(SBSpace.s5)
-            .frame(maxWidth: .infinity, minHeight: 156, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 156, maxHeight: .infinity, alignment: .topLeading)
             .background(SBColor.bg.surface, in: RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: SBRadius.lg, style: .continuous)

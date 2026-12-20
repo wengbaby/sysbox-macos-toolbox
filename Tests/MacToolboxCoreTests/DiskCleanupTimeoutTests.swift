@@ -67,10 +67,14 @@ final class DiskCleanupTimeoutTests: XCTestCase {
             return recorded
         }
 
-        func run(_ tool: SystemTool, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
+        private func record(_ call: Call) {
             lock.lock()
-            recorded.append(Call(tool: tool, arguments: arguments, timeout: timeout))
-            lock.unlock()
+            defer { lock.unlock() }
+            recorded.append(call)
+        }
+
+        func run(_ tool: SystemTool, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
+            record(Call(tool: tool, arguments: arguments, timeout: timeout))
             if delay > 0 {
                 // 模拟卡住的子进程：等到自己的超时窗口过去，再返回 timedOut。
                 try? await Task.sleep(nanoseconds: UInt64(min(delay, timeout) * 1_000_000_000))

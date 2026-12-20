@@ -13,6 +13,8 @@ struct NetworkInterfacesTab: View {
     @State private var preview: SBPreviewPayload? = nil
     /// 接口分页（PRD P1-1）：默认 12 条/页，12 / 24 / 全部。
     @State private var pager = SBPager(pageSize: 12, page: 1, pageSizes: [12, 24, SBPager.all])
+    /// 接口列数按内容宽显式取整：adaptive(280) 在 1440 内容宽 1112 时只能放 3 列。
+    @State private var pageWidth: CGFloat = 1200
 
     private var displayAll: Bool { store.settings.showInternalInterfaces }
 
@@ -52,7 +54,7 @@ struct NetworkInterfacesTab: View {
                 emptyOrSkeleton
                     .padding(.horizontal, SBSpace.s6)
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
+                LazyVGrid(columns: interfaceColumns, spacing: SBSpace.s4) {
                     ForEach(pageRows) { iface in
                         interfaceCard(iface)
                     }
@@ -73,6 +75,7 @@ struct NetworkInterfacesTab: View {
                 .padding(.top, SBSpace.s3)
                 .padding(.bottom, SBSpace.s6)
         }
+        .sbMeasureWidth(into: $pageWidth)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(SBColor.bg.canvas)
         .sheet(item: $preview) { payload in
@@ -98,10 +101,15 @@ struct NetworkInterfacesTab: View {
         }
     }
 
+    private var interfaceColumns: [GridItem] {
+        let count = pageWidth >= 1060 ? 4 : (pageWidth >= 800 ? 3 : (pageWidth >= 540 ? 2 : 1))
+        return Array(repeating: GridItem(.flexible(), spacing: SBSpace.s4), count: count)
+    }
+
     @ViewBuilder
     private var emptyOrSkeleton: some View {
         if !store.networkLoaded && store.interfaces.isEmpty {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
+            LazyVGrid(columns: interfaceColumns, spacing: SBSpace.s4) {
                 ForEach(0..<3, id: \.self) { _ in
                     VStack(alignment: .leading, spacing: SBSpace.s2_5) {
                         SBSkeletonBlock(height: 14, width: 120)

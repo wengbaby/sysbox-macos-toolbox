@@ -21,6 +21,8 @@ struct DiskCleanupSection: View {
     @State private var isBusy = false
     @State private var confirm: SBConfirmRequest? = nil
     @State private var lastSummary: String? = nil
+    /// 每类默认只渲染前 20 行，避免 371 行 AX 节点把 footprint 推到 200MB+。
+    @State private var expandedCategories: Set<DiskCleanupCategory> = []
 
     private enum Phase: Equatable {
         case idle
@@ -282,8 +284,23 @@ struct DiskCleanupSection: View {
                 }
                 .frame(height: 30)
                 SBDivider()
-                ForEach(rows) { item in
+                let visible = expandedCategories.contains(category) ? rows : Array(rows.prefix(20))
+                ForEach(visible) { item in
                     itemRow(item)
+                }
+                if rows.count > 20 {
+                    Button(expandedCategories.contains(category) ? "收起（仅显示前 20 项）" : "显示全部 \(rows.count) 项") {
+                        if expandedCategories.contains(category) {
+                            expandedCategories.remove(category)
+                        } else {
+                            expandedCategories.insert(category)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .font(SBFont.caption)
+                    .foregroundStyle(SBColor.accent.text)
+                    .padding(.leading, 26)
+                    .frame(height: 28)
                 }
             }
         }
