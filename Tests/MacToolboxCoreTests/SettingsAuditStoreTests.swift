@@ -86,6 +86,19 @@ final class AuditLoggerTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path))
     }
 
+    func testAuditLoggerRejectsSymlinkTarget() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sysbox-audit-link-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let target = dir.appendingPathComponent("target.jsonl")
+        let link = dir.appendingPathComponent("audit.jsonl")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        let logger = AuditLogger(fileURL: link, maxEntries: 10)
+        logger.log(module: "D2 进程", action: "终止进程", target: "x", result: .success, privilegeLevel: .L1, authorizationMethod: .systemAuthorizationDialog)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: target.path), "不得跟随符号链接写目标文件")
+        XCTAssertNotNil(logger.lastWriteError)
+    }
+
     func testMemoryOnlyLogger() {
         let logger = AuditLogger(fileURL: nil, maxEntries: 10)
         logger.log(module: "D1 启动项", action: "注册登录项", target: "com.sysbox.mactoolbox", result: .success, privilegeLevel: .L1, authorizationMethod: .userPreconfirmation)

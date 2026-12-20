@@ -147,19 +147,16 @@ public final class AuditLogger: ObservableObject {
 
     private func load() {
         guard let fileURL else { return }
+        // O_NOFOLLOW：日志路径被替换为符号链接时直接失败，不读目标文件。
+        let fd = open(fileURL.path, O_RDONLY | O_NOFOLLOW)
+        guard fd >= 0 else { return }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         // 日志由本进程轮转，但外部文件可能被异常放大；只读尾部 4MB，避免主线程启动 OOM。
         let limit: UInt64 = 4 * 1024 * 1024
-        guard let attrs = try? FileManager.default.attributesOfItem(atPath: fileURL.path),
-              let size = attrs[.size] as? UInt64 else { return }
-        let data: Data
-        if size > limit {
-            guard let handle = try? FileHandle(forReadingFrom: fileURL) else { return }
-            defer { try? handle.close() }
-            try? handle.seek(toOffset: size - limit)
-            data = (try? handle.readToEnd()) ?? Data()
-        } else {
-            data = (try? Data(contentsOf: fileURL)) ?? Data()
-        }
+        guard let size = try? handle.seekToEnd() else { return }
+        let readSize: UInt64 = min(size, limit)
+        try? handle.seek(toOffset: size > readSize ? size - readSize : 0)
+        let data = (try? handle.readToEnd()) ?? Data()
         guard let text = String(data: data, encoding: .utf8) else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -174,11 +171,7 @@ public final class AuditLogger: ObservableObject {
     private func appendToFile(_ entry: AuditEntry) {
         guard let fileURL else { return }
         LocalDataLocation.ensureDirectory(fileURL.deletingLastPathComponent())
-        // 拒绝写符号链接：避免本地攻击者把审计日志指向任意可写路径。
-        if let values = try? fileURL.resourceValues(forKeys: [.isSymbolicLinkKey]), values.isSymbolicLink == true {
-            lastWriteError = "审计日志是符号链接，已拒绝写入"
-            return
-        }
+        // O_NOFOLLOW：check 与 write 之间被换成符号链接也不会跟随。
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         let data: Data
@@ -191,34 +184,30 @@ public final class AuditLogger: ObservableObject {
         var line = data
         line.append(0x0A)
         let path = fileURL.path
-        // 追加写：不再每次把整个文件读进内存重写。
-        if !FileManager.default.fileExists(atPath: path) {
-            guard FileManager.default.createFile(atPath: path, contents: line, attributes: [.posixPermissions: 0o600]) else {
-                lastWriteError = "无法创建审计日志文件：\(fileURL.lastPathComponent)"
-                return
-            }
-            LocalDataLocation.restrictFilePermissions(fileURL)
-            lastWriteError = nil
+        let fd = open(path, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0o600)
+        guard fd >= 0 else {
+            lastWriteError = "审计日志不可写或路径是符号链接：\(fileURL.lastPathComponent)"
             return
         }
-        guard let handle = FileHandle(forWritingAtPath: path) else {
-            lastWriteError = "审计日志不可写：\(fileURL.lastPathComponent)"
+        defer { close(fd) }
+        let written = line.withUnsafeBytes { buffer -> Int in
+            guard let base = buffer.baseAddress else { return 0 }
+            return write(fd, base, buffer.count)
+        }
+        guard written == line.count else {
+            lastWriteError = "写入审计日志失败（短写）"
             return
         }
-        do {
-            _ = try handle.seekToEnd()
-            try handle.write(contentsOf: line)
-            try handle.close()
-            LocalDataLocation.restrictFilePermissions(fileURL)
-            lastWriteError = nil
-        } catch {
-            try? handle.close()
-            lastWriteError = "写入审计日志失败：\(error.localizedDescription)"
-        }
+        LocalDataLocation.restrictFilePermissions(fileURL)
+        lastWriteError = nil
     }
 
     private func rewriteFile() {
         guard let fileURL else { return }
+        if (try? fileURL.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true {
+            lastWriteError = "审计日志是符号链接，已拒绝重写"
+            return
+        }
         LocalDataLocation.ensureDirectory(fileURL.deletingLastPathComponent())
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601

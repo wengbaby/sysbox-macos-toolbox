@@ -96,7 +96,6 @@ public enum WiFiNaming {
 @MainActor
 public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let locationManager = CLLocationManager()
-    private var scannedNetworks: [String: CWNetwork] = [:]
     private var didRequestAuthorization = false
     /// 定位授权缓存：`CLLocationManager.authorizationStatus` 也是同步 XPC（实测主线程 ~109ms），
     /// 只在 init 与 delegate 回调时刷新；读取路径不再触发 XPC。
@@ -243,51 +242,30 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
     /// 主动扫描周边网络。未授权定位时仍返回扫描结果（SSID 为 nil）并标注信息受限。
     public func scan(previous: WiFiSnapshot? = nil) async -> WiFiSnapshot {
         var snapshot = await readCurrent(previous: previous)
-        guard snapshot.isAvailable, let iface = interface, iface.powerOn() else {
-            return snapshot
-        }
+        guard snapshot.isAvailable else { return snapshot }
         snapshot.isScanning = true
-        let result: Result<[CWNetwork], Error> = await Task.detached(priority: .userInitiated) { () -> Result<[CWNetwork], Error> in
+        let result: Result<[WiFiNetwork], Error> = await {
             do {
-                let set = try iface.scanForNetworks(withSSID: nil)
-                return .success(Array(set))
+                let items = try await hardware.perform { iface -> [WiFiNetwork] in
+                    guard iface.powerOn() else { throw CoreWLANError.powerOff }
+                    let set = try iface.scanForNetworks(withSSID: nil)
+                    return set.enumerated().map { Self.makeWiFiNetwork($0.element, index: $0.offset) }
+                }
+                return .success(items)
             } catch {
                 return .failure(error)
             }
-        }.value
+        }()
         snapshot.isScanning = false
         switch result {
-        case .success(let networks):
-            var cache: [String: CWNetwork] = [:]
-            var items: [WiFiNetwork] = []
-            for (index, net) in networks.enumerated() {
-                let ssid = net.ssid
-                let bssid = net.bssid
-                let id = bssid ?? ssid ?? "hidden-\(index)-\(net.rssiValue)-\(net.wlanChannel?.channelNumber ?? 0)"
-                cache[id] = net
-                let channel = net.wlanChannel
-                let noiseValue = net.noiseMeasurement
-                items.append(WiFiNetwork(
-                    id: id,
-                    ssid: ssid,
-                    bssid: bssid,
-                    rssi: net.rssiValue,
-                    noise: noiseValue < 0 ? noiseValue : nil,
-                    channel: channel?.channelNumber,
-                    channelWidthMHz: channel.flatMap { WiFiNaming.channelWidth(raw: $0.channelWidth.rawValue) },
-                    band: channel.flatMap { WiFiNaming.bandName(bandRaw: $0.channelBand.rawValue, channel: $0.channelNumber) },
-                    isSecure: WiFiNaming.isSecure(network: net),
-                    security: WiFiNaming.securityName(for: net),
-                    phyMode: nil
-                ))
-            }
-            scannedNetworks = cache
-            items.sort { ($0.ssid ?? "\u{10FFFF}") < ($1.ssid ?? "\u{10FFFF}") || ($0.ssid == $1.ssid && $0.rssi > $1.rssi) }
-            snapshot.networks = items
+        case .success(let items):
+            var sorted = items
+            sorted.sort { ($0.ssid ?? "\u{10FFFF}") < ($1.ssid ?? "\u{10FFFF}") || ($0.ssid == $1.ssid && $0.rssi > $1.rssi) }
+            snapshot.networks = sorted
             snapshot.lastScanAt = Date()
-            if items.isEmpty {
+            if sorted.isEmpty {
                 snapshot.message = "扫描未发现周边网络"
-            } else if items.allSatisfy({ $0.ssid == nil }) {
+            } else if sorted.allSatisfy({ $0.ssid == nil }) {
                 snapshot.message = (snapshot.current?.ssidRedacted == true ? Self.redactedMessage : Self.noHardwareMessage) + " 当前扫描结果中的 SSID 均为空。"
             } else if snapshot.current?.ssidRedacted == true {
                 snapshot.message = Self.redactedMessage
@@ -298,6 +276,24 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
             snapshot.message = "扫描失败：\(Self.describe(error))"
         }
         return snapshot
+    }
+
+    /// 在 CoreWLANSession 队列内把 CWNetwork 转成 Sendable UI 模型。
+    nonisolated private static func makeWiFiNetwork(_ net: CWNetwork, index: Int) -> WiFiNetwork {
+        let ssid = net.ssid
+        let bssid = net.bssid
+        let id = bssid ?? ssid ?? "hidden-\(index)-\(net.rssiValue)-\(net.wlanChannel?.channelNumber ?? 0)"
+        let channel = net.wlanChannel
+        let noiseValue = net.noiseMeasurement
+        return WiFiNetwork(
+            id: id, ssid: ssid, bssid: bssid, rssi: net.rssiValue,
+            noise: noiseValue < 0 ? noiseValue : nil,
+            channel: channel?.channelNumber,
+            channelWidthMHz: channel.flatMap { WiFiNaming.channelWidth(raw: $0.channelWidth.rawValue) },
+            band: channel.flatMap { WiFiNaming.bandName(bandRaw: $0.channelBand.rawValue, channel: $0.channelNumber) },
+            isSecure: WiFiNaming.isSecure(network: net),
+            security: WiFiNaming.securityName(for: net), phyMode: nil
+        )
     }
 
     // MARK: 操作
@@ -313,15 +309,18 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
         guard network.ssid != nil else {
             return .failure("该网络 SSID 被系统隐藏，请先授予定位权限并重新扫描")
         }
-        guard let cwNetwork = scannedNetworks[network.id] else {
-            return .failure("请先扫描附近网络，再从扫描结果中选择要加入的网络")
-        }
         if network.isSecure && (password ?? "").isEmpty {
             return .failure("该网络需要密码")
         }
         do {
             try await hardware.perform { iface in
-                try iface.associate(to: cwNetwork, password: password)
+                guard iface.powerOn() else { throw CoreWLANError.powerOff }
+                let set = try iface.scanForNetworks(withSSID: nil)
+                guard let target = set.first(where: {
+                    if let bssid = network.bssid, !bssid.isEmpty { return $0.bssid == bssid }
+                    return $0.ssid == network.ssid
+                }) else { throw CoreWLANError.networkNotFound }
+                try iface.associate(to: target, password: password)
             }
             return .ok("已请求加入 Wi-Fi「\(network.ssid ?? "")」", detail: "连接建立可能需要数秒；密码仅通过 CoreWLAN 会话传递，不落盘。")
         } catch {
@@ -407,10 +406,14 @@ private final class CoreWLANSession: @unchecked Sendable {
 
 private enum CoreWLANError: LocalizedError {
     case noInterface
+    case powerOff
+    case networkNotFound
 
     var errorDescription: String? {
         switch self {
         case .noInterface: return "未检测到活跃 Wi-Fi 接口（可能无 Wi-Fi 硬件或接口已停用）"
+        case .powerOff: return "Wi-Fi 已关闭"
+        case .networkNotFound: return "目标网络已不在扫描结果中，请重新扫描"
         }
     }
 }
