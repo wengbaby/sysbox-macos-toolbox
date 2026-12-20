@@ -7,7 +7,7 @@
 - 被测构建：HEAD `2d1ff06`（`refactor(app): v0.9.0 batch3 split large views and parallelize disk scan`），**0.9.0 / Build 7**
 - 机器：MacBook Pro `Mac14,6`（M2 Max / 96 GB / macOS 26.5.2）
 - 判据来源：PRD AU-19 / AU-20；任务口径：行数门禁 + 8 页 AX/像素 + 关键抽屉/弹窗 + AU-20 并发/结果/超时
-- 基线：v0.8.2 / Build 6 / `be8c1bb`（拆分前，`docs/qa-v090/baseline/`，8 页 AX depth 24 + 截图 + sha256）
+- 基线：v0.8.2 / Build 6 / `be8c1bb`（拆分前；AX/截图基线本地留存于 `docs/qa-v090/baseline/`，按 AU2-04 不入库）
 
 ## 1. 结论
 

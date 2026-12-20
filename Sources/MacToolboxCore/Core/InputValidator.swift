@@ -31,6 +31,8 @@ public enum InputValidator {
     }
 
     public static func isValidIPv6(_ text: String) -> Bool {
+        // AU2-01.8：按验收拒绝 scoped 字面量（fe80::1%en0）；不做接口名分支。
+        guard !text.contains("%") else { return false }
         var addr = in6_addr()
         return inet_pton(AF_INET6, text, &addr) == 1
     }

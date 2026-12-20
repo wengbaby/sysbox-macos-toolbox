@@ -330,3 +330,12 @@ final class NetworkRepairWhitelistTests: XCTestCase {
         XCTAssertFalse(InputValidator.isRepairRouteCIDR("default"))
     }
 }
+
+// AU2-01.8：scoped IPv6 也必须拒绝（UI 与 Core 一致）。
+final class ScopedIPv6RejectTests: XCTestCase {
+    func testScopedIPv6Rejected() {
+        XCTAssertFalse(InputValidator.isValidIPv6("fe80::1%en0"))
+        XCTAssertFalse(InputValidator.isValidDiagnosticTarget("fe80::1%en0"))
+        XCTAssertFalse(InputValidator.isValidIPAddress("::1%lo0"))
+    }
+}
