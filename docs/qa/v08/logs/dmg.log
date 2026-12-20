@@ -12,14 +12,14 @@ Build of product 'MacToolboxApp' complete! (0.19s)
 ✅ 构建完成：/Users/wpc/code/deepseek-harness/mac工具箱/build/MacToolbox.app
    启动：open "/Users/wpc/code/deepseek-harness/mac工具箱/build/MacToolbox.app"
 Creating disk image...
-created: /Users/wpc/code/deepseek-harness/mac工具箱/dist/rw.50982.SysBox-0.8.0.dmg
+created: /Users/wpc/code/deepseek-harness/mac工具箱/dist/rw.40724.SysBox-0.8.0.dmg
 Mounting disk image...
-Device name:     /dev/disk10
-Searching for mounted interstitial disk image using /dev/disk10s... 
-Mount dir:       /Volumes/dmg.SGRIdo
+Device name:     /dev/disk14
+Searching for mounted interstitial disk image using /dev/disk14s... 
+Mount dir:       /Volumes/dmg.YqnIxU
 Making link to Applications dir...
-/Volumes/dmg.SGRIdo
-Running AppleScript to make Finder stuff pretty: /usr/bin/osascript "/var/folders/k5/0dw0gwpj4ds9dhvcq75sv4pm0000gn/T/createdmg.tmp.XXXXXXXXXX.xJeY7HAayp" "dmg.SGRIdo"
+/Volumes/dmg.YqnIxU
+Running AppleScript to make Finder stuff pretty: /usr/bin/osascript "/var/folders/k5/0dw0gwpj4ds9dhvcq75sv4pm0000gn/T/createdmg.tmp.XXXXXXXXXX.b4AKcGGy12" "dmg.YqnIxU"
 waited 1 seconds for .DS_STORE to be created.
 Done running the AppleScript...
 Fixing permissions...
@@ -27,31 +27,31 @@ Done fixing permissions
 Skipping blessing on sandbox
 Deleting .fseventsd
 Unmounting disk image...
-"disk10" ejected.
+"disk14" ejected.
 Compressing disk image...
 正在准备映像引擎…
 正在读取Protective Master Boot Record（MBR：0）…
-   (CRC32 $5A523EB7：Protective Master Boot Record（MBR：0）)
+   (CRC32 $9A3AAD29：Protective Master Boot Record（MBR：0）)
 正在读取GPT Header（Primary GPT Header：1）…
-   (CRC32 $BA28CB8D：GPT Header（Primary GPT Header：1）)
+   (CRC32 $93EB7B27：GPT Header（Primary GPT Header：1）)
 正在读取GPT Partition Data（Primary GPT Table：2）…
-   (CRC32 $7C33BB65：GPT Partition Data（Primary GPT Table：2）)
+   (CRC32 $5A6F4FE8：GPT Partition Data（Primary GPT Table：2）)
 正在读取（Apple_Free：3）…
    (CRC32 $00000000：（Apple_Free：3）)
 正在读取disk image（Apple_HFS：4）…
-   (CRC32 $D630A920：disk image（Apple_HFS：4）)
+   (CRC32 $C0B5C3C8：disk image（Apple_HFS：4）)
 正在读取（Apple_Free：5）…
    (CRC32 $00000000：（Apple_Free：5）)
 正在读取GPT Partition Data（Backup GPT Table：6）…
-   (CRC32 $7C33BB65：GPT Partition Data（Backup GPT Table：6）)
+   (CRC32 $5A6F4FE8：GPT Partition Data（Backup GPT Table：6）)
 正在读取GPT Header（Backup GPT Header：7）…
-   (CRC32 $B1D64FD3：GPT Header（Backup GPT Header：7）)
+   (CRC32 $88D92809：GPT Header（Backup GPT Header：7）)
 正在添加资源…
-已耗时： 2.622s
-文件大小：5569867字节，校验和：CRC32 $66FE98BB
-已处理扇区：86095，已压缩36124
-速度：6.7MB/秒
-节省：87.4%
+已耗时： 4.675s
+文件大小：5571260字节，校验和：CRC32 $2809D500
+已处理扇区：84047，已压缩35644
+速度：3.7MB/秒
+节省：87.1%
 created: /Users/wpc/code/deepseek-harness/mac工具箱/dist/SysBox-0.8.0.dmg
 Not setting 'internet-enable' on the dmg, per caller request
 Disk image done

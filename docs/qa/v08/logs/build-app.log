@@ -6,7 +6,7 @@ Building for production...
 [5/7] Compiling MacToolboxApp SBCharts.swift
 [5/7] Write Objects.LinkFileList
 [6/7] Linking MacToolboxApp
-Build of product 'MacToolboxApp' complete! (58.06s)
+Build of product 'MacToolboxApp' complete! (73.65s)
 ==> [2/5] 组装 /Users/wpc/code/deepseek-harness/mac工具箱/build/MacToolbox.app
 ==> [3/5] 编译 Asset Catalog（若存在）
     Asset Catalog 已编译

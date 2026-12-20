@@ -1,0 +1,14 @@
+tag: T27-launchitems-1440x900
+file: docs/qa/v08/shots/T27-launchitems-1440x900.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 14:33 (HEAD fadce6a)
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: launch-nstable
+sidebar: expanded
+mode: live
+os: 26.5.2 arm64
+sha256: a9aa6b542eaa7ac8a94a723ba46a980d7d253f32a77aa99270955fdf2afa03c0
+captured_at: 2026-12-20 14:41:10 CST
+source: t27 design review 自采（open -g -n 独立实例 + AXPress + screencapture -l；未激活前台、未移动光标）

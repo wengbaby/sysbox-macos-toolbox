@@ -1,0 +1,14 @@
+tag: T27-processes-1440x900
+file: docs/qa/v08/shots/T27-processes-1440x900.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 14:33 (HEAD fadce6a)
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: nstable-no-selection
+sidebar: expanded
+mode: live
+os: 26.5.2 arm64
+sha256: 864d69012b99600a436b9af762421a09a2643846e3f9b5a9f5b6b18ba9834166
+captured_at: 2026-12-20 14:49:05 CST
+source: t27 design review 自采（open -g -n 独立实例 + AXPress + screencapture -l；未激活前台、未移动光标）

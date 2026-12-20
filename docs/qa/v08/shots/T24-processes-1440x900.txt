@@ -1,0 +1,14 @@
+tag: T24-processes-1440x900
+file: docs/qa/v08/shots/T24-processes-1440x900.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 13:46 (HEAD fcf1474; bundle mtime 13:46)
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: nstable-no-selection
+sidebar: expanded
+mode: live
+os: 26.5.2 arm64
+sha256: f19ca4f647c8a356d5deaca62dbd6206113a64dd4f3609407443870209c9f423
+captured_at: 2026-12-20 13:54:31 CST
+source: t24 design review 自采（open -g -n 独立实例 + AXPress + screencapture -l；未激活前台、未移动光标）

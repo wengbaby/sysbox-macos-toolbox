@@ -80,6 +80,28 @@ case "dump":
     }
     print(lines.joined(separator: "\n"))
 
+case "pressnth":
+    // pressnth <needle> <index>：按树序取第 index 个匹配（0 基）执行 AXPress（用于「审计」同时命中侧栏与分段项）。
+    let needleN = args.count > 3 ? args[3] : ""
+    let idxN = Int(args.count > 4 ? args[4] : "0") ?? 0
+    var matchesN: [AXUIElement] = []
+    for w in windows() {
+        walkAll(w, 1) { el, _ in
+            let t = str(el, kAXTitleAttribute as String)
+            let d = str(el, kAXDescriptionAttribute as String)
+            let id = str(el, "AXIdentifier")
+            if !needleN.isEmpty && (t.contains(needleN) || d.contains(needleN) || id == needleN),
+               actions(el).contains(kAXPressAction as String) {
+                matchesN.append(el)
+            }
+            return true
+        }
+    }
+    guard idxN < matchesN.count else { print("matches=\(matchesN.count) idx=\(idxN) out of range"); exit(3) }
+    let elN = matchesN[idxN]
+    let rN = AXUIElementPerformAction(elN, kAXPressAction as CFString)
+    print("pressed#\(idxN)/\(matchesN.count): \(str(elN, kAXRoleAttribute as String)) «\(str(elN, kAXTitleAttribute as String).isEmpty ? str(elN, kAXDescriptionAttribute as String) : str(elN, kAXTitleAttribute as String))» result=\(rN.rawValue)")
+
 case "press":
     // press <标题/描述/AXIdentifier 子串>：点按第一个带 AXPress 的匹配元素。
     let needle = args.count > 3 ? args[3] : ""
@@ -578,6 +600,119 @@ case "hoverpid":
         usleep(stepUs)
     }
     print("hoverpid at=\(Int(hx)),\(Int(hy)) sent=\(sent) duration_ms=\(msH) hz=\(hzH)")
+
+case "rows2":
+    // rows2：列出最宽 AXTable 的 AXRow（NSTableView 岛）序号、y、首个单元格标签（判滚动偏移/列对齐）。
+    guard let w0 = windows().first else { print("no window"); exit(1) }
+    var table: AXUIElement?
+    var bestW: CGFloat = -1
+    walkAll(w0, 1) { el, _ in
+        if str(el, kAXRoleAttribute as String) == "AXTable" {
+            var size = CGSize.zero
+            if let sv = axValue(el, kAXSizeAttribute as String) { AXValueGetValue(sv, .cgSize, &size) }
+            if size.width > bestW { bestW = size.width; table = el }
+        }
+        return true
+    }
+    guard let t = table else { print("no AXTable"); exit(3) }
+    var out: [(Int, String)] = []
+    walkAll(t, 1) { el, _ in
+        if str(el, kAXRoleAttribute as String) == "AXRow" {
+            var pos = CGPoint.zero
+            if let pv = axValue(el, kAXPositionAttribute as String) { AXValueGetValue(pv, .cgPoint, &pos) }
+            let cells = children(el)
+            let label = cells.first.map { str($0, kAXDescriptionAttribute as String) } ?? ""
+            out.append((i(pos.y), label.replacingOccurrences(of: "\n", with: " ")))
+        }
+        return true
+    }
+    for (n, r) in out.sorted(by: { $0.0 < $1.0 }).enumerated() {
+        print("\(n)\t\(r.0)\t\(r.1.prefix(60))")
+    }
+
+case "selectrow":
+    // selectrow <index>：写 AXSelected（等价点选 NSTableView 行）；print 结果 + 选中状态。
+    let idx = Int(args.count > 3 ? args[3] : "0") ?? 0
+    guard let w0 = windows().first else { print("no window"); exit(1) }
+    var table: AXUIElement?
+    walkAll(w0, 1) { el, _ in
+        if table == nil, str(el, kAXRoleAttribute as String) == "AXTable" { table = el }
+        return true
+    }
+    guard let t = table else { print("no AXTable"); exit(3) }
+    var rowsE: [AXUIElement] = []
+    walkAll(t, 1) { el, _ in
+        if str(el, kAXRoleAttribute as String) == "AXRow" { rowsE.append(el) }
+        return true
+    }
+    guard idx < rowsE.count else { print("row out of range \(idx)/\(rowsE.count)"); exit(4) }
+    let row = rowsE[idx]
+    let r = AXUIElementSetAttributeValue(row, "AXSelected" as CFString, kCFBooleanTrue)
+    let sel = (attr(row, "AXSelected") as? Bool) ?? false
+    print("selectrow \(idx) result=\(r.rawValue) selected=\(sel)")
+
+case "focuswin":
+    // focuswin：把窗口设为 AXMain/AXFocused（不激活 App），再配合 clickpid 测 NSTable 点击。
+    guard let w0 = windows().first else { print("no window"); exit(1) }
+    let r1 = AXUIElementSetAttributeValue(w0, kAXMainAttribute as CFString, kCFBooleanTrue)
+    let r2 = AXUIElementSetAttributeValue(w0, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+    print("focuswin main=\(r1.rawValue) focused=\(r2.rawValue)")
+
+case "rightclickpid":
+    // rightclickpid <x> <y>：向 pid 定向右键（不移动系统光标），用于 NSTable 上下文菜单。
+    let rx = Double(args.count > 3 ? args[3] : "0") ?? 0
+    let ry = Double(args.count > 4 ? args[4] : "0") ?? 0
+    let pt = CGPoint(x: rx, y: ry)
+    for t in [CGEventType.rightMouseDown, .rightMouseUp] {
+        if let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: pt, mouseButton: .right) {
+            e.postToPid(pid)
+        }
+    }
+    print("rightclickpid at \(Int(rx)),\(Int(ry))")
+
+case "selecttable":
+    // selecttable <index>：对 AXTable 写 AXSelectedRows（NSTableView 支持），等价点选一行。
+    let idx2 = Int(args.count > 3 ? args[3] : "0") ?? 0
+    guard let w0 = windows().first else { print("no window"); exit(1) }
+    var table: AXUIElement?
+    walkAll(w0, 1) { el, _ in
+        if table == nil, str(el, kAXRoleAttribute as String) == "AXTable" { table = el }
+        return true
+    }
+    guard let t = table else { print("no AXTable"); exit(3) }
+    var rowsE2: [AXUIElement] = []
+    walkAll(t, 1) { el, _ in
+        if str(el, kAXRoleAttribute as String) == "AXRow" { rowsE2.append(el) }
+        return true
+    }
+    guard idx2 < rowsE2.count else { print("row out of range"); exit(4) }
+    let r2 = AXUIElementSetAttributeValue(t, "AXSelectedRows" as CFString, [rowsE2[idx2]] as CFArray)
+    print("selecttable \(idx2) result=\(r2.rawValue)")
+
+case "showmenu":
+    // showmenu <index>：对 NSTableView 行 perform AXShowMenu（右键菜单），print 结果。
+    let idx = Int(args.count > 3 ? args[3] : "0") ?? 0
+    guard let w0 = windows().first else { print("no window"); exit(1) }
+    var table: AXUIElement?
+    walkAll(w0, 1) { el, _ in
+        if table == nil, str(el, kAXRoleAttribute as String) == "AXTable" { table = el }
+        return true
+    }
+    guard let t = table else { print("no AXTable"); exit(3) }
+    var rowsE: [AXUIElement] = []
+    walkAll(t, 1) { el, _ in
+        if str(el, kAXRoleAttribute as String) == "AXRow" { rowsE.append(el) }
+        return true
+    }
+    guard idx < rowsE.count else { print("row out of range"); exit(4) }
+    let acts = actions(rowsE[idx])
+    var r = AXUIElementPerformAction(rowsE[idx], "AXShowMenu" as CFString)
+    var where_ = "row"
+    if r != .success, let cell = children(rowsE[idx]).first {
+        r = AXUIElementPerformAction(cell, "AXShowMenu" as CFString)
+        where_ = "cell"
+    }
+    print("showmenu \(idx) actions=\(acts) where=\(where_) result=\(r.rawValue)")
 
 case "scrollsteps":
     // scrollsteps [steps=200] [delayUs=5000]：对内容区 AXScrollBar 连续写 AXValue（0→1→0）。

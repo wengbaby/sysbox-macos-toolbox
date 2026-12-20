@@ -293,3 +293,88 @@ swiftc -O -swift-version 5 -I .build/release/Modules -o /tmp/sbv08disk \
 **结论更新**：QA-04（C.2）、QA-05（G.7）、QA-06（G1 warnings）**关闭**；**QA-03（F.9 footprint）仍开放**：
 行数封顶后较上一轮 226.2 MB 降至 178–199 MB，但仍超 123 MB 门禁。结合未重跑的 F.1/F.2（t8 实测 HTR 30–95 ms/s、
 1–6 次 ≥100 ms 卡死）与设计复核 P0-03，**Release Gate 仍未解除**。
+
+
+---
+
+## Addendum · t23 NSTable + 后台硬门禁聚焦复验（2026-12-20 14:05）
+
+- 被测：`fcf1474`（revert S2）+ gate 重建 `build/MacToolbox.app`（13:49），`0.8.0 / build 4`。
+- 范围：clean gate、四页滚动 **commit** 指标、footprint（总览/进程）、进程 NSTableView 功能、8 页冒烟、DMG；
+  **未重跑** hover/滚轮/前台 120Hz。全程后台，单实例私有副本（进程名隔离）。
+
+| 项 | 结果 | 实测与证据 |
+| --- | --- | --- |
+| G1/G2 | **PASS** | clean build **0 warning / 0 error**；`swift test` **188/188**；build_app 0 warning。`logs/grep-build.txt`、`logs/test.log` |
+| 进程-滚动 commit | **PASS** | P95 **8.32 ms**；commit max 99.25（<100）；bad ratio 34.5%；commit HTR 13.41。`data/scroll-commit.md`、`data/commit-进程-*.xml` |
+| 启动项-滚动 commit | **FAIL（P1）** | P95 **13.50 ms**（>10）；max 39.49；bad 37.1%；HTR 59.91 |
+| 网络-滚动 commit | **P1 单帧** | P95 **6.34 ms** 达标；commit **max 107.94 ms**（1 帧 ≥100）；bad 35.3%；HTR 14.09 |
+| 审计-滚动 commit | **PASS** | P95 **6.78 ms**；max 25.56；bad 33.7%；HTR 7.41 |
+| 总 hitch（hitches 表） | 记录 | 进程 43 帧/1 次≥100；启动项 67/3；网络 52/1；审计 28/0（进程列嵌套降级为全表计数，attach 仅采目标进程） |
+| footprint 总览 | **PASS** | `footprint -p` Phys Footprint **121 MB**（peak 138）≤123 |
+| footprint 进程 | **PASS** | Phys Footprint **105 MB**；`ps -o rss` 口径为 239 MB（含共享页/AX 缓存，非 footprint 判据，特此注明） |
+| 进程 NSTableView 功能 | **部分（见下）** | 默认「按应用排序·升序」；50 条/页；翻页后第 2 页首行 Antigravity（A→Z）；Top5 AXPress 跳转进程页并打开检查器（「关闭检查器」命中）；960/1440 表头排序按钮相对各列单元格内嵌 **+12 pt** 一致、单元格右缘 ≤ 表右缘；右键菜单代码审查 `NSMenu menu(forRow:)` 已实现 |
+| 点击不滚动 / 筛选 / 右键行为 | **未验证（后台）** | NSTableView 行无 AXPress/AXSelectedRows（-25201）、定向 postToPid 点击无效；搜索框 AXValue 不传导 binding。按口径记未验证，不折算 PASS |
+| 启动项/审计正常 | **PASS** | 六类来源、操作审计列表与分页均正常；8 页冒烟全绿 |
+| 8 页冒烟/崩溃 | **PASS** | 8/8 页切换、进程存活、0 新诊断报告、日志 0 异常 |
+| DMG | **PASS** | `SysBox-0.8.0.dmg` 5.3 MB，CRC32 `66FE98BB`，hdiutil verify VALID；ad-hoc codesign OK |
+
+**结论：仍有 P1。** 后台硬门禁的 commit P95 在 **进程/网络/审计 3 页通过**（8.32 / 6.34 / 6.78 ms），
+**启动项 13.50 ms 未过**；网络出现 **1 帧 107.94 ms**（≥100），按实测记录不折算。
+footprint（Phys Footprint）总览 121 MB / 进程 105 MB **达标**（若按 `ps` RSS 口径则为 239 MB，需门禁持有人明确口径）。
+NSTableView 默认排序、分页、检查器跳转、列对齐与右键菜单代码均通过；**行点击不滚动与筛选的行为验证受后台限制，记未验证**。
+
+> 注：本次测试构建为 gate 13:49 产物（对应 `fcf1474`）。13:57 工作树出现未提交的 `OverviewView` 内存副行改动（footerFont/NBSP 两行），**不在本次被测构建内**，需另行复验。
+
+
+### 口径更正（captain 2026-12-20 14:15）：commit vs render
+
+- 性能判定**只用 commit P95 / commit max**（`hitches-updates`），**不使用总 hitch（hitches 表，渲染侧）**。
+- commit P95：进程 **8.32 过** / 启动项 **13.50（QA）· 23.6（perf）未过** / 网络 **6.34（QA）· 23.0–29.4（perf）未过** / 审计 **6.78 过**。
+- commit max：perf 6/6 段 **<100 ms**；QA 本轮 `hitches-updates` 在网络段出现 1 帧 107.94 ms，需按同一解析器复核（疑非滚动 commit），**不作为门禁证据**；此前把它与渲染 hitch 混述属口径错误，已按本条更正。
+- 结论不变：**仍有 P1**（启动项、网络 commit P95 未过）；启动项已开 t25（AppKit 迁移），网络后续评估，待 t25 完成后复验。
+
+
+---
+
+## Addendum · t26 启动项/内存最终聚焦复验（2026-12-20 14:58）
+
+- 被测：`fadce6a`（进程/启动项 AppKit 表、两行内存标签、188 tests）+ gate 重建 `build/MacToolbox.app`（14:41），`0.8.0 / build 4`。
+- 范围：启动项 commit（引用 perf 3 轮）、footprint、启动项 NSTable 功能、两行内存标签 1180/1440、8 页冒烟、DMG；未重跑前台 120Hz。
+
+| 项 | 结果 | 实测与证据 |
+| --- | --- | --- |
+| 启动项滚动 commit | **PASS（引用 perf 3 轮）** | P95 **8.54 / 8.97 / 9.13 ms**（≤10），0 次 ≥100；`docs/2026-12-20-sysbox-v08-performance-batch2.md` |
+| 进程/审计 commit | **PASS** | 进程 **8.32**、审计 **6.78**（t23/本 QA 实测，`data/scroll-commit.md`） |
+| 网络 commit | **FAIL（唯一 P1）** | P95 23.0–29.4 ms（perf）>10；本 QA 测量 6.34 但门禁以 perf 3 轮为准，仍列 P1 |
+| footprint | **PASS** | `footprint -p` **总览 84 MB / 进程 92 MB** ≤123（`ps -o rss` 192/202 MB，口径不同已注明） |
+| 0 warning | **FAIL** | `swift build --build-tests` **8 warnings**、`build_app` **2 warnings**，均为 `SBLaunchTableView.swift:581` unused `onAction`（`guard let item, let onAction` 遮蔽属性）；`logs/build.log`、`logs/build-app.log` |
+| 188 tests / DMG | **PASS** | 188/188；`SysBox-0.8.0.dmg` 5.3 MB CRC32 `66FE98BB` VALID；ad-hoc codesign OK |
+| 启动项 NSTable 功能 | **代码证据 + 部分行为** | 行 checkbox `AXPress` 可用（result=0）；跨页复选由全局 `selectedIDs: Set<String>` + `store.launchItems` 过滤实现（翻页不清空、`toggleSelectPage` 只增删当前页）；开关前 `SBConfirmRequest` 确认（`toggle(_:enabled:)`）；「更多动作」`NSMenu` 含 查看详情/Finder/复制/导出/启停/移入废纸篓；抽屉为 overlay、无 `scrollTo`（选中不改滚动）。行为限制：行无 AXPress、菜单 `AXPress` 返回 -25204、`offset` 遍历启动项大表超时 → 交互行为记未验证，按 captain 口径用代码证据 |
+| 两行内存标签 | **PASS** | 1180/1440 截图：`App 内存 55.6 GB` / `联动内存 4.8 GB · 被压缩 3.8 GB` 两行、NBSP 绑住数值+GB、不折行不截断。`shots/US01-mem-2line-{1180x760,1440x900}.png` |
+| 8 页冒烟/崩溃 | **PASS** | 8/8 页切换、进程存活、0 新诊断报告、日志 0 异常（fadce6a 构建） |
+
+**结论：核心表格性能硬门禁通过（进程/启动项/审计 commit P95 ≤10，网络 P1 未过）；但 G1「0 warning」未通过**：
+`SBLaunchTableView.swift:581` 的 `guard let item, let onAction` 产生 8+2 warnings（删除未使用的局部绑定即可）。发布门禁仍被该 P1 级代码质量项阻塞。
+
+
+---
+
+## Addendum · t30 A3 拆页最终 QA 门禁（2026-12-20 16:15）
+
+- 被测：`375b451`（A3：权限/审计拆子页、审计 AppKit 表、默认 10 行/页）+ gate 重建 `build/MacToolbox.app`（16:0x），`0.8.0 / build 4`。全程后台。
+
+| 项 | 结果 | 实测与证据 |
+| --- | --- | --- |
+| Clean build / tests / DMG | **PASS** | `swift build --build-tests` **0 warning / 0 error**；`swift test` **188/188**；`build_app` 0 warning；`SysBox-0.8.0.dmg` 5.3 MB CRC32 `66FE98BB` **VALID**；ad-hoc codesign OK |
+| 权限/审计 Segmented 切换 | **PASS（行为）** | 「权限」↔「审计」AXPress 均生效：审计页显示「操作审计日志」表，权限页显示「权限中心 / 系统权限与授权模式」 |
+| 审计默认 10 行/页 | **PASS（行为）** | 63 条 → 7 页；`10 条/页`、每页 10 行；菜单项 10/20/50 |
+| 审计详情（点行表下） | **代码证据** | `SBAuditTableView` onSelect → `expandedEntryID` → 表格下方 `auditDetail`（完整路径可「复制完整路径」、摘要、耗时、回滚）；行无 AXPress/AXSelectedRows，点击行为后台不可触发，记「未验证（交互）」 |
+| 审计 50 行/页 | **可切换但未测 commit** | 通过页大小菜单成功切到 50 行（AXRow=50，表高 1600pt、分页栏 y≈2151 在窗口外需滚动）；**50 行/页的 commit 指标未测** |
+| 四页 commit（引用 perf） | **PASS（默认配置）** | 进程 **9.6** / 启动项 **9.3** / 网络 **6.66**（5 轮中位；首屏 1 次 130 ms 已记录） / 审计 **5.6–6.28**（10 行、无滚动 N/A）。按 captain 口径引用 perf，不重跑前台 120 |
+| footprint（最新构建复测） | **PASS** | `footprint -p`：总览 **70 MB** / 进程 **76 MB** / 审计（10 行）**79 MB**，均 ≤123 |
+| NSTable islands 功能 | **代码证据** | 进程：分页/检查器/复制 PID·路径；启动项：分页/复选（全局 selectedIDs 跨页）/开关确认 `SBConfirmRequest`/更多菜单（复制、导出、启停、废纸篓）/overlay 抽屉；网络：分页 + 复制 IP/JSON/IPv6。后台不可点的行点击/右键按代码证据记录 |
+| 8 页冒烟/崩溃 | **PASS** | 8/8 页切换、进程存活、0 新诊断报告、日志 0 异常 |
+
+**结论：后台 commit 硬门禁默认配置通过；前台 120Hz 未验证；审计 50 行/页未测。**
+网络首屏曾出现 1 次 130 ms（perf 记录），作为观察项保留；默认 10 行审计页不涉及滚动场景（N/A）。

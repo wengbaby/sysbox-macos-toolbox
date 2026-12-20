@@ -1,0 +1,14 @@
+tag: T27-overview-1180x760
+file: docs/qa/v08/shots/T27-overview-1180x760.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 14:33 (HEAD fadce6a)
+window_requested: 1180x760
+capture_pixels: 1180x760
+scale: 1x
+page_state: memory-two-line
+sidebar: expanded
+mode: live
+os: 26.5.2 arm64
+sha256: dd133dd314841d90fd7414dafcdee7809cd26ba346e7c142527e1405234244e1
+captured_at: 2026-12-20 14:46:55 CST
+source: t27 design review 自采（open -g -n 独立实例 + AXPress + screencapture -l；未激活前台、未移动光标）

@@ -1,0 +1,14 @@
+tag: T31-access-permissions-960x700
+file: docs/qa/v08/shots/T31-access-permissions-960x700.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 16:02 (HEAD 375b451)
+window_requested: 960x700
+capture_pixels: 960x700
+scale: 1x
+page_state: access-permissions
+sidebar: expanded
+mode: live
+os: 26.5.2 arm64
+sha256: 7263be036d80e22faf0fbc4a5c37c864ab3f96a3591916e8c40e81305c9563b2
+captured_at: 2026-12-20 16:17:30 CST
+source: t31 design review 自采（open -g -n 独立实例 + AXPress + screencapture -l；未激活前台、未移动光标）

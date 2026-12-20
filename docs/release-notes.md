@@ -29,11 +29,13 @@
 
 ## 验证
 
-- `swift build`：0 warning
-- `swift test`：144/144
-- 最终 DMG：5,299,082 B，`hdiutil verify` CRC32 VALID；codesign valid
-- 性能：总览 2.57%、进程 4.26%；翻页 P95 1.0ms；后台无 WiFi XPC 阻塞
-- 设计：v0.8 设计复核 **未通过（P0=战略性能证据）**；QA **未通过（120Hz/footprint 门禁）**；功能/安全项已通过
+- `swift build`：0 warning；`swift test`：**188/188**
+- 最终 DMG：5.3 MB，`hdiutil verify` CRC32 VALID；codesign valid
+- 后台 commit 硬门禁（默认配置）：进程 **9.6ms** / 启动项 **9.3ms** / 网络 **6.66ms**（5 轮中位，首屏 1 次 130ms）/ 审计 **5.6–6.28ms**（10 行无滚动）；稳态 0 次 ≥100ms
+- footprint：总览 **84–121MB** / 进程 **92–105MB**（≤123MB）
+- 设计复核 **有条件通过（后台默认配置）**；QA **通过（后台默认配置）**
+- **前台 120Hz 未验证**：后台 active=false、遮挡 8–28%、约 60Hz 提交 cadence；切页 P50 159ms 为 P1
+- 审计 50 行/页滚动未测；网络「全部接口」重配置未复测
 
 ## 已知限制
 

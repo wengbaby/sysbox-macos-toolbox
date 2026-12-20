@@ -1,0 +1,14 @@
+tag: T24-overview-1180x760
+file: docs/qa/v08/shots/T24-overview-1180x760.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 13:46 (HEAD fcf1474; bundle mtime 13:46)
+window_requested: 1180x760
+capture_pixels: 1180x760
+scale: 1x
+page_state: memory-two-line
+sidebar: expanded
+mode: live
+os: 26.5.2 arm64
+sha256: e62f4b86413b3c9b4f922bb991c6b7110fc7f0387bc813102d85e8e169b9bc0e
+captured_at: 2026-12-20 13:54:31 CST
+source: t24 design review 自采（open -g -n 独立实例 + AXPress + screencapture -l；未激活前台、未移动光标）

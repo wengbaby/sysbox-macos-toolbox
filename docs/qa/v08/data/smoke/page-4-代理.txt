@@ -68,7 +68,7 @@
           AXTextField desc=«SOCKS Host» value=«127.0.0.1» [1550,963 150x15] actions=["AXShowMenu", "AXConfirm"]
           AXTextField desc=«Port» value=«10808» [1728,963 58x15] actions=["AXShowMenu", "AXConfirm"]
           AXImage desc=«已选择» id=«checkmark.circle.fill» [1541,995 11x11]
-          AXStaticText value=«端口 :10808 可达 · TCP 握手 1 ms» [1559,993 172x14]
+          AXStaticText value=«端口 :10808 可达 · TCP 握手 2 ms» [1559,993 174x14]
           AXButton desc=«HTTP» value=«已勾选» [1052,1005 59x16] actions=["AXPress"]
           AXButton desc=«HTTPS» value=«已勾选» [1127,1005 67x16] actions=["AXPress"]
           AXButton desc=«SOCKS» value=«已勾选» [1210,1005 68x16] actions=["AXPress"]

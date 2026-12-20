@@ -32,6 +32,8 @@
 | [docs/2026-12-20-sysbox-v07-ponytail-perf-review.md](docs/2026-12-20-sysbox-v07-ponytail-perf-review.md) | v0.7 列表卡顿 Ponytail 深度分析：Wi-Fi 同步 XPC 570ms→0、图标缓存 1.7GB→50MB、双触发/每键排序→后台+防抖、翻页 P95 1ms |
 | [docs/2026-12-19-sysbox-v07-prd.md](docs/2026-12-19-sysbox-v07-prd.md) | SysBox v0.7 PRD：统一 52pt 顶栏/去标题高亮、总览四卡等宽与系统 CPU、1440×900 响应式窗口、进程/启动项 50 条分页、Wi-Fi 卡片等高、侧栏 64pt 图标 rail、应用图标 |
 | [docs/2026-12-20-sysbox-v08-prd.md](docs/2026-12-20-sysbox-v08-prd.md) | SysBox v0.8 PRD（Gemini 详细版）：内存 App/Wired/Compressed 对齐活动监视器、进程点击不滚动、流量 hover、接口/审计分页、120Hz 门禁、代理响应式、命令面板禁滚轮、磁盘清理 v1、管理员助手状态中心、P2 清账 |
+| [docs/2026-12-20-sysbox-v08-performance-batch1.md](docs/2026-12-20-sysbox-v08-performance-batch1.md) | 120Hz Batch1 测量校准与 footprint 拆账：AppKit 岛前后、Commit 口径、AG/AX 占比 |
+| [docs/2026-12-20-sysbox-v08-performance-batch2.md](docs/2026-12-20-sysbox-v08-performance-batch2.md) | 120Hz Batch2/3 全过程：进程/启动项/网络/审计 AppKit 岛 Round、P95 9.6/9.3/6.66/5.6–6.28、footprint 84–121MB |
 | [docs/2026-12-20-sysbox-v08-ponytail-audit.md](docs/2026-12-20-sysbox-v08-ponytail-audit.md) | v0.8 两轮 Gemini ponytail-audit：UI P0（分页/DNS/跳转/图标/Toast）与 Core P0（WiFi 并发/AuditLogger symlink/HTTPS diff）修复；剩余 P1 与 120Hz 未达标 |
 | [docs/2026-12-20-sysbox-v08-acceptance.md](docs/2026-12-20-sysbox-v08-acceptance.md) | v0.8 验收矩阵与范围冻结：US-01–US-11 106 条判据、P2 清账、三条裁决（管理员仅状态中心/磁盘 4 类白名单/120Hz 4 页）、门禁 G1–G6 |
 | [docs/2026-12-19-sysbox-v07-acceptance.md](docs/2026-12-19-sysbox-v07-acceptance.md) | v0.7 验收矩阵与范围冻结：R1–R8 用户故事/判据/证据、窗口三档两态、断点 880/600、C1–C13 裁决 |

@@ -1,0 +1,14 @@
+tag: T31-access-permissions-1440x900
+file: docs/qa/v08/shots/T31-access-permissions-1440x900.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 16:02 (HEAD 375b451)
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: access-permissions
+sidebar: expanded
+mode: live
+os: 26.5.2 arm64
+sha256: 7491bd0a83cec02e3719c6ff431b00e22e9a8729c421c4c75da77af626ee902f
+captured_at: 2026-12-20 16:15:48 CST
+source: t31 design review 自采（open -g -n 独立实例 + AXPress + screencapture -l；未激活前台、未移动光标）

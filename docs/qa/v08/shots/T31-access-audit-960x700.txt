@@ -1,0 +1,14 @@
+tag: T31-access-audit-960x700
+file: docs/qa/v08/shots/T31-access-audit-960x700.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 16:02 (HEAD 375b451)
+window_requested: 960x700
+capture_pixels: 960x700
+scale: 1x
+page_state: access-audit
+sidebar: expanded
+mode: live
+os: 26.5.2 arm64
+sha256: e05253e78bf5df5d068cb1fc67813b715af3178134a6b34779d8c2e7b5554ac1
+captured_at: 2026-12-20 16:17:55 CST
+source: t31 design review 自采（open -g -n 独立实例 + AXPress + screencapture -l；未激活前台、未移动光标）

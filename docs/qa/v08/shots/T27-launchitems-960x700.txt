@@ -1,0 +1,14 @@
+tag: T27-launchitems-960x700
+file: docs/qa/v08/shots/T27-launchitems-960x700.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 14:33 (HEAD fadce6a)
+window_requested: 960x700
+capture_pixels: 960x700
+scale: 1x
+page_state: launch-nstable
+sidebar: expanded
+mode: live
+os: 26.5.2 arm64
+sha256: e844c939a08e42782db75e6ec1d9839ed60d9a3b6895b034b113e581f646748f
+captured_at: 2026-12-20 14:45:00 CST
+source: t27 design review 自采（open -g -n 独立实例 + AXPress + screencapture -l；未激活前台、未移动光标）

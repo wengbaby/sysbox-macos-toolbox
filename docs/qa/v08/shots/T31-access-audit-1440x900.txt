@@ -1,0 +1,14 @@
+tag: T31-access-audit-1440x900
+file: docs/qa/v08/shots/T31-access-audit-1440x900.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 16:02 (HEAD 375b451)
+window_requested: 1440x900
+capture_pixels: 1440x900
+scale: 1x
+page_state: access-audit
+sidebar: expanded
+mode: live
+os: 26.5.2 arm64
+sha256: 19ec1c29cdee1cea3e5b8a97ce6b5eaaa1bef704140b479e879266f38c77b954
+captured_at: 2026-12-20 16:16:40 CST
+source: t31 design review 自采（open -g -n 独立实例 + AXPress + screencapture -l；未激活前台、未移动光标）

@@ -1,0 +1,14 @@
+tag: T24-processes-960x700
+file: docs/qa/v08/shots/T24-processes-960x700.png
+version: 0.8.0 (build 4)
+build_time: 2026-12-20 13:46 (HEAD fcf1474; bundle mtime 13:46)
+window_requested: 960x700
+capture_pixels: 960x700
+scale: 1x
+page_state: nstable-no-selection
+sidebar: expanded
+mode: live
+os: 26.5.2 arm64
+sha256: fe9fc7206af3c7d8d856340de1b76d01bf4a34b85bc8d9a024ceae6397510419
+captured_at: 2026-12-20 13:54:31 CST
+source: t24 design review 自采（open -g -n 独立实例 + AXPress + screencapture -l；未激活前台、未移动光标）
