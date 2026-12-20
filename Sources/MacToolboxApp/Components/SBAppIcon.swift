@@ -25,6 +25,13 @@ final class SBAppIconStore {
     /// 同一包的同时请求共用一次读取：列表一屏里同一个 .app 会出现几十次（审计 P1）。
     private var inFlight: [String: Task<NSImage?, Never>] = [:]
 
+    /// 同步窥视缓存（NSTableView 单元格复用路径用）：命中即时返回，未命中返回 nil 并交给 `icon(for:)` 后台加载。
+    func cachedIcon(for bundlePath: String?) -> NSImage? {
+        guard let bundlePath, !bundlePath.isEmpty, let hit = cache[bundlePath] else { return nil }
+        touch(bundlePath)
+        return hit
+    }
+
     func icon(for bundlePath: String?) async -> NSImage? {
         guard let bundlePath, !bundlePath.isEmpty else { return nil }
         if let hit = cache[bundlePath] {

@@ -122,7 +122,7 @@ struct ProcessesView: View {
             return
         }
         pendingRevealPID = nil
-        // 外部跳转：先切到目标页，再由 ScrollViewReader 在下一帧定位（列表点击走不到这里）。
+        // 外部跳转：先切到目标页，再由 AppKit 表在下一帧 scrollRowToVisible（列表点击走不到这里）。
         pager.page = index / max(1, pager.pageSize) + 1
         reveal = RevealRequest(pid: revealPID)
     }
@@ -220,6 +220,15 @@ struct ProcessesView: View {
         }
         .onChange(of: app.searchFocusToken) { _, _ in focusSearchFlag = true }
         .onChange(of: app.pendingProcessPID) { _, _ in handlePendingPID() }
+        // AppKit 表消费完 reveal / flash 后复位（点击行不触发这两条）。
+        .onChange(of: reveal) { _, request in
+            guard request != nil else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { reveal = nil }
+        }
+        .onChange(of: highlightPID) { _, value in
+            guard value != nil else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { highlightPID = nil }
+        }
         .onChange(of: app.refreshToken) { _, _ in
             sbRun {
                 await store.refreshProcesses()
@@ -314,60 +323,29 @@ struct ProcessesView: View {
         VStack(spacing: 0) {
             headerRow
             Rectangle().fill(SBColor.border.strong).frame(height: 1)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        Color.clear.frame(height: 0).id(Self.tableTopID)
-                        ForEach(Array(pageRows.enumerated()), id: \.element.id) { index, sample in
-                            ProcessRow(
-                                sample: sample,
-                                isSelected: selectedPID == sample.pid,
-                                isSuspended: store.suspendedPIDs.contains(sample.pid),
-                                networkRate: networkRate(for: sample.pid),
-                                networkAvailable: store.perProcessNetwork.isAvailable,
-                                highlighted: highlightPID == sample.pid,
-                                showsDivider: index < pageRows.count - 1,
-                                wide: wideColumns,
-                                cpuBasis: store.cpuBasis,
-                                logicalCPUCount: store.logicalCPUCount
-                            ) {
-                                select(sample, showInspector: true)
-                            }
-                            .id(sample.pid)
-                            // 翻页打点结束点：新页首行入场（空页见 emptyState）。
-                            .onAppear { if index == 0 { SBPagerSignpost.pageChangeEnd() } }
-                        }
-                        if pageRows.isEmpty {
-                            emptyState
-                                .onAppear { SBPagerSignpost.pageChangeEnd() }
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-                .onChange(of: scrollTopToken) { _, _ in
-                    // 搜索 / 筛选 / 排序 / 翻页后回到表格顶部；瞬切不带动画（回顶动画是掉帧源）。
-                    proxy.scrollTo(Self.tableTopID, anchor: .top)
-                }
-                // 只有外部跳转（命令面板 / 总览 Top 5 / 回到本页）才动滚动位置；点击行只改选中态（A.1）。
-                .onChange(of: reveal) { _, request in
-                    guard let request else { return }
-                    // 目标行可能刚随翻页挂载，等新页完成一次布局后再定位。
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
-                            proxy.scrollTo(request.pid, anchor: .center)
-                        }
-                        reveal = nil
-                    }
-                }
-                .onChange(of: highlightPID) { _, newValue in
-                    guard newValue != nil else { return }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { highlightPID = nil }
-                }
-                .onAppear {
-                    // 轻量滚动位置恢复：回到本页时定位上次选中行（不引入常驻页面或全局滚动监听）。
-                    guard let pid = selectedPID else { return }
-                    reveal = RevealRequest(pid: pid)
-                }
+            if pageRows.isEmpty {
+                emptyState
+                    .frame(maxWidth: .infinity)
+                    .onAppear { SBPagerSignpost.pageChangeEnd() }
+            } else {
+                // AppKit 岛（t21 原型）：NSTableView 只负责行渲染 / 点击选中 / 右键菜单；
+                // 排序、分页、筛选、检查器仍由本页 rows + selectedPID 驱动（点击不滚动）。
+                SBDataTableView(
+                    rows: tableRows(pageRows),
+                    wide: wideColumns,
+                    selectedID: selectedPID,
+                    revealID: reveal?.pid,
+                    flashID: highlightPID,
+                    scrollTopToken: scrollTopToken,
+                    onWidthChange: { width in tableWidth = width },
+                    containerWidth: tableWidth,
+                    onSelect: { pid in
+                        guard let sample = pageRows.first(where: { $0.pid == pid }) else { return }
+                        select(sample, showInspector: true)
+                    },
+                    onMenuAction: handleTableMenu
+                )
+                .onAppear { SBPagerSignpost.pageChangeEnd() }
             }
             if rows.isEmpty {
                 Rectangle().fill(SBColor.border.hairline).frame(height: 1)
@@ -795,6 +773,64 @@ struct ProcessesView: View {
 
     // MARK: - 动作
 
+    // MARK: - AppKit 表数据
+
+    /// SwiftUI → AppKit 的行快照：所有文案在这里算好，单元格只负责画（排序/分页仍由 rows 驱动）。
+    private func tableRows(_ pageRows: [ProcessSample]) -> [SBDataTableRow] {
+        pageRows.map { sample in
+            let cpu = sample.cpuPercent(basis: store.cpuBasis, logicalCPUCount: store.logicalCPUCount)
+            let rate = networkRate(for: sample.pid)
+            let networkText: String? = store.perProcessNetwork.isAvailable
+                ? rate.map { "↓\(SBFormat.rate($0.bytesInPerSecond)) ↑\(SBFormat.rate($0.bytesOutPerSecond))" }
+                : nil
+            return SBDataTableRow(
+                id: sample.pid,
+                appBundlePath: sample.appBundlePath,
+                appName: sample.appDisplayName,
+                name: sample.name,
+                symbol: sbProcessSymbol(for: sample.name, hasBundle: sample.appBundlePath != nil),
+                pidText: "\(sample.pid)",
+                cpuPercent: cpu,
+                cpuText: SBFormat.percent(cpu),
+                memoryText: SBFormat.bytes(Double(sample.memoryBytes)),
+                archText: sample.architectureSummary,
+                archTint: sample.isTranslated ? .warning : (sample.architecture == .unknown ? .tertiary : .secondary),
+                networkText: networkText,
+                networkTint: .primary,
+                userText: sample.user,
+                isProtected: sample.isProtected,
+                isSuspended: store.suspendedPIDs.contains(sample.pid),
+                appTip: "应用：\(sample.appDisplayName)\n可执行：\(sample.name)",
+                nameTip: sample.isProtected ? (sample.protectionReason ?? "受系统保护") : nil,
+                archTip: sample.isTranslated ? "在 Apple Silicon 上以 Rosetta 2 翻译运行（x86_64）" : "进程实际运行架构：\(sample.architecture.displayName)",
+                networkTip: store.perProcessNetwork.isAvailable
+                    ? (rate == nil ? "该进程暂无可见网络吞吐数据（不显示为 0）" : nil)
+                    : "每进程网速不可用（见二级头状态提示）",
+                userTip: sample.user,
+                executablePath: sample.commandPath.isEmpty ? nil : sample.commandPath
+            )
+        }
+    }
+
+    /// 右键菜单：只读动作 + 打开检查器；终止/挂起等破坏性动作仍走检查器（保持单一入口）。
+    private func handleTableMenu(_ action: SBDataTableMenuAction, pid: Int32) {
+        guard let sample = store.processes.first(where: { $0.pid == pid })
+                ?? pageRows.first(where: { $0.pid == pid }) else { return }
+        switch action {
+        case .details:
+            select(sample, showInspector: true)
+        case .copyPID:
+            sbCopyToPasteboard("\(pid)")
+            toasts.show(kind: .info, title: "已复制 PID", message: "\(pid)", mergeKey: "copy-pid")
+        case .copyName:
+            sbCopyToPasteboard(sample.name)
+            toasts.show(kind: .info, title: "已复制进程名", message: sample.name, mergeKey: "copy-process-name")
+        case .revealInFinder:
+            guard !sample.commandPath.isEmpty else { return }
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: sample.commandPath)])
+        }
+    }
+
     private func select(_ sample: ProcessSample, showInspector: Bool) {
         selectedPID = sample.pid
         lastSelectedSnapshot = sample
@@ -910,6 +946,7 @@ private struct ProcessTableWidthKey: PreferenceKey {
 
 // MARK: - 进程行
 
+/// 旧 SwiftUI 行渲染器：AppKit 岛（SBDataTableView）替换期保留作回退基准，验收通过后删除。
 struct ProcessRow: View {
     let sample: ProcessSample
     let isSelected: Bool
