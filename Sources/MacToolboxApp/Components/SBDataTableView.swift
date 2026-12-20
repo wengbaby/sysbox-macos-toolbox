@@ -70,6 +70,8 @@ struct SBDataTableView: NSViewRepresentable {
     var onMenuAction: (SBDataTableMenuAction, Int32) -> Void
 
     static let rowHeight: CGFloat = 32
+    /// 跨页面重建保留同一张 NSTableView：切回进程页不再重新创建列/行视图（只 reload 一次）。
+    private static var cachedTable: SBAppKitTableView?
 
     // 列宽与 SwiftUI 表头一一对应（表头仍在 SwiftUI 侧渲染）。
     static let appWidth: CGFloat = 156
@@ -95,7 +97,10 @@ struct SBDataTableView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSScrollView {
         let coordinator = context.coordinator
-        let table = SBAppKitTableView()
+        let isReused = Self.cachedTable != nil
+        let table = Self.cachedTable ?? SBAppKitTableView()
+        Self.cachedTable = table
+        table.removeFromSuperview()
         table.headerView = nil
         table.rowHeight = Self.rowHeight
         table.intercellSpacing = .zero
@@ -115,7 +120,9 @@ struct SBDataTableView: NSViewRepresentable {
         table.setAccessibilityLabel(accessibilityLabel)
         table.setAccessibilityRole(.table)
 
-        for column in Self.makeColumns() { table.addTableColumn(column) }
+        if !isReused {
+            for column in Self.makeColumns() { table.addTableColumn(column) }
+        }
 
         let scroll = SBAppKitTableScrollView()
         scroll.documentView = table
@@ -315,7 +322,10 @@ struct SBDataTableView: NSViewRepresentable {
             suppressSelectionCallback = true
             table.selectRowIndexes(IndexSet(integer: target), byExtendingSelection: false)
             suppressSelectionCallback = false
-            table.reloadData(forRowIndexes: IndexSet(integersIn: 0..<rows.count), columnIndexes: IndexSet(integer: 1))
+            // 选中态只影响旧行/新行的名称列（chevron），不要为一次点击重载 50 行。
+            var changed = IndexSet(integer: target)
+            if current >= 0 { changed.insert(current) }
+            table.reloadData(forRowIndexes: changed, columnIndexes: IndexSet(integer: 1))
         }
 
         /// 弹性名称列 = 容器宽度 − 固定列之和；只在这里改宽度（SwiftUI update 阶段，非布局期）。
