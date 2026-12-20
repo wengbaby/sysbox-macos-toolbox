@@ -585,6 +585,9 @@ class SBDataTableCell: NSTableCellView {
 final class SBAppCell: SBDataTableCell {
     private let icon = NSImageView()
     private let label = NSTextField(labelWithString: "")
+    private var lastAppName = ""
+    private var lastSymbol: String?
+    private var lastBundlePath: String?
 
     override func setup() {
         icon.translatesAutoresizingMaskIntoConstraints = false
@@ -608,18 +611,27 @@ final class SBAppCell: SBDataTableCell {
     }
 
     func configure(item: SBDataTableRow, isSelected: Bool, requestIcon: @escaping (String, Int) -> Void) {
-        label.stringValue = item.appName
-        label.font = .systemFont(ofSize: 13)
-        label.textColor = SBTableTheme.textSecondary
-        toolTip = item.appTip
-        setAccessibilityLabel(item.appTip ?? item.appName)
+        if item.appName != lastAppName {
+            lastAppName = item.appName
+            label.stringValue = item.appName
+            label.font = .systemFont(ofSize: 13)
+            label.textColor = SBTableTheme.textSecondary
+            toolTip = item.appTip
+            setAccessibilityLabel(item.appTip ?? item.appName)
+        }
 
         if let path = item.appBundlePath, let cached = SBAppIconStore.shared.cachedIcon(for: path) {
-            icon.image = cached
-            icon.contentTintColor = nil
+            if lastBundlePath != path || lastSymbol != nil {
+                lastBundlePath = path; lastSymbol = nil
+                icon.image = cached
+                icon.contentTintColor = nil
+            }
         } else {
-            icon.image = Self.symbolImage(item.symbol)
-            icon.contentTintColor = SBTableTheme.textSecondary
+            if lastSymbol != item.symbol || lastBundlePath != item.appBundlePath {
+                lastSymbol = item.symbol; lastBundlePath = item.appBundlePath
+                icon.image = Self.symbolImage(item.symbol)
+                icon.contentTintColor = SBTableTheme.textSecondary
+            }
             if let path = item.appBundlePath, let row = hostingTableView()?.row(for: self), row >= 0 {
                 requestIcon(path, row)
             }
@@ -639,6 +651,10 @@ final class SBNameCell: SBDataTableCell {
     private let label = NSTextField(labelWithString: "")
     private let suspended = NSTextField(labelWithString: "已挂起")
     private var suspendedWidth: NSLayoutConstraint!
+    private var lastItemName = ""
+    private var lastProtected = false
+    private var lastSuspended = false
+    private var lastSelected = false
 
     override func setup() {
         // 选中胶囊占位（行视图绘制 3 pt；这里留出 3+6 的间距）
@@ -673,17 +689,27 @@ final class SBNameCell: SBDataTableCell {
     }
 
     func configure(item: SBDataTableRow, isSelected: Bool) {
-        label.stringValue = item.name
-        label.font = .systemFont(ofSize: 13, weight: isSelected ? .semibold : .regular)
-        label.textColor = SBTableTheme.textPrimary
-        lock.image = item.isProtected ? SBAppCell.symbolImage("lock.fill") : nil
-        lock.contentTintColor = SBTableTheme.textTertiary
-        suspended.isHidden = !item.isSuspended
-        suspendedWidth.constant = item.isSuspended ? 44 : 0
-        suspended.alignment = .center
-        suspended.backgroundColor = NSColor(SBColor.status.info.bg)
-        toolTip = item.nameTip
-        setAccessibilityLabel(item.nameTip ?? item.name)
+        if item.name != lastItemName || isSelected != lastSelected {
+            lastItemName = item.name
+            lastSelected = isSelected
+            label.stringValue = item.name
+            label.font = .systemFont(ofSize: 13, weight: isSelected ? .semibold : .regular)
+            label.textColor = SBTableTheme.textPrimary
+            toolTip = item.nameTip
+            setAccessibilityLabel(item.nameTip ?? item.name)
+        }
+        if item.isProtected != lastProtected {
+            lastProtected = item.isProtected
+            lock.image = item.isProtected ? SBAppCell.symbolImage("lock.fill") : nil
+            lock.contentTintColor = SBTableTheme.textTertiary
+        }
+        if item.isSuspended != lastSuspended {
+            lastSuspended = item.isSuspended
+            suspended.isHidden = !item.isSuspended
+            suspendedWidth.constant = item.isSuspended ? 44 : 0
+            suspended.alignment = .center
+            suspended.backgroundColor = NSColor(SBColor.status.info.bg)
+        }
     }
 }
 
@@ -692,6 +718,10 @@ final class SBNameCell: SBDataTableCell {
 final class SBTextCell: SBDataTableCell {
     private let label = NSTextField(labelWithString: "")
     private var leading: NSLayoutConstraint!
+    private var lastText = ""
+    private var lastTint: SBDataTableTint?
+    private var lastAlignment: NSTextAlignment?
+    private var lastTip: String?
 
     override func setup() {
         label.lineBreakMode = .byTruncatingTail
@@ -708,13 +738,22 @@ final class SBTextCell: SBDataTableCell {
 
     func configure(text: String, font: NSFont, color: SBDataTableTint, alignment: NSTextAlignment,
                    tip: String?, leadingInset: CGFloat = 0) {
-        label.stringValue = text
-        label.font = font
-        label.textColor = SBTableTheme.color(color)
-        label.alignment = alignment
-        leading.constant = leadingInset
-        toolTip = tip
-        setAccessibilityLabel(tip ?? text)
+        if text != lastText {
+            lastText = text
+            label.stringValue = text
+            setAccessibilityLabel(tip ?? text)
+        }
+        if color != lastTint || alignment != lastAlignment {
+            lastTint = color; lastAlignment = alignment
+            label.font = font
+            label.textColor = SBTableTheme.color(color)
+            label.alignment = alignment
+        }
+        if tip != lastTip {
+            lastTip = tip
+            toolTip = tip
+        }
+        if leading.constant != leadingInset { leading.constant = leadingInset }
     }
 }
 
@@ -743,10 +782,14 @@ final class SBCPUxCell: SBDataTableCell {
         ])
     }
 
+    private var lastText = ""
     func configure(percent: Double, text: String) {
         bar.fraction = CGFloat(min(1, max(0, percent / 100)))
-        label.stringValue = text
-        setAccessibilityLabel("CPU \(text)")
+        if text != lastText {
+            lastText = text
+            label.stringValue = text
+            setAccessibilityLabel("CPU \(text)")
+        }
     }
 }
 
