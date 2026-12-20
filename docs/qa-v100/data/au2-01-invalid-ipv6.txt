@@ -1,0 +1,12 @@
+# AU2-01.8 非法 IPv6 接受面（HEAD 25470fe, 0.9.1/Build 8 + F1 修复）
+# 命令: /tmp/sysbox-qa-fe80 独立 SwiftPM 包依赖本包，调用 InputValidator.isValidIPv6 / isValidDiagnosticTarget
+input\tisValidIPv6\tisValidDiagnosticTarget\tacceptance-expect
+:::1\tfalse\tfalse\treject  ✔
+2001:db8::1/64\tfalse\tfalse\treject  ✔
+fe80::1%en0\tfalse\tfalse\treject  ✔（修复前为 true，已按 ACC 拒绝）
+::1%lo0\tfalse\tfalse\treject  ✔（同族一并拒绝）
+fe80::1\ttrue\ttrue\tallow（无 scope 的 link-local 字面量仍放行）
+::1\ttrue\ttrue\tallow
+
+# 结论: 三段非法输入 Core 全部拒绝；ping6 不会被调度（探针 received=0/loss=100，且校验先于执行）。
+# 说明: isValidIPv6 新增 `%' 拒绝；isValidIPAddress/isValidHost/isValidDiagnosticTarget 同源生效。

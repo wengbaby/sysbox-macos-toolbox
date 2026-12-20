@@ -1,0 +1,9 @@
+# AU2-03 Core 证据（source: swift test, HEAD 21e2854）
+testRefreshNetworkRunsOneNetstatGroup -> netstat 计数断言 = 2（基线 4）；0.056 s
+testConnectivityChecksRunConcurrently -> 墙钟 0.846 s ≤1.8 s；ping∩dig / ping∩https / dig∩https 重叠；顺序 gateway→publicDNS→https
+testCancelConnectivityChecksResetsStateAndDropsLateResults -> isTestingConnectivity 立即 false；迟到结果 0 回填
+testCancelDoesNotTouchOtherNetworkState -> routes/networkLoaded 不变
+testTaskCancellationTerminatesChildProcess -> /bin/sleep 30 + cancel 0.210 s 返回
+
+# 全仓相邻重复（refreshNetwork → refreshRoutes）= 0（NetworkView ×2、RootView ×1 已删；NetworkRoutesConnections 2 处自有调用保留）
+# 新增诊断路径 Task.sleep/usleep = 0（生产代码）

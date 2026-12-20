@@ -1,0 +1,12 @@
+# t3（senior-developer）AU2-03 UI 证据清单（QA 复核 AX 内容与代码标识一致）
+063cb4c3dc2bee8f6043f832b33bf2ce7289d65cb351621111c4b844572bcfc8  docs/qa-v100/au2-03-t3/01-diag-idle.png
+b41f653bc268e9a066ddd132b277564272c43f67a1cda16f442569d46049a377  docs/qa-v100/au2-03-t3/09b-ping-running.png
+1e17edb9674c0799a87bb473c84278368fd7b5e33791f345746e6212f8fe25b6  docs/qa-v100/au2-03-t3/10b-ping-cancelled.png
+0735e4d47c7625ab27c27d099249965622f9fd768ee1c50c09e6a1fdda82727e  docs/qa-v100/au2-03-t3/12-page-switch-return.png
+7176df32e9b7224d03a29e4461b4115a8fd144de8d1b84f76570215d79c673ca  docs/qa-v100/au2-03-t3/f02-conn-running.png
+7176df32e9b7224d03a29e4461b4115a8fd144de8d1b84f76570215d79c673ca  docs/qa-v100/au2-03-t3/f03-conn-cancelled.png
+429e784f798bb53eb6b972ee3fe7307aaa3286340f40819797f59e770c99f379  docs/qa-v100/au2-03-t3/09b-ping-running.ax
+7c1a410ab36f2bb07522b94b37fe1a729271fc657855c66ffa6c12ed3f889f2a  docs/qa-v100/au2-03-t3/10b-ping-cancelled.ax
+16d3796f03a916be5120f282dc335f3e524aecd24134c78c5fc2d96dfd65639f  docs/qa-v100/au2-03-t3/12-page-switch-return.ax
+34f3141a413da5b34e204e21a8400cb803769f0c6b30c80342bd71380025abbc  docs/qa-v100/au2-03-t3/f02-conn-running.ax
+113ff33f8bd5b17357a8536fa19431b72a4be2f75a11ae8d83f3c693e23cd55a  docs/qa-v100/au2-03-t3/f03-conn-cancelled.ax

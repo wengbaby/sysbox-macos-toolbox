@@ -1,0 +1,9 @@
+# AU2-04 只读核对（归属 captain，非 QA 判决） @ 2026-12-21 06:38:43 HEAD=25470fe
+git ls-files | grep -cE '\.(pyc|dmg)$' = 0   (AU2-04.1 期望 0)
+git ls-files docs/qa-v081/logs docs/qa-v082/logs docs/qa-v090/logs | wc -l = 0   (AU2-04.2 期望 0)
+git ls-files 'docs/qa-v090/data/compare-*' | wc -l = 80   (AU2-04.3 期望 0)
+  ↳ 例: docs/qa-v090/data/compare-20261221-010358/Wi-Fi.after.norm
+最近一次触及该路径的提交: 0841a14 refactor(app): finish v0.9.0 view split under 400 lines
+.gitignore 7 条规则: OK OK OK OK OK OK OK 
+du -sh .git = 170M（只记录，不设瘦身目标）
+qa-v090-report.md:10 = - 基线：v0.8.2 / Build 6 / `be8c1bb`（拆分前；AX/截图基线本地留存于 `docs/qa-v090/baseline/`，按 AU2-04 不入库）

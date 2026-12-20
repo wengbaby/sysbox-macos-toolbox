@@ -1,0 +1,18 @@
+SysBox v1.0.0 Batch1 门禁 @ 20261221-063822
+head=25470fe 基线commit=054f71a 基线测试=260 新增测试门槛≥22
+版本=0.9.1 构建=8
+git 脏文件数=14（AU2-04 归 captain，QA 只读核对）
+loadavg= 11.10 11.10 12.33 
+G1d DMG dist/SysBox-0.9.1.dmg size=5.4M w=0 -> PASS
+AU2-04.8 DMG 后 git 脏文件数=14
+G1 release(exit=0 w=0 e=0) tests(exit=0 w=0 e=0) app=PASS dmg=PASS -> PASS
+G2 exit=0 total=289 failures=0 新增V100用例=29 门槛(≥260 且新增≥22) -> PASS 	 Executed 289 tests, with 0 failures (0 unexpected) in 18.726 (18.764) seconds
+G4a NR-01 probe -> PASS NR01 PROBE: PASS=45 FAIL=0
+G4b AU2-01.7 ping6 ::1 -> PASS PING6 PROBE: PASS=16 FAIL=0
+IPv6 ::1 -> transmitted=2 received=2 loss=0.0 avg=Optional(0.209) min=Optional(0.096) max=Optional(0.322) stddev=Optional(0.113)
+IPv4 127.0.0.1 -> transmitted=2 received=2 loss=0.0 avg=Optional(0.084)
+G4c sleep30 残留=0 osascript 进程=3（探针期采样，非断言）
+G5 static -> PASS
+G6 20 轮（每轮含用例内 20 次重复）-> PASS
+----------------------------------------
+RESULT: G1=PASS G2=PASS G4a=PASS G4b=PASS G5=PASS G6=PASS

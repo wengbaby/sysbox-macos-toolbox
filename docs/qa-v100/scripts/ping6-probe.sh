@@ -83,6 +83,13 @@ let pFallback = PingOutputParser.parse(output: """
 """, target: "1.2.3.4")
 check(pFallback.transmitted == 2 && pFallback.received == 2 && pFallback.packetLossPercent == 0, "AU2-01.5 无统计行回包兜底未回归")
 
+// AU2-01.8：三段非法 IPv6 文本必须被 Core 拒绝（UI 用同一 isValidDiagnosticTarget 判定）。
+for bad in [":::1", "2001:db8::1/64", "fe80::1%en0"] {
+    check(!InputValidator.isValidDiagnosticTarget(bad), "AU2-01.8 Core 拒绝非法 IPv6: \(bad)")
+    let r = await service.ping(bad, count: 1)
+    check(r.received == 0 && r.packetLossPercent == 100, "AU2-01.8 非法目标零回包: \(bad)")
+}
+
 print("")
 print("PING6 PROBE: PASS=\(pass) FAIL=\(fail)")
 exit(fail == 0 ? 0 : 1)

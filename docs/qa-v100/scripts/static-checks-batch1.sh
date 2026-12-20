@@ -83,7 +83,7 @@ if printf '%s' "$CONN" | grep -q 'isTestingConnectivity'; then ok "AU2-03.9 连�
 if grep -q '取消' "$DIAGVIEW"; then ok "AU2-03.5/.7 诊断页存在取消入口"; else no "AU2-03.5/.7 取消入口"; fi
 if grep -qE '\.cancel\(\)' "$DIAGVIEW"; then ok "AU2-03.5 取消调用 Task.cancel()"; else no "AU2-03.5 Task.cancel()"; fi
 if grep -qE 'isCancelled' "$DIAGVIEW"; then ok "AU2-03.6 迟到结果按 isCancelled 丢弃"; else no "AU2-03.6 isCancelled 丢弃"; fi
-SLEEPS="$(git -C "$ROOT" diff -U0 -- "$DIAGVIEW" "$NETVIEW" "$ACTIONS" "$STORE" | grep -E '^\+' | grep -E 'Task\.sleep|usleep' || true)"
+SLEEPS="$(git -C "$ROOT" diff -U0 "$BASELINE" -- "$DIAGVIEW" "$NETVIEW" "$ACTIONS" "$STORE" | grep -E '^\+' | grep -E 'Task\.sleep|usleep' || true)"
 if [[ -z "$SLEEPS" ]]; then ok "AU2-03.10 新增诊断路径无 Task.sleep/usleep"; else no "AU2-03.10 新增 sleep" "$(echo "$SLEEPS" | head -3)"; fi
 if grep -q 'refreshRoutes()' "$ROUTESVIEW"; then ok "AU2-03 路由页自有 refreshRoutes 保留" "$(grep -c 'refreshRoutes()' "$ROUTESVIEW")"; else no "AU2-03 路由页自有 refreshRoutes 被误删"; fi
 

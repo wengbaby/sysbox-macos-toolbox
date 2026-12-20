@@ -110,7 +110,7 @@ grep -E '^FAIL' "$LOG/static.log" >> "$LOG/gate-summary.txt" || true
   echo; echo '$ grep -n "refreshRoutes()" Sources/MacToolboxApp/Features/Network/NetworkView.swift Sources/MacToolboxApp/Shell/RootView.swift'
   grep -n 'refreshRoutes()' Sources/MacToolboxApp/Features/Network/NetworkView.swift Sources/MacToolboxApp/Shell/RootView.swift || echo '(无命中)'
   echo; echo '$ git diff -U0 -- Sources/MacToolboxApp Sources/MacToolboxCore/State | grep "^+" | grep -E "Task\.sleep|usleep"'
-  git diff -U0 -- Sources/MacToolboxApp Sources/MacToolboxCore/State | grep '^+' | grep -E 'Task\.sleep|usleep' || echo '(无命中)'
+  git diff -U0 054f71a -- Sources/MacToolboxApp Sources/MacToolboxCore/State | grep '^+' | grep -E 'Task\.sleep|usleep' || echo '(无命中)'
   echo; echo '$ grep -n "case \(sh\|bash\|zsh\|osascript\)" Sources/MacToolboxCore/Core/SystemCommand.swift'
   sed -n '/public enum SystemTool/,/privilegedAllowed/p' Sources/MacToolboxCore/Core/SystemCommand.swift | grep -E 'case (sh|bash|zsh|osascript)' || echo '(无命中)'
 } > "$LOG/grep-batch1.txt" 2>&1
