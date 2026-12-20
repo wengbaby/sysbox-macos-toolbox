@@ -4,6 +4,12 @@ import SwiftUI
 import AppKit
 import MacToolboxCore
 
+private enum AccessTab: String, CaseIterable, Identifiable {
+    case permissions = "权限"
+    case audit = "审计"
+    var id: String { rawValue }
+}
+
 struct AccessAuditView: View {
     @EnvironmentObject private var store: ToolboxStore
     @Environment(SBToastCenter.self) private var toasts
@@ -25,6 +31,7 @@ struct AccessAuditView: View {
     @State private var isSelfChecking = false
     @State private var showHealthDetails = false
     @State private var showCapabilityTable = false
+    @State private var tab: AccessTab = .permissions
 
     private var moduleOptions: [String] {
         ["全部模块"] + Array(Set(store.auditEntries.map { sbDisplayModule($0.module) })).sorted()
@@ -63,8 +70,16 @@ struct AccessAuditView: View {
                 }
             }
             SBPageScroll(spacing: SBSpace.s4) {
-                permissionSection
-                auditSection
+                HStack {
+                    SBSegmentedTabs(options: AccessTab.allCases.map { SBSegmentedOption(id: $0, title: $0.rawValue) }, selection: $tab)
+                        .frame(width: 220)
+                    Spacer(minLength: 0)
+                }
+                if tab == .permissions {
+                    permissionSection
+                } else {
+                    auditSection
+                }
             }
         }
         .task {
