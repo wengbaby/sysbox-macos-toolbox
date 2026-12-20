@@ -1,0 +1,12 @@
+input=:::1
+  
+  BUTTON desc=«开始连通性测试» title=«» enabled=true actions=[AXPress]
+  ping_procs=0
+input=2001:db8::1/64
+  
+  BUTTON desc=«开始连通性测试» title=«» enabled=true actions=[AXPress]
+  ping_procs=0
+input=fe80::1%en0
+  
+  BUTTON desc=«开始连通性测试» title=«» enabled=true actions=[AXPress]
+  ping_procs=0
