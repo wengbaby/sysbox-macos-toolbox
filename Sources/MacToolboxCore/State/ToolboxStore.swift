@@ -89,6 +89,9 @@ public final class ToolboxStore: ObservableObject {
     private var latestProcesses: [ProcessSample] = []
     /// 滚动/缩放期间暂停全量进程发布，避免 2 s tick 撞帧；结束后补发最新快照。
     private var isProcessPublishingPaused = false
+    /// 滚动/缩放期间暂停吞吐/图表发布；结束补发最新样本（防止网络页 2s 图表撞帧）。
+    private var isThroughputPublishingPaused = false
+    private var pendingThroughput: ThroughputSample?
 
     /// 实时过滤 + 排序后的进程列表（供 SwiftUI Table 直接使用）。
     public var visibleProcesses: [ProcessSample] {
@@ -429,6 +432,16 @@ public final class ToolboxStore: ObservableObject {
         }
     }
 
+    /// 滚动/缩放期间冻结吞吐图；结束时补最后一个样本。
+    public func setThroughputPublishingPaused(_ paused: Bool) {
+        guard isThroughputPublishingPaused != paused else { return }
+        isThroughputPublishingPaused = paused
+        if !paused, let pending = pendingThroughput {
+            pendingThroughput = nil
+            applyThroughput(pending)
+        }
+    }
+
 
     /// Wi-Fi 页可见性驱动：隐藏时停止周期读取（CoreWLAN 同步 XPC 会拖慢整窗）。
     /// 进入页面立即补一次读数，避免最多 10 s 的陈旧窗口。
@@ -504,7 +517,12 @@ public final class ToolboxStore: ObservableObject {
         throughputRefreshInFlight = true
         defer { throughputRefreshInFlight = false }
         let counters = InterfaceCounterReader.read()
-        applyThroughput(throughputTracker.sample(counters: counters, at: Date()))
+        let sample = throughputTracker.sample(counters: counters, at: Date())
+        if isThroughputPublishingPaused {
+            pendingThroughput = sample
+        } else {
+            applyThroughput(sample)
+        }
     }
 
     public func refreshPerProcessNetwork() async {
