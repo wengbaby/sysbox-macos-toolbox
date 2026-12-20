@@ -87,6 +87,8 @@ public final class ToolboxStore: ObservableObject {
     /// 进程页可见时才发布完整 `processes` 数组，避免每 2 s 全量重发布触发 SwiftUI 布局风暴（D-01）。
     @Published public internal(set) var isProcessListPublishingEnabled: Bool = true
     private var latestProcesses: [ProcessSample] = []
+    /// 滚动/缩放期间暂停全量进程发布，避免 2 s tick 撞帧；结束后补发最新快照。
+    private var isProcessPublishingPaused = false
 
     /// 实时过滤 + 排序后的进程列表（供 SwiftUI Table 直接使用）。
     public var visibleProcesses: [ProcessSample] {
@@ -417,6 +419,16 @@ public final class ToolboxStore: ObservableObject {
             processes = latestProcesses
         }
     }
+    /// 滚动/窗口缩放期间暂存进程数组；结束后的下一帧补发，避免交互期整表重排。
+    public func setProcessPublishingPaused(_ paused: Bool) {
+        guard isProcessPublishingPaused != paused else { return }
+        isProcessPublishingPaused = paused
+        if !paused, isProcessListPublishingEnabled, !latestProcesses.isEmpty {
+            processes = latestProcesses
+            didPublishDuringTick = true
+        }
+    }
+
 
     /// Wi-Fi 页可见性驱动：隐藏时停止周期读取（CoreWLAN 同步 XPC 会拖慢整窗）。
     /// 进入页面立即补一次读数，避免最多 10 s 的陈旧窗口。
@@ -479,7 +491,7 @@ public final class ToolboxStore: ObservableObject {
         // 摘要按「可见切片」去重：采样时刻、0.1pp CPU、1MB 内存以内的抖动不再触发整树刷新。
         applyProcessSummary(ProcessSummary(samples: samples))
         // 进程页不可见时停止发布全量数组，避免 1010 行 @Published 触发整树重新布局。
-        if isProcessListPublishingEnabled {
+        if isProcessListPublishingEnabled && !isProcessPublishingPaused {
             processes = samples
             didPublishDuringTick = true
         }

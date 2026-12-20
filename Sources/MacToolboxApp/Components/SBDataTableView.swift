@@ -636,17 +636,14 @@ final class SBAppCell: SBDataTableCell {
 
 final class SBNameCell: SBDataTableCell {
     private let lock = NSImageView()
-    private let symbol = NSImageView()
     private let label = NSTextField(labelWithString: "")
     private let suspended = NSTextField(labelWithString: "已挂起")
     private var suspendedWidth: NSLayoutConstraint!
 
     override func setup() {
         // 选中胶囊占位（行视图绘制 3 pt；这里留出 3+6 的间距）
-        for view in [lock, symbol] as [NSImageView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            view.imageScaling = .scaleProportionallyUpOrDown
-        }
+        lock.translatesAutoresizingMaskIntoConstraints = false
+        lock.imageScaling = .scaleProportionallyUpOrDown
         label.lineBreakMode = .byTruncatingTail
         label.maximumNumberOfLines = 1
         label.translatesAutoresizingMaskIntoConstraints = false
@@ -658,7 +655,6 @@ final class SBNameCell: SBDataTableCell {
         suspended.wantsLayer = true
         suspended.layer?.cornerRadius = 4
         addSubview(lock)
-        addSubview(symbol)
         addSubview(label)
         addSubview(suspended)
         suspendedWidth = suspended.widthAnchor.constraint(equalToConstant: 0)
@@ -667,11 +663,7 @@ final class SBNameCell: SBDataTableCell {
             lock.centerYAnchor.constraint(equalTo: centerYAnchor),
             lock.widthAnchor.constraint(equalToConstant: 8),
             lock.heightAnchor.constraint(equalToConstant: 10),
-            symbol.leadingAnchor.constraint(equalTo: lock.trailingAnchor, constant: 4),
-            symbol.centerYAnchor.constraint(equalTo: centerYAnchor),
-            symbol.widthAnchor.constraint(equalToConstant: 18),
-            symbol.heightAnchor.constraint(equalToConstant: 18),
-            label.leadingAnchor.constraint(equalTo: symbol.trailingAnchor, constant: 6),
+            label.leadingAnchor.constraint(equalTo: lock.trailingAnchor, constant: 6),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
             suspended.leadingAnchor.constraint(equalTo: label.trailingAnchor, constant: 6),
             suspended.centerYAnchor.constraint(equalTo: centerYAnchor),
@@ -686,8 +678,6 @@ final class SBNameCell: SBDataTableCell {
         label.textColor = SBTableTheme.textPrimary
         lock.image = item.isProtected ? SBAppCell.symbolImage("lock.fill") : nil
         lock.contentTintColor = SBTableTheme.textTertiary
-        symbol.image = SBAppCell.symbolImage(item.symbol)
-        symbol.contentTintColor = SBTableTheme.textSecondary
         suspended.isHidden = !item.isSuspended
         suspendedWidth.constant = item.isSuspended ? 44 : 0
         suspended.alignment = .center

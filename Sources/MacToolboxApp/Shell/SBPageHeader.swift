@@ -129,10 +129,13 @@ struct SBContentScrollMonitor: NSViewRepresentable {
     /// 页面标识：页面切换时重新绑定（旧滚动视图已随页面销毁）。
     var pageKey: String
     let onChange: (Bool) -> Void
+    /// 每次滚动/缩放活动（含 AXScrollBar 步进）回传 true；静默 180ms 后回传 false。
+    var onActivity: ((Bool) -> Void)? = nil
 
     func makeNSView(context: Context) -> NSView {
         let view = ProbeView()
         view.onChange = onChange
+        view.onActivity = onActivity
         view.rebind(pageKey: pageKey)
         return view
     }
@@ -140,23 +143,37 @@ struct SBContentScrollMonitor: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) {
         guard let probe = nsView as? ProbeView else { return }
         probe.onChange = onChange
+        probe.onActivity = onActivity
         probe.rebind(pageKey: pageKey)
     }
 
     final class ProbeView: NSView {
         var onChange: ((Bool) -> Void)?
+        var onActivity: ((Bool) -> Void)?
         private var pageKey: String?
+        private var activityReset: DispatchWorkItem?
         private weak var clip: NSClipView?
         private var observer: NSObjectProtocol?
+        private var resizeObservers: [NSObjectProtocol] = []
         private var lastValue = false
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             rebind(pageKey: pageKey)
+            for o in resizeObservers { NotificationCenter.default.removeObserver(o) }
+            resizeObservers = []
+            guard let window else { return }
+            resizeObservers.append(NotificationCenter.default.addObserver(
+                forName: NSWindow.willStartLiveResizeNotification, object: window, queue: .main
+            ) { [weak self] _ in self?.onActivity?(true) })
+            resizeObservers.append(NotificationCenter.default.addObserver(
+                forName: NSWindow.didEndLiveResizeNotification, object: window, queue: .main
+            ) { [weak self] _ in self?.emitActivityEnd() })
         }
 
         deinit {
             if let observer { NotificationCenter.default.removeObserver(observer) }
+            for o in resizeObservers { NotificationCenter.default.removeObserver(o) }
         }
 
         func rebind(pageKey: String?) {
@@ -183,8 +200,22 @@ struct SBContentScrollMonitor: NSViewRepresentable {
             ) { [weak self, weak target] _ in
                 guard let self, let target else { return }
                 self.emit(Self.isScrolled(target))
+                self.emitActivity()
             }
             emit(Self.isScrolled(target))
+        }
+
+        private func emitActivity() {
+            activityReset?.cancel()
+            onActivity?(true)
+            let item = DispatchWorkItem { [weak self] in self?.onActivity?(false) }
+            activityReset = item
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: item)
+        }
+
+        private func emitActivityEnd() {
+            activityReset?.cancel()
+            onActivity?(false)
         }
 
         private func detach() {

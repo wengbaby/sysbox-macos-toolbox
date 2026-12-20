@@ -264,7 +264,9 @@ struct RootView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(SBColor.bg.canvas)
-        .background(SBContentScrollMonitor(pageKey: app.selection.rawValue) { headerScrolled = $0 })
+        .background(SBContentScrollMonitor(pageKey: app.selection.rawValue,
+                                            onChange: { headerScrolled = $0 },
+                                            onActivity: { store.setProcessPublishingPaused($0) }))
         // 切页不做隐式动画：整页入场动画会把新页首帧布局算进同一个 transaction（120Hz P95 掉帧）。
         .animation(reduceMotion ? SBMotion.reduceFade : SBMotion.standard, value: app.commandPaletteVisible)
     }
