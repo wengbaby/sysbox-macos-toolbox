@@ -458,3 +458,272 @@ final class NetworkRepairAuditTests: XCTestCase {
         XCTAssertTrue(audit.entries.first?.detail?.contains("L1 轻量") ?? false, audit.entries.first?.detail ?? "")
     }
 }
+
+// MARK: - ND-04.6 / F5：报告 Markdown 纯函数（6 节 / 脱敏 / 确定性 / 空数据）
+
+final class NetworkDiagnosticsReportBuilderTests: XCTestCase {
+
+    private let fixedEnvironment = NetworkDiagnosticsReportBuilder.Environment(
+        hostName: "sysbox-test.local",
+        operatingSystem: "macOS 26.5.2",
+        appVersion: "1.0.0（Build 100）"
+    )
+
+    private var capturedAt: Date { Date(timeIntervalSince1970: 1_790_000_000) }
+
+    private func emptyInput() -> NetworkDiagnosticsReportBuilder.Input {
+        NetworkDiagnosticsReportBuilder.Input(capturedAt: capturedAt, environment: fixedEnvironment)
+    }
+
+    private func fullInput() -> NetworkDiagnosticsReportBuilder.Input {
+        var input = emptyInput()
+        input.interfaces = [
+            NetworkInterfaceInfo(
+                name: "en0", isUp: true, isRunning: true, isLoopback: false, isVirtual: false,
+                ipv4Addresses: [IPv4AddressInfo(address: "192.168.1.20", netmask: "255.255.255.0")],
+                ipv6Addresses: [IPv6AddressInfo(address: "2400:db8::1", prefixLength: 64)],
+                mtu: 1500, typeDescription: "以太网 / Wi-Fi", isDefaultRouteInterface: true
+            )
+        ]
+        input.defaultRoute = DefaultRouteInfo(gateway: "192.168.1.1", interfaceName: "en0")
+        input.routes = [
+            RouteEntry(destination: "default", gateway: "192.168.1.1", flags: "UGScg", interfaceName: "en0", isDefault: true, isIPv6: false, isVPNTunnel: false),
+            RouteEntry(destination: "0.0.0.0/1", gateway: "198.18.0.1", flags: "UGSc", interfaceName: "utun3", isDefault: false, isIPv6: false, isVPNTunnel: true)
+        ]
+        input.proxyServices = [NetworkService(name: "Wi-Fi", isEnabled: true)]
+        var config = ProxyConfiguration()
+        config.http = ProxyEndpoint(enabled: true, host: "127.0.0.1", port: 7890)
+        config.pacEnabled = true
+        config.pacURL = "https://pac.example.com/proxy.pac?token=TOP-SECRET-XYZ"
+        input.proxyConfigurations = ["Wi-Fi": config]
+        input.dnsServiceServers = ["Wi-Fi": ["198.18.0.2"]]
+        input.dnsResolvers = [DNSResolverInfo(index: 0, servers: ["198.18.0.2"])]
+        input.dnsQuery = DNSQueryResult(target: "apple.com", recordType: "A", records: ["17.253.144.10"], durationMs: 12, message: nil, source: "指定 @223.5.5.5")
+        input.dnsQueryServer = "223.5.5.5"
+        input.systemResolution = DNSQueryResult(target: "apple.com", recordType: "SYSTEM", records: ["198.18.0.7"], durationMs: 9, message: nil, source: "系统解析（dscacheutil）")
+        input.connectivity = [ConnectivityResult(kind: .https, target: "apple.com", success: false, latencyMs: nil, message: "HTTPS 请求失败：http://alice:s3cr3t@proxy.example.com/deny?token=LEAK")]
+        input.publicIP = .unavailable(reason: "公网 IP 查询失败：https://api.example.com/ip?token=HIDDEN")
+        input.health = NetworkHealthEvaluator.evaluate(NetworkDiagnosticsFacts(
+            defaultRoute: DefaultRouteInfo(gateway: "192.168.1.1", interfaceName: "en0"),
+            routes: input.routes
+        ))
+        return input
+    }
+
+    /// 六节齐全（含附录），且节名与 `sectionTitles` 对表。
+    func testReportContainsSixSections() {
+        let markdown = NetworkDiagnosticsReportBuilder.markdown(fullInput())
+        XCTAssertEqual(NetworkDiagnosticsReportBuilder.sectionTitles.count, 6)
+        for (index, title) in NetworkDiagnosticsReportBuilder.sectionTitles.enumerated() {
+            XCTAssertTrue(markdown.contains("## \(index + 1). \(title)"), "缺少第 \(index + 1) 节：\(title)")
+        }
+        XCTAssertTrue(markdown.contains("## 附录：本次主动探测"))
+        XCTAssertTrue(markdown.contains("# SysBox 网络诊断报告"))
+        // 内容确实来自输入（不是模板占位）。
+        XCTAssertTrue(markdown.contains("192.168.1.20/255.255.255.0"))
+        XCTAssertTrue(markdown.contains("0.0.0.0/1 → 198.18.0.1"), "可疑分裂路由必须逐条列出")
+        XCTAssertTrue(markdown.contains("198.18.0.7"))
+    }
+
+    /// URL 脱敏：PAC 令牌、内嵌凭据、探测错误文案里的 token 都不得出现在报告里。
+    func testReportRedactsURLSecrets() {
+        let markdown = NetworkDiagnosticsReportBuilder.markdown(fullInput())
+        for secret in ["TOP-SECRET-XYZ", "s3cr3t", "LEAK", "HIDDEN", "alice"] {
+            XCTAssertFalse(markdown.contains(secret), "报告泄漏了敏感串：\(secret)")
+        }
+        XCTAssertTrue(markdown.contains("redacted"), "脱敏后应留下 redacted 占位")
+        XCTAssertTrue(markdown.contains("http://redacted@proxy.example.com/deny?redacted"), "URL userinfo 与查询串要被遮蔽")
+    }
+
+    /// 确定性：同一快照两次生成逐字相等（时间来自输入，不取当前时钟）。
+    func testReportIsDeterministic() {
+        let first = NetworkDiagnosticsReportBuilder.markdown(fullInput())
+        let second = NetworkDiagnosticsReportBuilder.markdown(fullInput())
+        XCTAssertEqual(first, second)
+        XCTAssertTrue(first.contains("- 采集时间："), "采集时间来自输入快照")
+        XCTAssertNotNil(first.range(of: #"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}"#, options: .regularExpression), "时间戳格式固定可比对")
+    }
+
+    /// 空数据：不崩、不编造，逐节写「尚未采集/未读到/未体检」。
+    func testReportHandlesEmptySnapshot() {
+        let markdown = NetworkDiagnosticsReportBuilder.markdown(emptyInput())
+        XCTAssertTrue(markdown.contains("尚未采集（网络页刷新后重试）"))
+        XCTAssertTrue(markdown.contains("默认路由：未读到"))
+        XCTAssertTrue(markdown.contains("未读到已启用的网络服务"))
+        XCTAssertTrue(markdown.contains("服务 DNS：尚未读取"))
+        XCTAssertTrue(markdown.contains("本次未执行六层体检"))
+        XCTAssertTrue(markdown.contains("公网出口 IP：未查询"))
+        XCTAssertFalse(markdown.contains("nil"), "空数据不得把 nil 直接印进报告")
+        XCTAssertEqual(NetworkDiagnosticsReportBuilder.summaryLine(emptyInput()), "0 个接口 · 0 条路由 · 未执行六层体检")
+    }
+}
+
+// MARK: - ND-02.8：dig 超时不影响系统解析行，两项并发 ≤ 单项 × 1.5
+
+/// 按工具注入延迟与预置结果的执行器（只用于计时/并发断言，不发真实命令）。
+private final class DelayedToolExecutor: SystemCommandExecuting, @unchecked Sendable {
+    struct Reply {
+        var stdout = ""
+        var exitCode: Int32 = 0
+        var timedOut = false
+    }
+
+    private let lock = NSLock()
+    private var _calls: [SystemTool] = []
+    private let delays: [SystemTool: UInt64]
+    private let replies: [SystemTool: Reply]
+
+    init(delays: [SystemTool: UInt64], replies: [SystemTool: Reply] = [:]) {
+        self.delays = delays
+        self.replies = replies
+    }
+
+    var calls: [SystemTool] { lock.withLock { _calls } }
+
+    func run(_ tool: SystemTool, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
+        lock.withLock { _calls.append(tool) }
+        if let delay = delays[tool], delay > 0 { try? await Task.sleep(nanoseconds: delay) }
+        let reply = replies[tool] ?? Reply()
+        return CommandResult(executable: tool.rawValue, arguments: arguments, exitCode: reply.exitCode,
+                             stdout: reply.stdout, stderr: "", timedOut: reply.timedOut)
+    }
+
+    func runPrivileged(_ tool: SystemTool, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
+        CommandResult(executable: tool.rawValue, arguments: arguments, exitCode: 0, stdout: "", stderr: "")
+    }
+
+    func runPrivilegedBatch(_ commands: [PrivilegedCommand], timeout: TimeInterval) async throws -> CommandResult {
+        CommandResult(executable: "fake(privileged)", arguments: [], exitCode: 0, stdout: "", stderr: "")
+    }
+}
+
+final class DNSComparisonConcurrencyTests: XCTestCase {
+
+    private let digDelay: UInt64 = 400_000_000
+    private let systemDelay: UInt64 = 400_000_000
+
+    private func service() -> NetworkInfoService {
+        NetworkInfoService(executor: DelayedToolExecutor(
+            delays: [.dig: digDelay, .dscacheutil: systemDelay],
+            replies: [
+                .dig: .init(stdout: "", exitCode: -1, timedOut: true),
+                .dscacheutil: .init(stdout: "name: example.com\nip_address: 17.253.144.10\nipv6_address: 2606:4700::1\n")
+            ]
+        ))
+    }
+
+    /// dig 超时 → query 行写「超时」，system 行仍拿到记录；总耗时 ≤ 单项 × 1.5（并发）。
+    func testDigTimeoutDoesNotBlockSystemResolutionRow() async {
+        let started = Date()
+        let comparison = await service().dnsComparison("example.com", type: "A", server: "223.5.5.5")
+        let elapsed = Date().timeIntervalSince(started)
+
+        XCTAssertTrue(comparison.query.records.isEmpty)
+        XCTAssertEqual(comparison.query.message, "DNS 查询超时", "dig 超时必须显式写成超时，而不是空结果")
+        XCTAssertEqual(comparison.system.records, ["17.253.144.10", "2606:4700::1"], "dig 超时不得拖累系统解析行")
+        XCTAssertNil(comparison.system.message)
+
+        let single = Double(max(digDelay, systemDelay)) / 1_000_000_000
+        XCTAssertLessThanOrEqual(elapsed, single * 1.5, "两项必须并发：总耗时 ≤ 单项 × 1.5，实测 \(elapsed)s（单项 \(single)s）")
+    }
+
+    /// 两行都发命令、且确实并发（不是串行 await）。
+    func testComparisonRunsBothProbesConcurrently() async {
+        let executor = DelayedToolExecutor(
+            delays: [.dig: 200_000_000, .dscacheutil: 200_000_000],
+            replies: [
+                .dig: .init(stdout: "17.253.144.10\n"),
+                .dscacheutil: .init(stdout: "ip_address: 17.253.144.10\n")
+            ]
+        )
+        let started = Date()
+        let comparison = await NetworkInfoService(executor: executor).dnsComparison("apple.com")
+        let elapsed = Date().timeIntervalSince(started)
+
+        XCTAssertEqual(Set(executor.calls), [.dig, .dscacheutil])
+        XCTAssertEqual(comparison.query.records, ["17.253.144.10"])
+        XCTAssertEqual(comparison.system.records, ["17.253.144.10"])
+        XCTAssertEqual(comparison.query.source, "系统默认（resolver）")
+        XCTAssertEqual(comparison.system.source, "系统解析（dscacheutil）")
+        XCTAssertLessThanOrEqual(elapsed, 0.2 * 1.5, "并发总耗时 ≈ 单项，实测 \(elapsed)s")
+    }
+}
+
+// MARK: - ND-03.6：公网 IP 超时预算（单源 ≤ 6 s / 全源串行 ≤ 18 s）与双栏并发
+
+private final class TimeoutRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [TimeInterval] = []
+    var timeouts: [TimeInterval] { lock.withLock { values } }
+    func record(_ value: TimeInterval) { lock.withLock { values.append(value) } }
+}
+
+final class PublicIPTimeoutBudgetTests: XCTestCase {
+
+    /// 单源 ≤ 6 s；三源串行最坏 ≤ 18 s（注入 20 ms 延迟模拟超时，不真等）。
+    func testPerSourceAndAllSourceBudgets() async {
+        let recorder = TimeoutRecorder()
+        let started = Date()
+        let state = await PublicIPService.query(timeout: 6, fetcher: { request in
+            recorder.record(request.timeoutInterval)
+            try? await Task.sleep(nanoseconds: 20_000_000)
+            throw URLError(.timedOut)
+        })
+        let elapsed = Date().timeIntervalSince(started)
+
+        XCTAssertEqual(recorder.timeouts.count, PublicIPService.sources.count, "主备源必须依次尝试")
+        XCTAssertTrue(recorder.timeouts.allSatisfy { $0 <= 6 }, "单源超时预算 ≤ 6s：\(recorder.timeouts)")
+        XCTAssertLessThanOrEqual(recorder.timeouts.reduce(0, +), 18, "全源串行最坏预算 ≤ 18s")
+        XCTAssertLessThan(elapsed, 1, "注入延迟后不应真的等 18s：\(elapsed)s")
+
+        guard case .unavailable(let reason) = state else {
+            return XCTFail("全部源超时必须降级：\(state)")
+        }
+        for source in PublicIPService.sources.map(\.name) {
+            XCTAssertTrue(reason.contains(source), "降级文案要逐源点名：\(reason)")
+        }
+    }
+
+    /// 双栏并发：两栏各走三源（每源 120 ms）时总耗时 ≈ 单栏最坏，而不是两栏相加。
+    func testDualChannelRunsBothChannelsConcurrently() async {
+        let slowFailure: DiagnosticHTTP.Fetcher = { _ in
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            throw URLError(.timedOut)
+        }
+        let started = Date()
+        let channels = await PublicIPService.queryChannels(timeout: 6, directFetcher: slowFailure, proxiedFetcher: slowFailure)
+        let elapsed = Date().timeIntervalSince(started)
+
+        // 单栏最坏 = 3 源 × 120 ms = 360 ms；串行双栏 ≈ 720 ms。
+        XCTAssertLessThan(elapsed, 0.62, "两栏必须并发，实测 \(elapsed)s（串行约 0.72s）")
+        XCTAssertNil(channels.directIP)
+        XCTAssertNil(channels.proxiedIP)
+        XCTAssertFalse(channels.isExitDifferent, "双栏都失败时不得声称走了代理")
+        guard case .unavailable = channels.direct, case .unavailable = channels.proxied else {
+            return XCTFail("两栏都应写失败原因")
+        }
+    }
+
+    /// 单栏成功、另一栏超时：成功栏照常展示（ND-03.5），且总耗时不因失败栏放大。
+    func testOneChannelTimeoutStillShowsSuccessfulChannel() async {
+        let directFails: DiagnosticHTTP.Fetcher = { _ in
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            throw URLError(.timedOut)
+        }
+        let started = Date()
+        let channels = await PublicIPService.queryChannels(
+            timeout: 6,
+            directFetcher: directFails,
+            proxiedFetcher: { _ in
+                let url = URL(string: "https://api.ipify.org?format=json")!
+                let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
+                return (Data(#"{"ip":"198.51.100.4"}"#.utf8), response)
+            }
+        )
+        let elapsed = Date().timeIntervalSince(started)
+
+        XCTAssertEqual(channels.proxiedIP, "198.51.100.4")
+        XCTAssertNil(channels.directIP)
+        XCTAssertLessThan(elapsed, 0.7, "直连栏 3 源 × 150 ms ≈ 450 ms，不得再叠加通道栏")
+    }
+}

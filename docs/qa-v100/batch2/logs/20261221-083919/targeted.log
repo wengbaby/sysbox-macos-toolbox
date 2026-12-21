@@ -1,0 +1,60 @@
+Building for debugging...
+[0/4] Write swift-version--58304C5D6DBC2206.txt
+error: emit-module command failed with exit code 1 (use -v to see invocation)
+[2/6] Emitting module MacToolboxCore
+/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Services/WiFiService.swift:112:24: error: cannot find type 'WiFiHardwareProviding' in scope
+110 | 
+111 |     /// 测试接缝（AU2-05）：注入最小硬件实现与定位授权态，不触碰真实网卡。
+112 |     init(hardware: any WiFiHardwareProviding, authorization: LocationAuthorizationState = .notDetermined) {
+    |                        `- error: cannot find type 'WiFiHardwareProviding' in scope
+113 |         self.hardware = hardware
+114 |         super.init()
+
+/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Services/WiFiService.swift:164:31: error: cannot find type 'WiFiHardwareProviding' in scope
+162 | 
+163 |     /// CoreWLAN 硬件会话：所有阻塞调用排在同一条串行队列上，避免并发访问 `CWInterface`。
+164 |     private let hardware: any WiFiHardwareProviding
+    |                               `- error: cannot find type 'WiFiHardwareProviding' in scope
+165 | 
+166 |     /// 读取当前 Wi-Fi 状态（不主动扫描）。Power off 或无硬件时给出明确说明。
+
+/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Services/WiFiService.swift:187:50: error: cannot find type 'WiFiHardwareState' in scope
+185 | 
+186 |     /// 纯映射（非 MainActor）：只吃硬件读数，不触碰位置授权等主线程状态。
+187 |     nonisolated static func snapshot(from state: WiFiHardwareState,
+    |                                                  `- error: cannot find type 'WiFiHardwareState' in scope
+188 |                                      previous: WiFiSnapshot?,
+189 |                                      auth: LocationAuthorizationState) -> WiFiSnapshot {
+[3/6] Compiling MacToolboxCore WiFiService.swift
+/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Services/WiFiService.swift:112:24: error: cannot find type 'WiFiHardwareProviding' in scope
+110 | 
+111 |     /// 测试接缝（AU2-05）：注入最小硬件实现与定位授权态，不触碰真实网卡。
+112 |     init(hardware: any WiFiHardwareProviding, authorization: LocationAuthorizationState = .notDetermined) {
+    |                        `- error: cannot find type 'WiFiHardwareProviding' in scope
+113 |         self.hardware = hardware
+114 |         super.init()
+
+/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Services/WiFiService.swift:164:31: error: cannot find type 'WiFiHardwareProviding' in scope
+162 | 
+163 |     /// CoreWLAN 硬件会话：所有阻塞调用排在同一条串行队列上，避免并发访问 `CWInterface`。
+164 |     private let hardware: any WiFiHardwareProviding
+    |                               `- error: cannot find type 'WiFiHardwareProviding' in scope
+165 | 
+166 |     /// 读取当前 Wi-Fi 状态（不主动扫描）。Power off 或无硬件时给出明确说明。
+
+/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Services/WiFiService.swift:187:50: error: cannot find type 'WiFiHardwareState' in scope
+185 | 
+186 |     /// 纯映射（非 MainActor）：只吃硬件读数，不触碰位置授权等主线程状态。
+187 |     nonisolated static func snapshot(from state: WiFiHardwareState,
+    |                                                  `- error: cannot find type 'WiFiHardwareState' in scope
+188 |                                      previous: WiFiSnapshot?,
+189 |                                      auth: LocationAuthorizationState) -> WiFiSnapshot {
+
+/Users/wpc/code/deepseek-harness/mac工具箱/Sources/MacToolboxCore/Services/WiFiService.swift:105:25: error: cannot find 'CoreWLANHardware' in scope
+103 | 
+104 |     public override init() {
+105 |         self.hardware = CoreWLANHardware.shared
+    |                         `- error: cannot find 'CoreWLANHardware' in scope
+106 |         super.init()
+107 |         configureLocationManager()
+error: fatalError

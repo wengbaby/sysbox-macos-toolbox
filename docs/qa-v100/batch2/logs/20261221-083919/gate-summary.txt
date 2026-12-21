@@ -1,0 +1,13 @@
+SysBox v1.0.0 Batch2 门禁 @ 20261221-083919
+head=09f9bd6 基线commit=867e66d 基线测试=289 新增门槛≥34
+版本=0.9.1 构建=8
+loadavg= 12.72 12.25 14.02 
+git 脏文件数=13
+G1d DMG dist/SysBox-0.9.1.dmg size=5.7M w=0 -> PASS
+G1 release(exit=0 w=0 e=0) tests(exit=0 w=0 e=0) app=PASS dmg=PASS -> PASS
+G2 exit=1 total=0 failures=1 新增=-289（门槛≥34） -> FAIL <无汇总行>
+G4a diagnostics+repair 定向 -> FAIL 
+G5 static -> PASS
+G6 UI：见 docs/qa-v100-batch2.md 可见面章节（960/1440 截图）
+----------------------------------------
+RESULT: G1=PASS G2=FAIL G4a=FAIL G5=PASS

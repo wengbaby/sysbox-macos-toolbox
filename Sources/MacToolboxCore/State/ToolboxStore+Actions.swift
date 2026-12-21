@@ -961,6 +961,13 @@ extension ToolboxStore {
         }
         return await networkService.systemResolve(domain)
     }
+
+    /// DNS 对照查询：指定上游/默认解析 + 系统真实解析**并发**（ND-02.8：单项超时不拖累另一行，总耗时 ≈ 慢的一项）。
+    public func dnsComparison(_ target: String, type: String, server: String?) async -> NetworkInfoService.DNSComparison {
+        async let query = dnsQuery(target, type: type, server: server)
+        async let system = systemResolve(target)
+        return NetworkInfoService.DNSComparison(query: await query, system: await system)
+    }
 }
 
 // MARK: - 快捷动作

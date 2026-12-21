@@ -127,6 +127,47 @@ Core 依赖（他人交付，未改）：`store.publicIPChannels` / `store.query
 2. **`当前通道/直连` 两栏均失败、单边失败**的截图未取证（本机两栏都成功）；文案分支已实现（`channelsVerdict`）。
 3. **零自动请求**未用抓包取证，仅代码审查 + 无定时器复核；如 QA 需要，可用 `logcat`/`nettop` 观察点击前后流量。
 
+---
+
+# Batch 3 · AU2-05 ToolsView 拆分（t17 · frontend-developer）
+
+> 纯移动（无行为 / 无视觉改动）。全程后台取证（`open -g` + AX 读写 + `screencapture -l`，无激活 / 鼠标 / 键盘 / CUA）。HEAD `867e66d`，**未 commit**。
+
+## 1. 拆分结果
+
+| 文件 | 行数 | 内容 |
+|---|---|---|
+| `ToolsView.swift` | **71**（判据 ≤350，原 861） | 页面骨架：`tabBinding` + 二级头（4 段 + 刷新）+ 4 个 Tab 的 `switch` |
+| `QuickActionsTab.swift` | 284 | 快捷工具：白名单动作网格 4 组、跳转卡、预确认、审计摘要 |
+| `DiskToolsTab.swift` | 278 | 磁盘：`LargeFileItem` / `SBDiskScanState` / 存储卡 / 其他卷 / 大文件扫描 / `SBDiskScanner` / 清理入口 |
+| `BatterySensorsTabs.swift` | 239 | 电池 + 传感器两个 Tab |
+
+无逻辑改动；未改 Core。
+
+## 2. 门禁
+
+| 门禁 | 命令 | 结果 |
+|---|---|---|
+| 构建 | `swift build`（touch 5 个 Tools 文件后） | 0 error / 0 warning |
+| 单测 | `swift test` | **363 / 363 通过** |
+| 行数 | `wc -l` | 71 / 284 / 278 / 239（主文件 ≤350 ✔） |
+
+## 3. 纯移动核对（`data/au2-05-split-diff.txt`）
+
+- **代码**：原文 792 条有效行（去空行 / 去 3 个 `// MARK`）与拆分后 799 条相比，**去掉新增的 7 行 `import` 后逐行完全相同**（`git show HEAD:…ToolsView.swift` 对照）。
+- **AX 结构**：拆分前进程（pid 86503，08:40 构建）与拆分后进程，4 个 Tab × 960/1440 共 8 组 dump，归一化易变数值后 **7 组逐行一致**；唯一差异是「快捷工具 960」窗口红绿灯按钮下的 `AXGroup` 节点数（窗口 chrome，与 App 内容无关）。
+- **像素**：同尺寸前后帧差 0.00%（快捷工具）/ 0.01–0.06%（磁盘/电池/传感器），全部来自实时数值（时间、CPU、内存、电量）。
+
+## 4. 截图（`shots/`，各配 `.txt` 铭牌）
+
+`au2-05-quick-{960x700,1440x900}-light.png`、`au2-05-disk-…`、`au2-05-battery-…`、`au2-05-sensors-…`。
+
+## 5. 说明 / 风险
+
+1. 「拆分前」基线来自当时**已在运行**的旧实例（pid 86503，构建于拆分文件落盘之前），我只做了 AX 读与 `screencapture -l`，未改动其代码；窗口尺寸在采集期间临时改为 960/1440，现已恢复 1440×900。
+2. 拆分后另起一个实例（同一 bundle 重建后 `open -g`），两个实例并存至本轮结束；未激活任何窗口。
+3. 未做「全页滚动到底部再截图」的补充位差证据：4 个 Tab 的首屏与 AX 全树（depth 20）已覆盖，长列表下半部分仅有实时数据差异。
+
 ## 5. 尚未覆盖 / 交给后续任务
 
 1. **六层体检的 Store 接线**（`networkHealth` / `runNetworkHealth`）backend 与 senior 都不在各自 t6/t7 范围，属 Batch 3（NR-04 体检主卡）。因此当前报告的 `## 6` 恒为「本次未执行六层体检」；`NetworkDiagnosticsReport.markdown` 已支持传入 `NetworkHealthReport`，接入时只需把 `health: nil` 换成 `store.networkHealth`。

@@ -294,6 +294,27 @@ public final class NetworkInfoService: @unchecked Sendable {
         }
         return addresses
     }
+
+    /// 一次 DNS 对照查询的两行结果（ND-02.8）。
+    public struct DNSComparison: Sendable, Equatable {
+        /// 指定上游（或系统默认解析器）的 `dig` 结果。
+        public let query: DNSQueryResult
+        /// 系统真实解析（`dscacheutil` → mDNSResponder）结果。
+        public let system: DNSQueryResult
+
+        public init(query: DNSQueryResult, system: DNSQueryResult) {
+            self.query = query
+            self.system = system
+        }
+    }
+
+    /// 并发跑「指定上游/默认 dig」与「系统真实解析」两行：`dig` 超时只让 query 行写超时，system 行照常展示；
+    /// 两项并发 → 总耗时 ≈ 较慢的一项（验收 ND-02.8：≤ 单项 × 1.5）。
+    public func dnsComparison(_ domain: String, type: String = "A", server: String? = nil) async -> DNSComparison {
+        async let query = dnsQuery(domain, type: type, server: server)
+        async let system = systemResolve(domain)
+        return DNSComparison(query: await query, system: await system)
+    }
 }
 
 /// 诊断用的共享 ephemeral 会话（AU-13）：原先每次诊断都新建 `URLSession` 且从不 `invalidate`，
