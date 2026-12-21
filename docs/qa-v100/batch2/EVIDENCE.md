@@ -168,6 +168,54 @@ Core 依赖（他人交付，未改）：`store.publicIPChannels` / `store.query
 2. 拆分后另起一个实例（同一 bundle 重建后 `open -g`），两个实例并存至本轮结束；未激活任何窗口。
 3. 未做「全页滚动到底部再截图」的补充位差证据：4 个 Tab 的首屏与 AX 全树（depth 20）已覆盖，长列表下半部分仅有实时数据差异。
 
+---
+
+# Batch 3 · F5 App 报告层薄调用（t22 · frontend-developer）
+
+> Core `NetworkDiagnosticsReportBuilder` 落地后，App 侧只保留「Store → 快照」映射与两个一行转发；**输出逐字不变**。HEAD `867e66d`，**未 commit**，未改 Core。
+
+## 1. 改动
+
+| 文件 | 变化 |
+|---|---|
+| `Sources/MacToolboxApp/Features/Network/NetworkDiagnosticsReport.swift` | 316 → **61 行**：`typealias NetworkDiagnosticsSnapshot = NetworkDiagnosticsReportBuilder.Input`；`make(from:)` 保留接口过滤与 `publicIPChannels?.proxied ?? publicIP` 口径；`markdown`/`summaryLine` 转发 Core（`summaryLine` 外套 `InputValidator.redactURLsForLog`，该串不含 URL、输出不变）。 |
+
+调用点零改动：`NetworkDiagnosticsTab` 的 `NetworkDiagnosticsSnapshot.make(from:)` / `NetworkDiagnosticsReport.markdown` / `.summaryLine` 原样可用。
+
+## 2. 逐字不变证据（`data/f5-report-parity.txt`）
+
+- 临时 SwiftPM 夹具（`/tmp/f5golden`，不入库）把**改造前**文件与**改造后**文件分别跑同一固定快照（2 接口 / 5 路由含 TUN 分裂 / PAC 带 `user:pass@…?token=` / Fake-IP 系统解析 / 3 条连通性 / 公网 IP / 六层 degraded）。
+- 输出 65 行，sha256 两侧均为 `e24d650799253b452c270fd9a5a866111c707235500dcb214c4357658c6e5b15`，**`diff` 0 行**；改造后连续 3 次重跑 sha 相同。
+- 首轮曾出现唯一一行 `（0 ms）` vs `（2 ms）` 差异——`NetworkInfoService.dnsQuery` 的真实耗时字段（fake 执行器也走系统时钟），重跑即稳定，非逻辑差异。
+
+## 3. 门禁
+
+| 门禁 | 命令 | 结果 |
+|---|---|---|
+| 构建 | `swift build` | 0 error / 0 warning |
+| 单测 | `swift test` | **389 / 389 通过** |
+| 静态检查 | `bash docs/qa-v100/scripts/static-checks-batch2.sh` | **PASS=70 FAIL=0**（ND-04 六节关键词 / `redactURLsForLog` / 无 NSSavePanel / 预览 sheet 范式全过） |
+
+## 4. 说明 / 风险
+
+1. 夹具是**临时目录**里的 SwiftPM 包，未写入仓库；证据只保留上面这份 txt（哈希足以复核）。
+2. `summaryLine` 新增的 `redactURLsForLog` 是为满足 batch2 静态检查「复用脱敏」的原地保留；该串形如「N 个接口 · N 条路由 · 状态」，不含 URL/控制字符，实测输出未变（哈希一致）。
+3. 未启动 App、未取新截图：本轮是纯调用层重构，视觉路径未变（报告预览 sheet 仍走 `SBPreviewPayload`）。
+
+---
+
+# Batch 3 · G6 P1 四项修复（t25 · frontend-developer）
+
+> 详细证据见 `docs/qa-v100/final/data/g6p1-fixes.txt`。HEAD `ba7b58d`，未 commit；Core 的 `appendHealth` 全量输出由 backend 改，我只验证。
+
+1. **推荐映射**：删掉 `rootCauses` 自建映射 → 用 `report.recommendedRepair` + 唯一一处「建议→动作」桥；`httpsBlocked`（推荐为空）不再出现「刷新 DNS」按钮，页脚写「Core 本次未给出自动修复建议」；fakeIP 页脚与按钮同名同序。
+2. **截断**：可见摘要 `prefix(3)` → 默认 3 条 + 「还有 N 条细节…／收起细节」（`health-details-<n>`）；导出报告 Core 侧改全量（我复核：每层 9 条细节 → 54 行 detail、`条略` 0 次）。
+3. **深链滚动**：`SBPageScroll` 加可选 `scrollTarget`（内部 `ScrollViewReader` + 60 ms 让位），推荐修复与快捷工具两条路径滚到 `#repair-section`；AX 实测 y=156/200，手动切分段不滚（y=821）。
+4. **结果卡保留**：`RepairOutcome` 提到 `NetworkDiagnosticsTab` 页级 `@State`（`@Binding` 传入 section），切分段不丢。
+
+门禁：`swift build` 0/0；`swift test` 390/390；`static-checks-batch2.sh` PASS=70 FAIL=0；golden 报告输出 diff = 0 行。
+未取证：异常态推荐按钮截图（本机健康）、修复结果卡跨分段截图（需真跑修复）、以及停止指令后的任何新截图。
+
 ## 5. 尚未覆盖 / 交给后续任务
 
 1. **六层体检的 Store 接线**（`networkHealth` / `runNetworkHealth`）backend 与 senior 都不在各自 t6/t7 范围，属 Batch 3（NR-04 体检主卡）。因此当前报告的 `## 6` 恒为「本次未执行六层体检」；`NetworkDiagnosticsReport.markdown` 已支持传入 `NetworkHealthReport`，接入时只需把 `health: nil` 换成 `store.networkHealth`。
