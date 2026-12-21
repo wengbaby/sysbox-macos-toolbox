@@ -46,6 +46,63 @@ struct SBPageScroll<Content: View>: View {
     }
 }
 
+
+/// 两卡同高、等宽自适应：宽窗两列拉伸，窄窗退化为单列；高度由自定义 Layout 统一为行内最大值。
+struct SBEqualCardPair<L: View, R: View>: View {
+    var minColumnWidth: CGFloat = 380
+    @ViewBuilder var left: () -> L
+    @ViewBuilder var right: () -> R
+
+    var body: some View {
+        SBEqualCardLayout(spacing: SBSpace.s4, minColumnWidth: minColumnWidth) {
+            left().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            right().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+}
+
+/// 两列等宽等高的最小 Layout：自定义 propose 高度，避免 HStack 只取各自理想高度。
+struct SBEqualCardLayout: Layout {
+    var spacing: CGFloat
+    var minColumnWidth: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 0
+        let columns = (width >= minColumnWidth * 2 + spacing) ? 2 : 1
+        guard columns == 2, subviews.count >= 2 else {
+            let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+            return CGSize(width: width, height: heights.reduce(0, +) + spacing * CGFloat(max(0, subviews.count - 1)))
+        }
+        let itemWidth = max(0, (width - spacing) / 2)
+        let h = max(subviews[0].sizeThatFits(ProposedViewSize(width: itemWidth, height: nil)).height,
+                    subviews[1].sizeThatFits(ProposedViewSize(width: itemWidth, height: nil)).height)
+        return CGSize(width: width, height: h)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let width = bounds.width
+        let columns = (width >= minColumnWidth * 2 + spacing) ? 2 : 1
+        if columns == 1 {
+            var y = bounds.minY
+            for subview in subviews {
+                let h = subview.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+                subview.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
+                              proposal: ProposedViewSize(width: width, height: h))
+                y += h + spacing
+            }
+            return
+        }
+        let itemWidth = max(0, (width - spacing) / 2)
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: itemWidth, height: nil)).height }
+        let rowHeight = heights.max() ?? 0
+        for (index, subview) in subviews.prefix(2).enumerated() {
+            let x = bounds.minX + CGFloat(index) * (itemWidth + spacing)
+            subview.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: itemWidth, height: rowHeight))
+        }
+    }
+}
+
 /// 键值行：标签（11 pt tertiary，固定宽）+ 值（mono 12 pt primary，可选中）。
 struct SBKVRow: View {
     let label: String

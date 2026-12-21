@@ -59,12 +59,14 @@ struct OverviewView: View {
                 greetingRow
                 permissionBannerIfNeeded
                 metricsGrid
-                LazyVGrid(columns: pairColumns, spacing: SBSpace.s4) {
+                SBEqualCardPair(minColumnWidth: 260) {
                     systemStatusCard
+                } right: {
                     quickActionsCard
                 }
-                LazyVGrid(columns: pairColumns, spacing: SBSpace.s4) {
+                SBEqualCardPair(minColumnWidth: 260) {
                     topProcessesCard
+                } right: {
                     recentAuditCard
                 }
             }
@@ -274,7 +276,7 @@ struct OverviewView: View {
     // MARK: - 系统状态
 
     private var systemStatusCard: some View {
-        SBCard(overline: "系统状态", title: "一眼看清当前连接与权限", padding: SBSpace.s5) {
+        SBCard(overline: "系统状态", title: "一眼看清当前连接与权限", padding: SBSpace.s5, fillsHeight: true) {
             VStack(spacing: 0) {
                 wifiStatusRow
                 SBDivider()
@@ -399,7 +401,7 @@ struct OverviewView: View {
     // MARK: - 快捷动作
 
     private var quickActionsCard: some View {
-        SBCard(overline: "快捷动作", title: "白名单动作 · 写入前预览 · 可回滚", padding: SBSpace.s5) {
+        SBCard(overline: "快捷动作", title: "白名单动作 · 写入前预览 · 可回滚", padding: SBSpace.s5, fillsHeight: true) {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: SBSpace.s2), GridItem(.flexible(), spacing: SBSpace.s2)], spacing: SBSpace.s2) {
                 SBButton(title: "切换代理方案", systemImage: "arrow.triangle.swap", kind: .secondary, size: .regular, fillWidth: true) { cycleProxy() }
                 SBButton(title: "刷新 DNS 缓存", systemImage: "arrow.triangle.2.circlepath", kind: .secondary, size: .regular, fillWidth: true) { askFlushDNS() }
@@ -489,7 +491,7 @@ struct OverviewView: View {
 
     private var topProcessesCard: some View {
         let top = snap.top
-        return SBCard(overline: "资源占用 TOP 5", title: "按 CPU 排序 · 共 \(snap.processCount) 个进程", padding: SBSpace.s5) {
+        return SBCard(overline: "资源占用 TOP 5", title: "按 CPU 排序 · 共 \(snap.processCount) 个进程", padding: SBSpace.s5, fillsHeight: true) {
             if top.isEmpty {
                 Text("暂无高占用进程")
                     .font(SBFont.callout)
@@ -546,7 +548,7 @@ struct OverviewView: View {
 
     private var recentAuditCard: some View {
         let recent = snap.auditRecent
-        return SBCard(overline: "最近操作", title: "本地审计 · 最近 4 条", padding: SBSpace.s5) {
+        return SBCard(overline: "最近操作", title: "本地审计 · 最近 4 条", padding: SBSpace.s5, fillsHeight: true) {
             if recent.isEmpty {
                 Text("还没有操作记录。所有写操作都会留痕在本机。")
                     .font(SBFont.callout)

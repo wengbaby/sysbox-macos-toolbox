@@ -27,13 +27,13 @@ final class SBAppIconStore {
 
     /// 同步窥视缓存（NSTableView 单元格复用路径用）：命中即时返回，未命中返回 nil 并交给 `icon(for:)` 后台加载。
     func cachedIcon(for bundlePath: String?) -> NSImage? {
-        guard let bundlePath, !bundlePath.isEmpty, let hit = cache[bundlePath] else { return nil }
-        touch(bundlePath)
+        guard let key = Self.canonicalBundlePath(bundlePath), let hit = cache[key] else { return nil }
+        touch(key)
         return hit
     }
 
     func icon(for bundlePath: String?) async -> NSImage? {
-        guard let bundlePath, !bundlePath.isEmpty else { return nil }
+        guard let bundlePath = Self.canonicalBundlePath(bundlePath) else { return nil }
         if let hit = cache[bundlePath] {
             touch(bundlePath)
             return hit
@@ -61,6 +61,16 @@ final class SBAppIconStore {
         return image
     }
 
+    /// 进程的可执行路径可能位于 .app 内（Contents/MacOS/...）；图标键必须是最近的 bundle 根。
+    nonisolated static func canonicalBundlePath(_ raw: String?) -> String? {
+        guard let raw, !raw.isEmpty else { return nil }
+        let comps = URL(fileURLWithPath: raw).pathComponents
+        guard let index = comps.lastIndex(where: {
+            $0.hasSuffix(".app") || $0.hasSuffix(".appex") || $0.hasSuffix(".xpc")
+        }) else { return nil }
+        return NSString.path(withComponents: Array(comps[...index]))
+    }
+
     private func touch(_ bundlePath: String) {
         if let index = order.firstIndex(of: bundlePath) { order.remove(at: index) }
         order.append(bundlePath)
@@ -71,6 +81,7 @@ final class SBAppIconStore {
     /// 无论来源多大，都先缩成 72×72（18 pt @4x）：缓存的是小图，
     /// 否则 512 个全尺寸位图会让 footprint 涨到 GB 级（实测 10 页翻页 445 MB → 1.9 GB）。
     nonisolated private static func iconImage(_ bundlePath: String) async -> NSImage? {
+        guard let bundlePath = canonicalBundlePath(bundlePath) else { return nil }
         // 纯文件 I/O + 解码留在后台：直接给 ImageIO 文件 URL，只解 72 px 缩略图。
         if let url = icnsURL(bundlePath),
            let cgImage = await Task.detached(priority: .utility, operation: { thumbnailCGImage(url: url) }).value {

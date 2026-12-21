@@ -15,8 +15,9 @@ struct NetworkDNSTab: View {
 
     var body: some View {
         SBPageScroll(spacing: SBSpace.s4) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 380), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
+            SBEqualCardPair {
                 systemDNSCard
+            } right: {
                 resolverCard
             }
             SBInlineBanner(kind: .info, title: "DNS 修改需要管理员授权",
@@ -47,7 +48,7 @@ struct NetworkDNSTab: View {
     // MARK: - 系统 DNS 卡
 
     private var systemDNSCard: some View {
-        SBCard(overline: "系统 DNS 服务器", padding: SBSpace.s5, spacing: SBSpace.s3) {
+        SBCard(overline: "系统 DNS 服务器", padding: SBSpace.s5, spacing: SBSpace.s3, fillsHeight: true) {
             HStack {
                 SBOverlineText(text: "按已启用网络服务")
                 Spacer()
@@ -104,7 +105,7 @@ struct NetworkDNSTab: View {
     // MARK: - 分域解析器卡
 
     private var resolverCard: some View {
-        SBCard(overline: "分域解析器（scutil --dns）", padding: SBSpace.s5, spacing: SBSpace.s3) {
+        SBCard(overline: "分域解析器（scutil --dns）", padding: SBSpace.s5, spacing: SBSpace.s3, fillsHeight: true) {
             if store.dnsResolvers.isEmpty {
                 Text(store.networkLoaded ? "未读取到解析器信息（scutil --dns 无输出或不可用）。" : "正在读取解析器…")
                     .font(SBFont.callout).foregroundStyle(SBColor.text.tertiary)

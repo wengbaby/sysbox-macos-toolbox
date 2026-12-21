@@ -39,6 +39,7 @@
 | [docs/design-review-v081.md](docs/design-review-v081.md) | v0.8.1 设计复核：设置假控件移除、传感器 °F、扫描取消/跳过、批量代理确认；pass（P0=0/P1=0），P2=3/P3=2 |
 | [docs/release-notes-v081.md](docs/release-notes-v081.md) | v0.8.1 发布说明：AU-01~10 质量加固、222 测试、已知未取证/口径 |
 | [docs/qa-v100-report-final.md](docs/qa-v100-report-final.md) | v1.0 全量 QA：390/390、0 warning、DMG VALID、150 PASS/0 FAIL/4 例外 |
+| [docs/2026-12-21-sysbox-v101-process-ui-fix.md](docs/2026-12-21-sysbox-v101-process-ui-fix.md) | v1.0.1 进程表图标/选中高亮/再点检查器 + 总览/DNS/电池两卡等高与响应式宽度；Gemini 8a758368d238003c |
 | [docs/2026-12-21-sysbox-v100-release-final.md](docs/2026-12-21-sysbox-v100-release-final.md) | v1.0 发版终稿：154 条判据、4 条例外签字（D-4/E1/E3）、发布清单 |
 | [docs/release-notes-v100.md](docs/release-notes-v100.md) | v1.0 发布说明：网络诊断/修复、390 测试、已知限制 |
 | [docs/design-review-v100.md](docs/design-review-v100.md) | v1.0 设计复核（终评）：G6 P1 代码关闭，通过（PASS-with-exception，运行态待取证） |

@@ -117,6 +117,8 @@ struct SBDataTableView: NSViewRepresentable {
         table.dataSource = coordinator
         table.delegate = coordinator
         table.menuProvider = { [weak coordinator] row in coordinator?.menu(forRow: row) }
+        table.target = coordinator
+        table.action = #selector(Coordinator.handleRowAction(_:))
         table.setAccessibilityLabel(accessibilityLabel)
         table.setAccessibilityRole(.table)
 
@@ -161,6 +163,8 @@ struct SBDataTableView: NSViewRepresentable {
             coordinator.setNameColumnWidth(containerWidth - 24, in: table)   // 24 = 左右 contentInsets
         }
         table.menuProvider = { [weak coordinator] row in coordinator?.menu(forRow: row) }
+        table.target = coordinator
+        table.action = #selector(Coordinator.handleRowAction(_:))
 
         if coordinator.rows != rows {
             coordinator.rows = rows
@@ -245,17 +249,37 @@ struct SBDataTableView: NSViewRepresentable {
         func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
 
         func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-            let view = SBDataTableRowView()
-            view.rowSelected = tableView.selectedRowIndexes.contains(row)
-            return view
+            SBDataTableRowView()
+        }
+
+        private var lastNotifiedPID: Int32?
+        private var lastNotifyAt: CFAbsoluteTime = 0
+
+        private func notifySelection(row: Int) {
+            guard row >= 0, row < rows.count else { return }
+            let pid = rows[row].id
+            let now = CFAbsoluteTimeGetCurrent()
+            if pid == lastNotifiedPID, now - lastNotifyAt < 0.12 { return }
+            lastNotifiedPID = pid
+            lastNotifyAt = now
+            onSelect(pid)
         }
 
         func tableViewSelectionDidChange(_ notification: Notification) {
             guard !suppressSelectionCallback,
                   let table = notification.object as? NSTableView else { return }
-            let row = table.selectedRow
-            guard row >= 0, row < rows.count else { return }
-            onSelect(rows[row].id)
+            notifySelection(row: table.selectedRow)
+        }
+
+        /// 点击已选中行不会触发 selectionDidChange；target/action 在 mouseUp 后触发，补开检查器。
+        @objc func handleRowAction(_ sender: NSTableView) {
+            let row = sender.clickedRow
+            guard row >= 0, row < rows.count,
+                  sender.selectedRowIndexes == IndexSet(integer: row),
+                  let event = NSApp.currentEvent,
+                  event.clickCount == 1,
+                  event.modifierFlags.intersection([.command, .shift, .control]).isEmpty else { return }
+            notifySelection(row: row)
         }
 
         func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
@@ -265,7 +289,7 @@ struct SBDataTableView: NSViewRepresentable {
             switch identifier {
             case ColumnID.app:
                 let cell = tableView.dequeueCell(SBAppCell.self)
-                cell.configure(item: item, isSelected: isSelected) { [weak self] bundlePath, row in
+                cell.configure(item: item, isSelected: isSelected) { [weak self] bundlePath in
                     self?.requestIcon(bundlePath: bundlePath, row: row)
                 }
                 return cell
@@ -322,10 +346,6 @@ struct SBDataTableView: NSViewRepresentable {
             suppressSelectionCallback = true
             table.selectRowIndexes(IndexSet(integer: target), byExtendingSelection: false)
             suppressSelectionCallback = false
-            // 选中态只影响旧行/新行的名称列（chevron），不要为一次点击重载 50 行。
-            var changed = IndexSet(integer: target)
-            if current >= 0 { changed.insert(current) }
-            table.reloadData(forRowIndexes: changed, columnIndexes: IndexSet(integer: 1))
         }
 
         /// 弹性名称列 = 容器宽度 − 固定列之和；只在这里改宽度（SwiftUI update 阶段，非布局期）。
@@ -389,8 +409,10 @@ struct SBDataTableView: NSViewRepresentable {
             guard !requestedIcons.contains(bundlePath) else { return }
             requestedIcons.insert(bundlePath)
             Task { @MainActor [weak self] in
-                _ = await SBAppIconStore.shared.icon(for: bundlePath)
-                guard let self, let table = self.tableView else { return }
+                let image = await SBAppIconStore.shared.icon(for: bundlePath)
+                guard let self else { return }
+                if image == nil { self.requestedIcons.remove(bundlePath) }
+                guard let table = self.tableView else { return }
                 // 只刷应用列：其它列不因图标到达而重排。
                 table.reloadData(forRowIndexes: IndexSet(integersIn: 0..<self.rows.count),
                                  columnIndexes: IndexSet(integer: 0))
@@ -484,8 +506,8 @@ extension NSTableView {
 // MARK: - 行视图（自绘选中 / 悬停 / 闪烁 / 分隔线）
 
 final class SBDataTableRowView: NSTableRowView {
-    var rowSelected = false {
-        didSet { if rowSelected != oldValue { needsDisplay = true } }
+    override var isSelected: Bool {
+        didSet { if isSelected != oldValue { needsDisplay = true } }
     }
     private var hovered = false {
         didSet { if hovered != oldValue { needsDisplay = true } }
@@ -508,7 +530,7 @@ final class SBDataTableRowView: NSTableRowView {
     }
 
     override func drawBackground(in dirtyRect: NSRect) {
-        if rowSelected {
+        if isSelected {
             SBTableTheme.selection(appearance: effectiveAppearance).setFill()
             bounds.fill()
         } else if hovered {
@@ -520,7 +542,7 @@ final class SBDataTableRowView: NSTableRowView {
             bounds.fill()
         }
         // 选中胶囊：画在名称列左缘（与 SwiftUI 行同位置）
-        if rowSelected, let table = hostingTableView() {
+        if isSelected, let table = hostingTableView() {
             let column = table.column(withIdentifier: NSUserInterfaceItemIdentifier("name"))
             if column >= 0, table.tableColumns.indices.contains(column) {
                 let x = table.rect(ofColumn: column).minX
@@ -621,7 +643,7 @@ final class SBAppCell: SBDataTableCell {
         ])
     }
 
-    func configure(item: SBDataTableRow, isSelected: Bool, requestIcon: @escaping (String, Int) -> Void) {
+    func configure(item: SBDataTableRow, isSelected: Bool, requestIcon: @escaping (String) -> Void) {
         if item.appName != lastAppName {
             lastAppName = item.appName
             label.stringValue = item.appName
@@ -637,14 +659,19 @@ final class SBAppCell: SBDataTableCell {
                 icon.image = cached
                 icon.contentTintColor = nil
             }
-        } else {
-            if lastSymbol != item.symbol || lastBundlePath != item.appBundlePath {
-                lastSymbol = item.symbol; lastBundlePath = item.appBundlePath
+        } else if let path = item.appBundlePath {
+            // 不在主线程同步问 LaunchServices；先占位，异步图标到达后 reload 应用列。
+            if lastBundlePath != path || lastSymbol != nil {
+                lastBundlePath = path; lastSymbol = item.symbol
                 icon.image = Self.symbolImage(item.symbol)
                 icon.contentTintColor = SBTableTheme.textSecondary
             }
-            if let path = item.appBundlePath, let row = hostingTableView()?.row(for: self), row >= 0 {
-                requestIcon(path, row)
+            requestIcon(path)
+        } else {
+            if lastSymbol != item.symbol || lastBundlePath != nil {
+                lastSymbol = item.symbol; lastBundlePath = nil
+                icon.image = Self.symbolImage(item.symbol)
+                icon.contentTintColor = SBTableTheme.textSecondary
             }
         }
     }

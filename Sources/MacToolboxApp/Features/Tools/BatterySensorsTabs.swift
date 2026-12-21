@@ -34,8 +34,8 @@ struct BatteryToolsTab: View {
         let health = b.healthPercent ?? 0
         let healthColor: Color = health >= 80 ? SBColor.trace.primary : (health >= 60 ? SBColor.status.warning.fill : SBColor.status.danger.fill)
         return Group {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 380), spacing: SBSpace.s4)], spacing: SBSpace.s4) {
-                SBCard(overline: "电池健康", padding: SBSpace.s5, spacing: SBSpace.s3) {
+            SBEqualCardPair {
+                SBCard(overline: "电池健康", padding: SBSpace.s5, spacing: SBSpace.s3, fillsHeight: true) {
                     HStack(alignment: .center, spacing: SBSpace.s5) {
                         SBGaugeRing(progress: health / 100, valueText: "\(Int(health.rounded()))", unit: "%",
                                     caption: "健康度（最大容量 / 设计容量）", size: 132, color: healthColor)
@@ -59,7 +59,8 @@ struct BatteryToolsTab: View {
                         Text(note).font(SBFont.caption).foregroundStyle(SBColor.text.tertiary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                SBCard(overline: "电池详情 · 只读", padding: SBSpace.s5, spacing: SBSpace.s2_5) {
+            } right: {
+                SBCard(overline: "电池详情 · 只读", padding: SBSpace.s5, spacing: SBSpace.s2_5, fillsHeight: true) {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: SBSpace.s3), GridItem(.flexible(), spacing: SBSpace.s3)], alignment: .leading, spacing: SBSpace.s2_5) {
                         batteryFact("设计容量", b.designCapacitymAh.map { "\($0) mAh" } ?? "—")
                         batteryFact("最大容量", b.maxCapacitymAh.map { "\($0) mAh" } ?? "—")
