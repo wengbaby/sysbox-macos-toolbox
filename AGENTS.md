@@ -41,7 +41,7 @@
 | [docs/qa-v100-report-final.md](docs/qa-v100-report-final.md) | v1.0 全量 QA：390/390、0 warning、DMG VALID、150 PASS/0 FAIL/4 例外 |
 | [docs/2026-12-21-sysbox-v100-release-final.md](docs/2026-12-21-sysbox-v100-release-final.md) | v1.0 发版终稿：154 条判据、4 条例外签字（D-4/E1/E3）、发布清单 |
 | [docs/release-notes-v100.md](docs/release-notes-v100.md) | v1.0 发布说明：网络诊断/修复、390 测试、已知限制 |
-| [docs/design-review-v100.md](docs/design-review-v100.md) | v1.0 设计复核：G6 P1 代码关闭、有条件通过 |
+| [docs/design-review-v100.md](docs/design-review-v100.md) | v1.0 设计复核（终评）：G6 P1 代码关闭，通过（PASS-with-exception，运行态待取证） |
 | [docs/2026-12-21-sysbox-v100-network-repair-and-audit-prd.md](docs/2026-12-21-sysbox-v100-network-repair-and-audit-prd.md) | SysBox v1.0.0：二次审计 AU2-01~07、6 层网络体检 ND-01~05、分层网络修复 NR-01~05、Batch1~3 |
 | [docs/2026-12-21-sysbox-v100-acceptance.md](docs/2026-12-21-sysbox-v100-acceptance.md) | v1.0.0 Batch 1 验收矩阵与范围冻结：AU2-01/02/03/04 + NR-01 共 50 条判据、12 条基线核对、四条裁决（A1 只做五项 / A2 测试接缝 / A3 判据可观察 / A4 索引卫生替代 `.git` 瘦身）、Batch2/3 边界与接口前置、证据规范与 22 例测试门禁、G1–G5、11 条 PRD 冲突裁决（X1–X11）、待决 D-1（历史重写） |
 | [docs/2026-12-21-sysbox-v100-batch2-acceptance.md](docs/2026-12-21-sysbox-v100-batch2-acceptance.md) | v1.0.0 Batch 2 验收矩阵与范围冻结：ND-01~04 + NR-02/NR-03 共 64 条判据、13 条基线核对（含「既有三条写入路径各自 1 批」）、7 条裁决（B1 单批次 / B2 可注入 / B3 诊断不写系统 / B4 复测同一套 / B5 导出复用预览 / B6 分级一致 / B7 第 4 段归本批）、5 场景 + 3 负例故障矩阵逐格期望、≥34 例测试门禁、G1–G6、11 条冲突裁决（X1–X11）、待决 D-2/D-3 |

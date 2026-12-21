@@ -1,7 +1,7 @@
 # SysBox v1.0.0 · G6 网络诊断/修复 UI 设计复核（NR-04 + NR-03 可见面）· 终评
 
 - **复核人**：UI Designer（Workbuddy UI Designer，team `sysbox-v100` 任务 t23）
-- **轮次**：第 2 轮（P1 关闭复验 + 最终 G6 结论）。第 1 轮见本文 §4.1 的历史记录
+- **轮次**：第 2 轮（P1 关闭复验 + 最终 G6 结论）。第 1 轮的 P1 原始判据与证据保留在 §4.1 的对照表与 §5 的缺口清单中
 - **时间**：2026-12-21 10:02 (UTC+8)
 - **被测代码**：`1bab10f`（`fix(network): close G6 P1 recommendation, truncation and deep-link issues`，6 文件 +117/−26）· 版本仍 **1.0.0 / Build 9**；第 1 轮基线 `ba7b58d`
 - **判据来源**：[batch3 验收 §4.1 NR-04.1–.12](2026-12-21-sysbox-v100-batch3-acceptance.md) + NR-03.1–.4 可见面 + [PRD ND-01/NR-03/NR-04](2026-12-21-sysbox-v100-network-repair-and-audit-prd.md) + [design-system.md §2/§6/§8.6](design-system.md) + `DesignTokens.swift`
@@ -100,11 +100,11 @@ grep -nE "Color\(red:|#colorLiteral|Color\(hex|NSColor\(" （6 视图文件） �
 
 ### 3.2 P1-2 · 细节静默截断 → 已消除 ✅
 
-- **卡片**：默认仍显示前 3 条，但**明示**「还有 N 条细节…」按钮（`health-details-<layer>`，ghost，展开后变「收起细节」+ `chevron.up`）。真机 L1「7 个活跃物理接口」的场景从「静默少 4 条」变为「还有 4 条细节…」可展开，7 个 utun 与 en3–en6 可达。
+- **卡片**：默认仍显示前 3 条，但**明示**「还有 N 条细节…」按钮（`health-details-<layer>`，ghost，展开后变「收起细节」+ `chevron.up`）。真机 L1（摘要「7 个活跃物理接口」、details 还含 7 个 utun）原本静默丢掉 en3–en6 与全部 utun；现在改为「还有 N 条细节…」可展开，被丢的条目全部可达。
 - **报告**：`NetworkDiagnosticsReportBuilder.swift:287` 由 `prefix(5)` 改为**全量** `for detail in layer.details`，并留注释「G6 P1 判据不允许静默截断」。
 - **测试**：新增 `testReportKeepsEveryLayerDetail`（9 条细节 × 6 层全部出现在 Markdown、且不含省略提示）——本轮实跑 **1 test / 0 failures**。
 
-**残留**：展开态是视图内 `@State`（`expandedLayers`），切到 Ping 再回来会收回（可接受，与 P2-2 的结果卡不同：细节可再展开，结果卡不能重现）。展开后 L1 可能一次多出 4+ 行（真机 7 接口 + 7 utun ≈ 11 行），960 下该层会把后续层推得更远——与 P2-1 同源，见 §4.2。
+**残留**：展开态是视图内 `@State`（`expandedLayers`），切到 Ping 再回来会收回（可接受，与 P2-2 的结果卡不同：细节可再展开，结果卡不能重现）。展开后 L1 一次会多出约 11 行（真机 7 接口 + 7 utun 减去已显示的 3 条），960 下该层会把后续层推得更远——与 P2-1 同源，见 §4.2。
 
 ### 3.3 P1-3 · 推荐/深链后目标在视口外 → 已加 scrollTo ✅（运行态待证）
 
@@ -207,3 +207,7 @@ grep -nE "Color\(red:|#colorLiteral|Color\(hex|NSColor\(" （6 视图文件） �
 - 未验证 VoiceOver 逐行朗读顺序（只看 AX 树与标识）。
 - 未核 ND-02 DNS 段与 ND-03 单栏失败分支的深色与 960 视觉（无证据）。
 - 未复核 `NetworkInterfacesTraffic.swift` / `SBNetworkInterfacesView.swift` 等 5 个既有子页（本批无改动）。
+
+### P2-8 裁决（captain，2026-12-21）
+
+`restoreDHCPDNS` 保持不映射到 `tunnelExit`：Fake-IP DNS 残留只应复位 DNS，映射到 L2 会同时清代理/删 utun 路由，属过度修复。页脚保留「另有建议：恢复 DHCP 自动 DNS」，由用户在修复段手动选择；不改 Core/UI。

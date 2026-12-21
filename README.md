@@ -114,7 +114,8 @@ Release / Apple M2 Max / macOS 26.5.2 / 前台无交互：
 | [业务架构](docs/architecture-business.md) | 边界、功能域、权限模型、降级矩阵 |
 | [技术架构](docs/architecture-technical.md) | Swift 分层、并发、安全、API、测试策略 |
 | [设计系统](docs/design-system.md) / [动效规范](docs/motion-spec.md) | 视觉令牌、组件、动效时长/曲线 |
-| [v1.0.0 质量加固](docs/release-notes-v081.md) / [QA 报告](docs/qa-v081-report.md) | AU-01~10 修复、222 测试、QA/设计复核 |
+| [v1.0.0 发布说明](docs/release-notes-v100.md) / [QA 终评](docs/qa-v100-report-final.md) | 6 层网络体检、L1–L4 修复、390 测试、4 条例外 |
+| [v0.8.1 质量加固](docs/release-notes-v081.md) / [QA 报告](docs/qa-v081-report.md) | AU-01~10 修复、222 测试、QA/设计复核 |
 | [QA 报告](docs/qa-report.md) / [v0.7 最终回归](docs/qa-v07-report.md) | 首轮缺陷、修复后 Release Gate 与 v0.7 最终回归 |
 | [v0.7 设计复核](docs/design-review-v07.md) / [验收矩阵](docs/2026-12-19-sysbox-v07-acceptance.md) | 顶栏统一/响应式/四卡/Wi-Fi/rail/应用列/分页走查 |
 | [功能细化增量 PRD](docs/2026-12-19-sysbox-feature-refinement.md) | 产品经理与 Gemini 四轮打磨的 45 条缺口、14 条可落地增量 |
