@@ -1,0 +1,10 @@
+file=nd-01-health-result-1440x900-light.png
+sha256=5f2f9f8636d39d7e555c5a77dc71ab93bbfb42af9fa44ff9a88d6134a629499e
+desc=真机一次体检：L1–L6（正常，耗时 367 ms，L4 三通道并列）
+version=0.9.1 / Build 8（HEAD a47a550）
+baseline_commit=867e66d
+captured_at=2026-12-21 08:07:27
+window=1440x900（960x700 图注明）
+appearance=light injected=false
+method=open -g + AX 读写 + screencapture -l（无激活/鼠标/键盘）
+runner=qa-engineer(t11)

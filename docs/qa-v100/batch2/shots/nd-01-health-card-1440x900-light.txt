@@ -1,0 +1,10 @@
+file=nd-01-health-card-1440x900-light.png
+sha256=d49f152e382adb9c9fdbd06c4655f45539855b05d8f8235e817daf5458ba55f4
+desc=诊断页：体检主卡（未体检）+ 诊断报告卡 + 公网 IP + 4 分段（含网络修复）
+version=0.9.1 / Build 8（HEAD a47a550）
+baseline_commit=867e66d
+captured_at=2026-12-21 08:07:04
+window=1440x900（960x700 图注明）
+appearance=light injected=false
+method=open -g + AX 读写 + screencapture -l（无激活/鼠标/键盘）
+runner=qa-engineer(t11)

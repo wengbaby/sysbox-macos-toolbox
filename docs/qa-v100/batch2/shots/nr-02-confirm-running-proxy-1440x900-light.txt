@@ -1,0 +1,10 @@
+file=nr-02-confirm-running-proxy-1440x900-light.png
+sha256=cca54e6e12d00f9b8ca3362e3a924bbbc2ff47bcbe50872b192b4472cda35cf1
+desc=NR-02 一键修复确认 Sheet：L2 专项 / 命令 9 条·单批次 / 0.8s 收敛复测（注：Sheet 内无冲突进程段）
+version=0.9.1 / Build 8（HEAD a47a550）
+baseline_commit=867e66d
+captured_at=2026-12-21 08:12:26
+window=1440x900（960x700 图注明）
+appearance=light injected=false
+method=open -g + AX 读写 + screencapture -l（无激活/鼠标/键盘）
+runner=qa-engineer(t11)

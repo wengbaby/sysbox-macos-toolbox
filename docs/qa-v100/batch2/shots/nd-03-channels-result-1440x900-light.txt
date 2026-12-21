@@ -1,0 +1,14 @@
+# 截图铭牌
+file=nd-03-channels-result-1440x900-light.png
+sha256=f423f9448c8b6b5085ddd576838595f306bc9bdbc0ba57d383f37687f07ba293
+desc=ND-03 双栏结果：当前通道 209.9.200.67（api.ipify.org）· 直连 2409:8a1a:3bb5:3c21:e0e5:6071:735:fe38（icanhazip.com，IPv6 整串显示不截断）；因两栏地址族不同，结论为『两栏出口不同（地址族不同）』并说明差异也可能仅来自解析族
+version=0.9.1 / Build 8（未 commit，工作区）
+baseline_commit=a47a550
+app_process_start=Mon Dec 21 08:34:54 2026
+captured_at=2026-12-21 08:35:52 +0800
+loadavg={ 11.99 11.88 14.24 }
+window=1440x900 appearance=light
+injected=false（真实 HTTPS 查询；确认面板只到预检，未执行任何修复命令）
+capture=screencapture -l <cgid>（全程后台：open -g + AX 读写，无激活/鼠标/键盘）
+operator=frontend-developer(t14)
+evidence_origin=后台采集（t14 纪律：仅 open -g / screencapture -l / AX 读写）

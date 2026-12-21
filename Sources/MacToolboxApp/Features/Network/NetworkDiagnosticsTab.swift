@@ -61,7 +61,7 @@ struct NetworkDiagnosticsTab: View {
                 diagTab = .repair
             }
             reportCard
-            publicIPCard
+            NetworkPublicIPChannelsCard()
             SBCard(padding: SBSpace.s5, spacing: SBSpace.s3) {
                 HStack {
                     SBOverlineText(text: "诊断工具")
@@ -154,45 +154,6 @@ struct NetworkDiagnosticsTab: View {
     }
 
     // MARK: - 公网 IP
-
-    private var publicIPCard: some View {
-        SBCard(overline: "公网出口 IP · 当前探测出口（可能经代理 / VPN）", padding: SBSpace.s5, spacing: SBSpace.s3) {
-            HStack(alignment: .center, spacing: SBSpace.s3) {
-                switch store.publicIP {
-                case .idle:
-                    Text("尚未查询").font(SBFont.body).foregroundStyle(SBColor.text.secondary)
-                    Spacer()
-                    SBButton(title: "查询公网 IP（将连接 api.ipify.org）", systemImage: "globe", kind: .secondary, size: .small) {
-                        sbRun { await store.queryPublicIP() }
-                    }
-                case .loading:
-                    ProgressView().controlSize(.small)
-                    Text("正在查询公网出口 IP…").font(SBFont.body).foregroundStyle(SBColor.text.secondary)
-                    Spacer()
-                case .success(let ip, let provider, let queriedAt):
-                    VStack(alignment: .leading, spacing: 2) {
-                        SBReadout(value: ip, size: .m)
-                        Text("来源 \(provider) · \(SBFormat.time(queriedAt)) · 当前探测出口可能经代理或 VPN")
-                            .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
-                    }
-                    Spacer()
-                    SBButton(title: "重新查询", systemImage: "arrow.clockwise", kind: .ghost, size: .small) {
-                        sbRun { await store.queryPublicIP() }
-                    }
-                case .unavailable(let reason):
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(SBColor.status.warning.fill)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("无法获取公网出口 IP").font(SBFont.bodyMedium).foregroundStyle(SBColor.text.primary)
-                        Text(reason).font(SBFont.caption).foregroundStyle(SBColor.text.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer()
-                    SBButton(title: "重试", kind: .secondary, size: .small) { sbRun { await store.queryPublicIP() } }
-                }
-            }
-            Text("默认不自动查询；只有点击按钮时才发起 HTTPS 请求。结果可能因代理 / VPN / 分流而与真实公网出口不同。")
-                .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
-        }
-    }
 
     // MARK: - 连通性
 

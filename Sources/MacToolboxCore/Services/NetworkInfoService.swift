@@ -436,6 +436,9 @@ public struct DualChannelPublicIP: Sendable, Equatable {
     }
 }
 
+/// 契约名（ND-03 / F2）：Store 侧暴露的双通道出口状态。
+public typealias PublicIPChannels = DualChannelPublicIP
+
 /// 连通性测试：网关 Ping、公网 DNS 解析耗时、HTTPS 延迟。仅在用户点击「开始检测」时执行。
 public final class ConnectivityService: @unchecked Sendable {
     private let network: NetworkInfoService

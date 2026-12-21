@@ -1,0 +1,22 @@
+# ND-01 五场景 + 三负例逐格对照（HEAD a47a550 / v0.9.1 Build 8）
+
+来源：
+- 仓库单测 `Tests/MacToolboxCoreTests/V100DiagnosticsTests.swift`（NetworkHealthMatrixTests / NetworkDiagnosticsServiceTests）
+- QA 独立探针 `docs/qa-v100/scripts/nd01-probe.sh`（公开 `NetworkHealthEvaluator.evaluate`，补 169.254 分支）
+- 真机一次体检（UI，只读）：overall=正常，L1–L6 全 正常，耗时 367 ms
+
+| # | 场景 / 负例 | 期望（ACC §4） | 单测断言 | 结论 |
+|---|---|---|---|---|
+| ① | 正常上网 | 六层 normal；status=正常；recommended=nil；摘要含「未发现异常」 | testScenarioHealthy：overall .healthy；6 层 .ok；summary 含「未发现异常」；recommendedRepair 空 | PASS |
+| ② | 死代理阻断 | L3 error「死代理阻断」；L5 error「系统代理配置故障」；L4 normal；status=部分异常；推荐 clearDeadProxy | testScenarioDeadProxy：proxyChain .critical + summary 含「死代理阻断」；gatewayAndHTTPS .critical + 含「系统代理配置故障」；dns .ok；recommendedRepair == [.clearDeadProxy] | PASS |
+| ③ | Fake-IP DNS 残留 | L4 error「本机 DNS 配置/缓存污染（非外网断连）」；L2/L3 normal；status=部分异常；推荐 复位 DHCP DNS + 刷缓存 | testScenarioFakeIPDNSResidue：dns .critical + 文案精确；routeAndTunnel/proxyChain .ok；recommendedRepair == [.restoreDHCPDNS, .flushDNSCache]；另 testScenarioSystemResolutionPollutedByFakeIP（解析成功但返回 198.18.x） | PASS |
+| ④ | TUN 退出残留路由 | L2 error「疑似 TUN 退出残留路由」+ 列出 0/1、128/1 → utun3；L1 列出 utun3 状态；推荐 tunExitRepair | testScenarioOrphanTunnelRoute：routeAndTunnel .critical + 文案；details 含「0/1」「utun3」；recommendedRepair == [.tunExitRepair]；L1 details 含 utun3「无数据通道」 | PASS |
+| ⑤ | 物理断网 | L1 error；L2 error（无默认路由）；L4/L5 error「外网不可达」；status=已断网；推荐 L3 续租/重置，不得推荐 L4；不得归因代理 | testScenarioPhysicalOffline：overall .offline；L1/L2/L4/L5 .critical；dns/网关含「外网不可达」；recommendedRepair == [.renewDHCP, .resetActiveInterface]；不含 deadProxy | PASS |
+| N1 | 有劫持路由 + mihomo 在跑 | 不得报残留；信息级「TUN 路由生效中（代理进程在运行）」 | testTunnelRoutesWithLiveProxyProcessIsNotOrphan：L2 .ok + 文案；不含 orphanTunnelRoute/tunExitRepair | PASS |
+| N2 | 代理指向非本机 | 不探活、不判死代理；「未检查（非本机代理）」 | testNonLocalProxyIsNotProbed：proxyChain .ok，summary ==「未检查（非本机代理）」；不含 deadProxy。QA 探针同样 5/5 | PASS |
+| N3 | DNS 是 Fake-IP 但系统解析成功 | 只报 warning「配置指向 Fake-IP 段（可疑）」，不得报解析失败/已断网 | testFakeIPConfigWithWorkingResolutionIsOnlyWarning：dns .warning + 文案；overall != .offline；summary 不含「解析失败」 | PASS |
+
+## 补充（仓库单测缺口，由 QA 探针补）
+- ND-01.2 第 2 分支：en0 RUNNING + 169.254.10.20 → L1 **warning** 且文案含「自指派」：仓库内无用例（场景⑤是 running=false → critical）；`nd01-probe.sh` 5/5 PASS（同分支）。
+- ND-01.3：探针构造 en0 + utun3 + utun4 → L1 details 同时列出两个 utun：PASS。
+- ND-01.14：testLayersRunConcurrentlyWithinBudget（各注入 300 ms → 墙钟 ≤1.5 s）+ testCancellationThrowsCancellationError；真机 367 ms。

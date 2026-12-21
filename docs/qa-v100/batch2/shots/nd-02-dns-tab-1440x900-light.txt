@@ -1,0 +1,10 @@
+file=nd-02-dns-tab-1440x900-light.png
+sha256=fcba1be816a8f2386c56a0bb4d36ecfb84383c5fc0c38a7340ae5909d8c4e360
+desc=DNS 查询页：记录类型 + 查询（页首含体检卡）
+version=0.9.1 / Build 8（HEAD a47a550）
+baseline_commit=867e66d
+captured_at=2026-12-21 08:10:26
+window=1440x900（960x700 图注明）
+appearance=light injected=false
+method=open -g + AX 读写 + screencapture -l（无激活/鼠标/键盘）
+runner=qa-engineer(t11)

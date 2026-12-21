@@ -1,0 +1,10 @@
+file=nd-01-health-card-960x700-light.png
+sha256=7dd183743ca3cf8c1052c19c2a41a9cf7a82679c80c815a03c4fedbd6538c7bc
+desc=960×700：体检卡与分段无横向溢出
+version=0.9.1 / Build 8（HEAD a47a550）
+baseline_commit=867e66d
+captured_at=2026-12-21 08:11:47
+window=1440x900（960x700 图注明）
+appearance=light injected=false
+method=open -g + AX 读写 + screencapture -l（无激活/鼠标/键盘）
+runner=qa-engineer(t11)

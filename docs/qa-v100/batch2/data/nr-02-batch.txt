@@ -1,0 +1,31 @@
+# NR-02 一键修复批次形状（HEAD a47a550）
+
+## fake 断言（仓库单测 testTunnelExitRunsOneBatchInFixedOrder）
+输入：Wi-Fi 死代理 127.0.0.1:7890 + DNS 198.18.0.2 + 路由 0.0.0.0/1、128.0.0.0/1、default → utun3；冲突进程 clash-verge
+期望批次（顺序固定，executor.batches.count == 1；singlePrivilegedCount == 0）：
+1. networksetup 关闭 Wi-Fi 的 HTTP/HTTPS/SOCKS 代理（ProxyCommandBuilder.commands(for: .direct, service: Wi-Fi)）
+2. networksetup -setdnsservers Wi-Fi Empty
+3. route -n delete -net 0.0.0.0/1 -interface utun3（allowsFailure）
+4. route -n delete -net 128.0.0.0/1 -interface utun3（allowsFailure）
+5. route -n delete default -interface utun3（allowsFailure）
+6. dscacheutil -flushcache
+7. killall -HUP mDNSResponder
+
+## QA 真机只读探测（NetworkRepairService().inspect(.tunnelExit)，未执行任何写命令）
+blockedReason = nil
+conflicts = ["WireGuard", "WireGuardNetworkExtension", "sing-box", "v2rayN"]
+commands = 9
+preview:
+  route -n delete default -interface utun6（允许失败）
+  route -n delete default -interface utun0（允许失败）
+  route -n delete default -interface utun1（允许失败）
+  route -n delete default -interface utun2（允许失败）
+  route -n delete default -interface utun3（允许失败）
+  route -n delete default -interface utun4（允许失败）
+  route -n delete default -interface utun5（允许失败）
+  dscacheutil -flushcache
+  killall -HUP mDNSResponder（允许失败）
+
+## UI（真机，只读；取消未执行）
+- 确认 Sheet：TUN 退出后断网一键修复 · L2 专项；需要管理员权限；影响清单=等级 L2 专项·极短（<1s）、命令 9 条·单批次一次授权；执行后 0.8 s 收敛并自动复测；按钮 取消 / 执行修复。
+- 冲突提醒：**仅在卡片「展开命令预览」后发现**（文案含 WireGuard、WireGuardNetworkExtension、sing-box、v2rayN + 「请先退出对应客户端…」）；确认 Sheet 内**没有**该段（见 QA 缺陷 B2-1）。

@@ -1,14 +1,10 @@
-# 截图铭牌
 file=nd-02-dns-server-vs-system-1440x900-light.png
-sha256=9b41a5f3e2b05ad6113c7763835f0618b08a0c225d8e50b45f40bd4541724ff2
-desc=DNS 查询：上游选择 阿里 223.5.5.5（dig 首个参数 @223.5.5.5）与系统真实解析 mDNSResponder 并发对照；example.com A 两侧一致（104.20.23.154 / 172.66.147.243）。系统解析行独立标注来源，不写成「公共 DNS」
-version=0.9.1 / Build 8（未 commit，工作区）
+sha256=6e5546faeda7eca89d25e16411e5e47bbbc01117caa8ff0fddbfa83572508f98
+desc=上游 DNS 选择器「系统默认 @server」与说明；体检卡 L4 展示系统解析与双公共 DNS 三通道
+version=0.9.1 / Build 8（HEAD a47a550）
 baseline_commit=867e66d
-app_process_start=Mon Dec 21 07:34:03 2026
-captured_at=2026-12-21 07:36:32 +0800
-loadavg={ 15.08 24.38 22.70 }
-window=1440x900 appearance=light appearance_follows_system=yes
-injected=false（无 mock；真实 dig / dscacheutil / 真实系统代理与 DNS 配置）
-capture=screencapture -l <cgid>（AX 驱动：/tmp/sbaxv8 windows|frame|press|dump，/tmp/sbdrive click|type|key|pick|setbar）
-operator=frontend-developer(t8)
-evidence_origin=前台操作禁令下达前的 AX 驱动采集（已停止）；所拍构建与最终工作树的差异仅限「自定义…」分支的提示/报错文案，本组截图不含该分支，视觉与最终代码一致
+captured_at=2026-12-21 08:11:14
+window=1440x900（960x700 图注明）
+appearance=light injected=false
+method=open -g + AX 读写 + screencapture -l（无激活/鼠标/键盘）
+runner=qa-engineer(t11)

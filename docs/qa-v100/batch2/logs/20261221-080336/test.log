@@ -1,0 +1,869 @@
+[0/1] Planning build
+Building for debugging...
+[0/4] Write swift-version--58304C5D6DBC2206.txt
+Build complete! (0.46s)
+Test Suite 'All tests' started at 2026-12-21 08:04:17.071.
+Test Suite 'MacToolboxPackageTests.xctest' started at 2026-12-21 08:04:17.073.
+Test Suite 'AuditLoggerTests' started at 2026-12-21 08:04:17.073.
+Test Case '-[MacToolboxCoreTests.AuditLoggerTests testAuditLoggerRejectsSymlinkTarget]' started.
+Test Case '-[MacToolboxCoreTests.AuditLoggerTests testAuditLoggerRejectsSymlinkTarget]' passed (0.003 seconds).
+Test Case '-[MacToolboxCoreTests.AuditLoggerTests testLogPersistReloadClearAndSanitize]' started.
+Test Case '-[MacToolboxCoreTests.AuditLoggerTests testLogPersistReloadClearAndSanitize]' passed (0.004 seconds).
+Test Case '-[MacToolboxCoreTests.AuditLoggerTests testMemoryOnlyLogger]' started.
+Test Case '-[MacToolboxCoreTests.AuditLoggerTests testMemoryOnlyLogger]' passed (0.000 seconds).
+Test Suite 'AuditLoggerTests' passed at 2026-12-21 08:04:17.080.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.007 (0.007) seconds
+Test Suite 'BatteryHealthAndConditionTests' started at 2026-12-21 08:04:17.080.
+Test Case '-[MacToolboxCoreTests.BatteryHealthAndConditionTests testConditionMapperUsesSystemValueOnly]' started.
+Test Case '-[MacToolboxCoreTests.BatteryHealthAndConditionTests testConditionMapperUsesSystemValueOnly]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.BatteryHealthAndConditionTests testHealthPercentUsesCapacityPair]' started.
+Test Case '-[MacToolboxCoreTests.BatteryHealthAndConditionTests testHealthPercentUsesCapacityPair]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.BatteryHealthAndConditionTests testLiveBatteryUsesSystemConditionAndNoFabricatedThreshold]' started.
+Test Case '-[MacToolboxCoreTests.BatteryHealthAndConditionTests testLiveBatteryUsesSystemConditionAndNoFabricatedThreshold]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.BatteryHealthAndConditionTests testMaxCapacityPrefersNominalCapacity]' started.
+Test Case '-[MacToolboxCoreTests.BatteryHealthAndConditionTests testMaxCapacityPrefersNominalCapacity]' passed (0.000 seconds).
+Test Suite 'BatteryHealthAndConditionTests' passed at 2026-12-21 08:04:17.084.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds
+Test Suite 'CoreHardeningV081Tests' started at 2026-12-21 08:04:17.084.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testCorruptLinesAreSkippedWithoutLosingValidEntriesOrWritingFile]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testCorruptLinesAreSkippedWithoutLosingValidEntriesOrWritingFile]' passed (0.762 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testDiskScanControlCancelIsVisibleWithin100ms]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testDiskScanControlCancelIsVisibleWithin100ms]' passed (0.011 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testDiskScanControlCountsSkippedEntriesConcurrently]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testDiskScanControlCountsSkippedEntriesConcurrently]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testDiskScanControlRepeatedCancelIsIdempotent]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testDiskScanControlRepeatedCancelIsIdempotent]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testDuAndFindArgumentsResolveSymlinkedRoot]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testDuAndFindArgumentsResolveSymlinkedRoot]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testGeneratedTrashDestinationPassesPrivilegedMVValidation]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testGeneratedTrashDestinationPassesPrivilegedMVValidation]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testNoTruncationRoundTripsAllEntries]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testNoTruncationRoundTripsAllEntries]' passed (0.019 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testParseDuSizesMatchesThroughSymlinkedRootPrefix]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testParseDuSizesMatchesThroughSymlinkedRootPrefix]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testSameNamedPlistInOneBatchGetsDistinctTrashTargets]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testSameNamedPlistInOneBatchGetsDistinctTrashTargets]' passed (0.003 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testTemperatureTextUsesSingleFormatForBothUnits]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testTemperatureTextUsesSingleFormatForBothUnits]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testTrashDestinationIsUniqueAcrossRepeatsAndThreads]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testTrashDestinationIsUniqueAcrossRepeatsAndThreads]' passed (0.012 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testTruncatedTailKeepsEntriesWhenCutSplitsAChineseCharacter]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testTruncatedTailKeepsEntriesWhenCutSplitsAChineseCharacter]' passed (0.172 seconds).
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testWindowStartingOnLineBoundaryKeepsEveryEntry]' started.
+Test Case '-[MacToolboxCoreTests.CoreHardeningV081Tests testWindowStartingOnLineBoundaryKeepsEveryEntry]' passed (0.777 seconds).
+Test Suite 'CoreHardeningV081Tests' passed at 2026-12-21 08:04:18.847.
+	 Executed 13 tests, with 0 failures (0 unexpected) in 1.762 (1.763) seconds
+Test Suite 'DNSQueryServerTests' started at 2026-12-21 08:04:18.847.
+Test Case '-[MacToolboxCoreTests.DNSQueryServerTests testConnectivityPublicDNSFailsWhenBothServersFail]' started.
+Test Case '-[MacToolboxCoreTests.DNSQueryServerTests testConnectivityPublicDNSFailsWhenBothServersFail]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.DNSQueryServerTests testConnectivityPublicDNSReallyUsesPublicServers]' started.
+Test Case '-[MacToolboxCoreTests.DNSQueryServerTests testConnectivityPublicDNSReallyUsesPublicServers]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.DNSQueryServerTests testDigUsesAtServerPrefixWhenServerProvided]' started.
+Test Case '-[MacToolboxCoreTests.DNSQueryServerTests testDigUsesAtServerPrefixWhenServerProvided]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.DNSQueryServerTests testDigWithoutServerKeepsSystemResolver]' started.
+Test Case '-[MacToolboxCoreTests.DNSQueryServerTests testDigWithoutServerKeepsSystemResolver]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.DNSQueryServerTests testDSCacheHostParserIgnoresNoise]' started.
+Test Case '-[MacToolboxCoreTests.DNSQueryServerTests testDSCacheHostParserIgnoresNoise]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.DNSQueryServerTests testInvalidServerIsRejectedWithoutCommand]' started.
+Test Case '-[MacToolboxCoreTests.DNSQueryServerTests testInvalidServerIsRejectedWithoutCommand]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.DNSQueryServerTests testSystemResolveEmptyOutputReportsMessage]' started.
+Test Case '-[MacToolboxCoreTests.DNSQueryServerTests testSystemResolveEmptyOutputReportsMessage]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.DNSQueryServerTests testSystemResolveParsesDSCacheHostOutput]' started.
+Test Case '-[MacToolboxCoreTests.DNSQueryServerTests testSystemResolveParsesDSCacheHostOutput]' passed (0.000 seconds).
+Test Suite 'DNSQueryServerTests' passed at 2026-12-21 08:04:18.851.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.003 (0.004) seconds
+Test Suite 'DNSServiceTests' started at 2026-12-21 08:04:18.851.
+Test Case '-[MacToolboxCoreTests.DNSServiceTests testReadDNSServersThrowsInsteadOfReturningEmpty]' started.
+Test Case '-[MacToolboxCoreTests.DNSServiceTests testReadDNSServersThrowsInsteadOfReturningEmpty]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.DNSServiceTests testResetToDHCPWritesEmpty]' started.
+Test Case '-[MacToolboxCoreTests.DNSServiceTests testResetToDHCPWritesEmpty]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.DNSServiceTests testSetDNSAbortsWhenPreReadFails]' started.
+Test Case '-[MacToolboxCoreTests.DNSServiceTests testSetDNSAbortsWhenPreReadFails]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.DNSServiceTests testSetDNSDeduplicatesPreservingOrder]' started.
+Test Case '-[MacToolboxCoreTests.DNSServiceTests testSetDNSDeduplicatesPreservingOrder]' passed (0.000 seconds).
+Test Suite 'DNSServiceTests' passed at 2026-12-21 08:04:18.853.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.001 (0.002) seconds
+Test Suite 'DiskCleanupConcurrencyTests' started at 2026-12-21 08:04:18.853.
+Test Case '-[MacToolboxCoreTests.DiskCleanupConcurrencyTests testFourRootsScanConcurrentlyAndMatchSerialResult]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupConcurrencyTests testFourRootsScanConcurrentlyAndMatchSerialResult]' passed (2.106 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupConcurrencyTests testPerRootTimeoutStillIsolatesCategory]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupConcurrencyTests testPerRootTimeoutStillIsolatesCategory]' passed (0.009 seconds).
+Test Suite 'DiskCleanupConcurrencyTests' passed at 2026-12-21 08:04:20.968.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 2.115 (2.115) seconds
+Test Suite 'DiskCleanupTests' started at 2026-12-21 08:04:20.968.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testCacheDirectoryInclusion]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testCacheDirectoryInclusion]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testDenyListRejectsAllProtectedPaths]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testDenyListRejectsAllProtectedPaths]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testIsWithinUsesPathBoundary]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testIsWithinUsesPathBoundary]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testMountDetectionDegradesWhenHdiutilUnavailable]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testMountDetectionDegradesWhenHdiutilUnavailable]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testMountedImageIsSkippedAndNotSelectable]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testMountedImageIsSkippedAndNotSelectable]' passed (0.009 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testOutsideWhitelistWinsOverChangedSinceScan]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testOutsideWhitelistWinsOverChangedSinceScan]' passed (0.010 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testParseMountedImagesFromPlist]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testParseMountedImagesFromPlist]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testRunningAppMarksCachesAndDerivedData]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testRunningAppMarksCachesAndDerivedData]' passed (0.012 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testScanClassifiesWhitelistedItemsOnly]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testScanClassifiesWhitelistedItemsOnly]' passed (0.021 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testScanNeverEmitsDeniedPath]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testScanNeverEmitsDeniedPath]' passed (0.009 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testServiceHandsOnlyTheURLToTrashImplementation]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testServiceHandsOnlyTheURLToTrashImplementation]' passed (0.009 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testStaleInstallerIsMarked]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testStaleInstallerIsMarked]' passed (0.008 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testSymbolicLinkIsSkippedWithoutFollowingTarget]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testSymbolicLinkIsSkippedWithoutFollowingTarget]' passed (0.008 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testSymlinkedCacheDirectoryIsListedAsSkipped]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testSymlinkedCacheDirectoryIsListedAsSkipped]' passed (0.013 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testTrashRejectsItemReplacedSinceScan]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testTrashRejectsItemReplacedSinceScan]' passed (0.009 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testTrashRejectsPathOutsideWhitelist]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testTrashRejectsPathOutsideWhitelist]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testTrashReportsPerItemAndDegradesOnFailure]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testTrashReportsPerItemAndDegradesOnFailure]' passed (0.012 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testTrashSkipsItemDeletedAfterScan]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testTrashSkipsItemDeletedAfterScan]' passed (0.010 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testVolumeNameFallbackDetectsMountedImage]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTests testVolumeNameFallbackDetectsMountedImage]' passed (0.010 seconds).
+Test Suite 'DiskCleanupTests' passed at 2026-12-21 08:04:21.116.
+	 Executed 19 tests, with 0 failures (0 unexpected) in 0.145 (0.148) seconds
+Test Suite 'DiskCleanupTimeoutTests' started at 2026-12-21 08:04:21.116.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testInstallerFindArgumentsAreFixedAndShellFree]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testInstallerFindArgumentsAreFixedAndShellFree]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testInstallerRootTimeoutSkipsCategoryWithoutBlockingOthers]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testInstallerRootTimeoutSkipsCategoryWithoutBlockingOthers]' passed (0.003 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testNormalRootProducesItemsAndUsesFixedFindArguments]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testNormalRootProducesItemsAndUsesFixedFindArguments]' passed (0.006 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testParseDuSizesKeepsOnlyDirectChildren]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testParseDuSizesKeepsOnlyDirectChildren]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testParseNULSeparatedPaths]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testParseNULSeparatedPaths]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testPermissionDeniedRootMarksCategoryDenied]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testPermissionDeniedRootMarksCategoryDenied]' passed (0.003 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testScanDurationBoundedByRootCountsTimesTimeout]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testScanDurationBoundedByRootCountsTimesTimeout]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testSizingTimeoutKeepsItemsAndMarksUnsized]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testSizingTimeoutKeepsItemsAndMarksUnsized]' passed (0.004 seconds).
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testUnreadableEntryGetsPermissionDeniedSkipReason]' started.
+Test Case '-[MacToolboxCoreTests.DiskCleanupTimeoutTests testUnreadableEntryGetsPermissionDeniedSkipReason]' passed (0.003 seconds).
+Test Suite 'DiskCleanupTimeoutTests' passed at 2026-12-21 08:04:21.139.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.022 (0.023) seconds
+Test Suite 'IPv6PingRoutingTests' started at 2026-12-21 08:04:21.139.
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testInvalidTargetRunsNothing]' started.
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testInvalidTargetRunsNothing]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testIPv4AndHostnameKeepUsingPing]' started.
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testIPv4AndHostnameKeepUsingPing]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testIPv4ParserRegressionKeepsStddev]' started.
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testIPv4ParserRegressionKeepsStddev]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testIPv6TargetRoutesToPing6WithoutMillisecondFlag]' started.
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testIPv6TargetRoutesToPing6WithoutMillisecondFlag]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testLoopbackIPv6RoutesToPing6]' started.
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testLoopbackIPv6RoutesToPing6]' passed (0.106 seconds).
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testPing6LoopbackSmoke]' started.
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testPing6LoopbackSmoke]' passed (0.008 seconds).
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testPing6ReadonlyToolIsNotPrivileged]' started.
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testPing6ReadonlyToolIsNotPrivileged]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testPing6SampleOutputParsesLossAndLatency]' started.
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testPing6SampleOutputParsesLossAndLatency]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testPing6TotalLossSample]' started.
+Test Case '-[MacToolboxCoreTests.IPv6PingRoutingTests testPing6TotalLossSample]' passed (0.000 seconds).
+Test Suite 'IPv6PingRoutingTests' passed at 2026-12-21 08:04:21.258.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.117 (0.118) seconds
+Test Suite 'LaunchItemBatchDeletionTests' started at 2026-12-21 08:04:21.258.
+Test Case '-[MacToolboxCoreTests.LaunchItemBatchDeletionTests testDeletablePathGuardRejectsUnsafeTargets]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemBatchDeletionTests testDeletablePathGuardRejectsUnsafeTargets]' passed (0.004 seconds).
+Test Case '-[MacToolboxCoreTests.LaunchItemBatchDeletionTests testDeletedAppleAndSystemItemsAreSkippedWithoutBatch]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemBatchDeletionTests testDeletedAppleAndSystemItemsAreSkippedWithoutBatch]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.LaunchItemBatchDeletionTests testDeletePrivilegedItemsUseSingleAuthorizationBatch]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemBatchDeletionTests testDeletePrivilegedItemsUseSingleAuthorizationBatch]' passed (0.003 seconds).
+Test Case '-[MacToolboxCoreTests.LaunchItemBatchDeletionTests testDeleteUserAgentMovesPlistToTrash]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemBatchDeletionTests testDeleteUserAgentMovesPlistToTrash]' passed (0.034 seconds).
+Test Case '-[MacToolboxCoreTests.LaunchItemBatchDeletionTests testPlanRejectsSymlinkedUserAgent]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemBatchDeletionTests testPlanRejectsSymlinkedUserAgent]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.LaunchItemBatchDeletionTests testPlanSkipsProtectedScopesAndAppleLabels]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemBatchDeletionTests testPlanSkipsProtectedScopesAndAppleLabels]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.LaunchItemBatchDeletionTests testPrivilegedMVCommandValidation]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemBatchDeletionTests testPrivilegedMVCommandValidation]' passed (0.000 seconds).
+Test Suite 'LaunchItemBatchDeletionTests' passed at 2026-12-21 08:04:21.302.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.043 (0.044) seconds
+Test Suite 'LaunchItemDisplayNameTests' started at 2026-12-21 08:04:21.302.
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testAppBundleNameWins]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testAppBundleNameWins]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testBashAndOsascriptCases]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testBashAndOsascriptCases]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testDemoItemsGetFriendlyNames]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testDemoItemsGetFriendlyNames]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testExecutableBasenameBeforeLabel]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testExecutableBasenameBeforeLabel]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testFinalFallbackKeepsOriginalLabel]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testFinalFallbackKeepsOriginalLabel]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testHumanizedLabelFallback]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testHumanizedLabelFallback]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testInterpreterNameNormalization]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testInterpreterNameNormalization]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testInterpreterWithoutScriptUsesLabelSegments]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testInterpreterWithoutScriptUsesLabelSegments]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testLabelFieldStaysRawWhileDisplayNameDerived]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testLabelFieldStaysRawWhileDisplayNameDerived]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testPythonScriptArgumentBecomesName]' started.
+Test Case '-[MacToolboxCoreTests.LaunchItemDisplayNameTests testPythonScriptArgumentBecomesName]' passed (0.000 seconds).
+Test Suite 'LaunchItemDisplayNameTests' passed at 2026-12-21 08:04:21.304.
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+Test Suite 'LoopbackPortProbeTests' started at 2026-12-21 08:04:21.304.
+Test Case '-[MacToolboxCoreTests.LoopbackPortProbeTests testReachableWhenListening]' started.
+Test Case '-[MacToolboxCoreTests.LoopbackPortProbeTests testReachableWhenListening]' passed (0.002 seconds).
+Test Suite 'LoopbackPortProbeTests' passed at 2026-12-21 08:04:21.306.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+Test Suite 'MachOArchitectureParserTests' started at 2026-12-21 08:04:21.306.
+Test Case '-[MacToolboxCoreTests.MachOArchitectureParserTests testArchitectureDisplayAndSortRank]' started.
+Test Case '-[MacToolboxCoreTests.MachOArchitectureParserTests testArchitectureDisplayAndSortRank]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.MachOArchitectureParserTests testCPUBasisNormalization]' started.
+Test Case '-[MacToolboxCoreTests.MachOArchitectureParserTests testCPUBasisNormalization]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.MachOArchitectureParserTests testFatHeaders]' started.
+Test Case '-[MacToolboxCoreTests.MachOArchitectureParserTests testFatHeaders]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.MachOArchitectureParserTests testMalformedAndUnknownHeaders]' started.
+Test Case '-[MacToolboxCoreTests.MachOArchitectureParserTests testMalformedAndUnknownHeaders]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.MachOArchitectureParserTests testProcessFilterArchitectureAndSearch]' started.
+Test Case '-[MacToolboxCoreTests.MachOArchitectureParserTests testProcessFilterArchitectureAndSearch]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.MachOArchitectureParserTests testThinHeaders]' started.
+Test Case '-[MacToolboxCoreTests.MachOArchitectureParserTests testThinHeaders]' passed (0.000 seconds).
+Test Suite 'MachOArchitectureParserTests' passed at 2026-12-21 08:04:21.307.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'NettopTests' started at 2026-12-21 08:04:21.307.
+Test Case '-[MacToolboxCoreTests.NettopTests testMalformedCSVIsIgnored]' started.
+Test Case '-[MacToolboxCoreTests.NettopTests testMalformedCSVIsIgnored]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NettopTests testParseSnapshotsAndQuotedNames]' started.
+Test Case '-[MacToolboxCoreTests.NettopTests testParseSnapshotsAndQuotedNames]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NettopTests testPerProcessNetworkServiceAvailableWithTwoSamples]' started.
+Test Case '-[MacToolboxCoreTests.NettopTests testPerProcessNetworkServiceAvailableWithTwoSamples]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.NettopTests testPerProcessNetworkServiceUnavailableOnFailure]' started.
+Test Case '-[MacToolboxCoreTests.NettopTests testPerProcessNetworkServiceUnavailableOnFailure]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NettopTests testPerProcessNetworkServiceUnavailableWhenSingleSample]' started.
+Test Case '-[MacToolboxCoreTests.NettopTests testPerProcessNetworkServiceUnavailableWhenSingleSample]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NettopTests testRateCounterResetIsZeroNotNegative]' started.
+Test Case '-[MacToolboxCoreTests.NettopTests testRateCounterResetIsZeroNotNegative]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NettopTests testRatesComputation]' started.
+Test Case '-[MacToolboxCoreTests.NettopTests testRatesComputation]' passed (0.000 seconds).
+Test Suite 'NettopTests' passed at 2026-12-21 08:04:21.310.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+Test Suite 'NetworkDiagnosticsServiceTests' started at 2026-12-21 08:04:21.310.
+Test Case '-[MacToolboxCoreTests.NetworkDiagnosticsServiceTests testCancellationThrowsCancellationError]' started.
+Test Case '-[MacToolboxCoreTests.NetworkDiagnosticsServiceTests testCancellationThrowsCancellationError]' passed (0.057 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkDiagnosticsServiceTests testCollectorUsesRealServerArgumentsAndCommands]' started.
+Test Case '-[MacToolboxCoreTests.NetworkDiagnosticsServiceTests testCollectorUsesRealServerArgumentsAndCommands]' passed (0.006 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkDiagnosticsServiceTests testDeadProxyProbeIsInjected]' started.
+Test Case '-[MacToolboxCoreTests.NetworkDiagnosticsServiceTests testDeadProxyProbeIsInjected]' passed (0.005 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkDiagnosticsServiceTests testInitIssuesNoRequestsOrCommands]' started.
+Test Case '-[MacToolboxCoreTests.NetworkDiagnosticsServiceTests testInitIssuesNoRequestsOrCommands]' passed (0.006 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkDiagnosticsServiceTests testLayersRunConcurrentlyWithinBudget]' started.
+Test Case '-[MacToolboxCoreTests.NetworkDiagnosticsServiceTests testLayersRunConcurrentlyWithinBudget]' passed (0.609 seconds).
+Test Suite 'NetworkDiagnosticsServiceTests' passed at 2026-12-21 08:04:21.994.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.683 (0.684) seconds
+Test Suite 'NetworkHealthMatrixTests' started at 2026-12-21 08:04:21.994.
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testActiveInterfaceWithoutIPv4IsCritical]' started.
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testActiveInterfaceWithoutIPv4IsCritical]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testFakeIPConfigWithWorkingResolutionIsOnlyWarning]' started.
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testFakeIPConfigWithWorkingResolutionIsOnlyWarning]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testLoopbackDNSWithoutListenerIsConfigAnomaly]' started.
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testLoopbackDNSWithoutListenerIsConfigAnomaly]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testNonLocalProxyIsNotProbed]' started.
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testNonLocalProxyIsNotProbed]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testScenarioDeadProxy]' started.
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testScenarioDeadProxy]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testScenarioFakeIPDNSResidue]' started.
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testScenarioFakeIPDNSResidue]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testScenarioHealthy]' started.
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testScenarioHealthy]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testScenarioOrphanTunnelRoute]' started.
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testScenarioOrphanTunnelRoute]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testScenarioPhysicalOffline]' started.
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testScenarioPhysicalOffline]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testScenarioSystemResolutionPollutedByFakeIP]' started.
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testScenarioSystemResolutionPollutedByFakeIP]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testTunnelRoutesWithLiveProxyProcessIsNotOrphan]' started.
+Test Case '-[MacToolboxCoreTests.NetworkHealthMatrixTests testTunnelRoutesWithLiveProxyProcessIsNotOrphan]' passed (0.000 seconds).
+Test Suite 'NetworkHealthMatrixTests' passed at 2026-12-21 08:04:22.004.
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.006 (0.010) seconds
+Test Suite 'NetworkHealthStoreWiringTests' started at 2026-12-21 08:04:22.004.
+Test Case '-[MacToolboxCoreTests.NetworkHealthStoreWiringTests testCancelNetworkHealthResetsStateAndKeepsPreviousReport]' started.
+Test Case '-[MacToolboxCoreTests.NetworkHealthStoreWiringTests testCancelNetworkHealthResetsStateAndKeepsPreviousReport]' passed (0.022 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkHealthStoreWiringTests testDemoModeReturnsDemoReportWithoutRealProbes]' started.
+Test Case '-[MacToolboxCoreTests.NetworkHealthStoreWiringTests testDemoModeReturnsDemoReportWithoutRealProbes]' passed (0.005 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkHealthStoreWiringTests testRunNetworkHealthPopulatesReportAndResetsState]' started.
+Test Case '-[MacToolboxCoreTests.NetworkHealthStoreWiringTests testRunNetworkHealthPopulatesReportAndResetsState]' passed (0.004 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkHealthStoreWiringTests testSecondRunSupersedesFirst]' started.
+Test Case '-[MacToolboxCoreTests.NetworkHealthStoreWiringTests testSecondRunSupersedesFirst]' passed (0.419 seconds).
+Test Suite 'NetworkHealthStoreWiringTests' passed at 2026-12-21 08:04:22.456.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.451 (0.452) seconds
+Test Suite 'NetworkRepairTests' started at 2026-12-21 08:04:22.456.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testAuditDetailCarriesSnapshotCommandsAndRecheck]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testAuditDetailCarriesSnapshotCommandsAndRecheck]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testAuthorizationCancelledLeavesZeroChangeAndNoSnapshot]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testAuthorizationCancelledLeavesZeroChangeAndNoSnapshot]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testCancelledRepairWritesOneCancelledAuditEntry]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testCancelledRepairWritesOneCancelledAuditEntry]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testConcurrentExecuteIsIgnored]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testConcurrentExecuteIsIgnored]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testDemoModeBlocksAllRepairActions]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testDemoModeBlocksAllRepairActions]' passed (0.004 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testEveryGeneratedCommandPassesPrivilegedWhitelist]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testEveryGeneratedCommandPassesPrivilegedWhitelist]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testFailureMessageCarriesNextStep]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testFailureMessageCarriesNextStep]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testFailureRollsBackProxyAndDNS]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testFailureRollsBackProxyAndDNS]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testFailureWithRollbackFailureAsksForManualCheck]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testFailureWithRollbackFailureAsksForManualCheck]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testLadderActionsCommandShapes]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testLadderActionsCommandShapes]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testNoConflictProcessesMeansNoWarning]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testNoConflictProcessesMeansNoWarning]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testProxyReadFailureBlocksWithZeroWrites]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testProxyReadFailureBlocksWithZeroWrites]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testRecheckUsesInjectedClockAndComparesLayers]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testRecheckUsesInjectedClockAndComparesLayers]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testRestartNetworkServiceArgumentsAreWhitelisted]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testRestartNetworkServiceArgumentsAreWhitelisted]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testRestartNetworkServiceBuildsOffOnPairsInOneBatch]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testRestartNetworkServiceBuildsOffOnPairsInOneBatch]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testRestartNetworkServiceFailureReenablesServices]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testRestartNetworkServiceFailureReenablesServices]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testRiskWordingDoesNotLeakAcrossLevels]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testRiskWordingDoesNotLeakAcrossLevels]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testSettleSecondsPerLevel]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testSettleSecondsPerLevel]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testSixRepairActionsAndLevelMapping]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testSixRepairActionsAndLevelMapping]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testSnapshotIsPersistedAndReadableAfterReconstruction]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testSnapshotIsPersistedAndReadableAfterReconstruction]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testTunnelExitOmitsStepsThatAreNotNeeded]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testTunnelExitOmitsStepsThatAreNotNeeded]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testTunnelExitRunsOneBatchInFixedOrder]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairTests testTunnelExitRunsOneBatchInFixedOrder]' passed (0.001 seconds).
+Test Suite 'NetworkRepairTests' passed at 2026-12-21 08:04:22.479.
+	 Executed 22 tests, with 0 failures (0 unexpected) in 0.021 (0.023) seconds
+Test Suite 'NetworkRepairWhitelistTests' started at 2026-12-21 08:04:22.479.
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testEveryWhitelistedToolPathExistsAndIsExecutable]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testEveryWhitelistedToolPathExistsAndIsExecutable]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testIPConfigDHCPRenewAllowed]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testIPConfigDHCPRenewAllowed]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testIPConfigOutOfBoundsRejected]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testIPConfigOutOfBoundsRejected]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testKillallOutOfBoundsRejected]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testKillallOutOfBoundsRejected]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testKillallWhitelistExpandedToThreeExactSets]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testKillallWhitelistExpandedToThreeExactSets]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testNetworkServiceEnabledAllowed]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testNetworkServiceEnabledAllowed]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testNetworkServiceEnabledOutOfBoundsRejected]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testNetworkServiceEnabledOutOfBoundsRejected]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testRepairToolsArePrivilegedAndPing6IsNot]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testRepairToolsArePrivilegedAndPing6IsNot]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testRouteDeleteAllowedShapes]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testRouteDeleteAllowedShapes]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testRouteDeleteOutOfBoundsRejected]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testRouteDeleteOutOfBoundsRejected]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testValidatorHelpers]' started.
+Test Case '-[MacToolboxCoreTests.NetworkRepairWhitelistTests testValidatorHelpers]' passed (0.000 seconds).
+Test Suite 'NetworkRepairWhitelistTests' passed at 2026-12-21 08:04:22.482.
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds
+Test Suite 'ParserTests' started at 2026-12-21 08:04:22.482.
+Test Case '-[MacToolboxCoreTests.ParserTests testInterfaceTypeDescriptions]' started.
+Test Case '-[MacToolboxCoreTests.ParserTests testInterfaceTypeDescriptions]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ParserTests testLsofParser]' started.
+Test Case '-[MacToolboxCoreTests.ParserTests testLsofParser]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ParserTests testPingOutputParsing]' started.
+Test Case '-[MacToolboxCoreTests.ParserTests testPingOutputParsing]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ParserTests testPMSetParserDoesNotMisreportDischargingAsCharging]' started.
+Test Case '-[MacToolboxCoreTests.ParserTests testPMSetParserDoesNotMisreportDischargingAsCharging]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ParserTests testPrivilegedPlistPathGuardRejectsUnsafeTargets]' started.
+Test Case '-[MacToolboxCoreTests.ParserTests testPrivilegedPlistPathGuardRejectsUnsafeTargets]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.ParserTests testRouteOutputParsing]' started.
+Test Case '-[MacToolboxCoreTests.ParserTests testRouteOutputParsing]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ParserTests testSCUtilDNSParse]' started.
+Test Case '-[MacToolboxCoreTests.ParserTests testSCUtilDNSParse]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ParserTests testServiceDNSServersParse]' started.
+Test Case '-[MacToolboxCoreTests.ParserTests testServiceDNSServersParse]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ParserTests testVMStatParserAndPMSetParser]' started.
+Test Case '-[MacToolboxCoreTests.ParserTests testVMStatParserAndPMSetParser]' passed (0.001 seconds).
+Test Suite 'ParserTests' passed at 2026-12-21 08:04:22.487.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.005 (0.005) seconds
+Test Suite 'PrivilegeHealthTests' started at 2026-12-21 08:04:22.487.
+Test Case '-[MacToolboxCoreTests.PrivilegeHealthTests testAdHocReportFlagsPermissionResets]' started.
+Test Case '-[MacToolboxCoreTests.PrivilegeHealthTests testAdHocReportFlagsPermissionResets]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PrivilegeHealthTests testHelperModeIsDialogOnly]' started.
+Test Case '-[MacToolboxCoreTests.PrivilegeHealthTests testHelperModeIsDialogOnly]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PrivilegeHealthTests testParseSigningProfileBranches]' started.
+Test Case '-[MacToolboxCoreTests.PrivilegeHealthTests testParseSigningProfileBranches]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PrivilegeHealthTests testSigningProfileDegradesWhenCodesignUnavailable]' started.
+Test Case '-[MacToolboxCoreTests.PrivilegeHealthTests testSigningProfileDegradesWhenCodesignUnavailable]' passed (0.000 seconds).
+Test Suite 'PrivilegeHealthTests' passed at 2026-12-21 08:04:22.488.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'PrivilegedMVBoundaryTests' started at 2026-12-21 08:04:22.488.
+Test Case '-[MacToolboxCoreTests.PrivilegedMVBoundaryTests testHomeDirectoryItselfRejected]' started.
+Test Case '-[MacToolboxCoreTests.PrivilegedMVBoundaryTests testHomeDirectoryItselfRejected]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PrivilegedMVBoundaryTests testOtherUserTrashRejected]' started.
+Test Case '-[MacToolboxCoreTests.PrivilegedMVBoundaryTests testOtherUserTrashRejected]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PrivilegedMVBoundaryTests testParentTraversalRejected]' started.
+Test Case '-[MacToolboxCoreTests.PrivilegedMVBoundaryTests testParentTraversalRejected]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PrivilegedMVBoundaryTests testSourceSideRulesUnchanged]' started.
+Test Case '-[MacToolboxCoreTests.PrivilegedMVBoundaryTests testSourceSideRulesUnchanged]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PrivilegedMVBoundaryTests testSubdirectoryOfTrashRejected]' started.
+Test Case '-[MacToolboxCoreTests.PrivilegedMVBoundaryTests testSubdirectoryOfTrashRejected]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PrivilegedMVBoundaryTests testSymlinkedParentRejected]' started.
+Test Case '-[MacToolboxCoreTests.PrivilegedMVBoundaryTests testSymlinkedParentRejected]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.PrivilegedMVBoundaryTests testTemplatedAndSpacedFileNamesAllowed]' started.
+Test Case '-[MacToolboxCoreTests.PrivilegedMVBoundaryTests testTemplatedAndSpacedFileNamesAllowed]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PrivilegedMVBoundaryTests testTrashRootDestinationAllowed]' started.
+Test Case '-[MacToolboxCoreTests.PrivilegedMVBoundaryTests testTrashRootDestinationAllowed]' passed (0.000 seconds).
+Test Suite 'PrivilegedMVBoundaryTests' passed at 2026-12-21 08:04:22.491.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.002 (0.003) seconds
+Test Suite 'ProcessAppIdentifierTests' started at 2026-12-21 08:04:22.491.
+Test Case '-[MacToolboxCoreTests.ProcessAppIdentifierTests testChineseAppNameIsPreserved]' started.
+Test Case '-[MacToolboxCoreTests.ProcessAppIdentifierTests testChineseAppNameIsPreserved]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessAppIdentifierTests testFilterSearchesAppNameAndSortsByApp]' started.
+Test Case '-[MacToolboxCoreTests.ProcessAppIdentifierTests testFilterSearchesAppNameAndSortsByApp]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessAppIdentifierTests testNestedHelperBelongsToOuterApp]' started.
+Test Case '-[MacToolboxCoreTests.ProcessAppIdentifierTests testNestedHelperBelongsToOuterApp]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessAppIdentifierTests testNonAppPathsReturnNil]' started.
+Test Case '-[MacToolboxCoreTests.ProcessAppIdentifierTests testNonAppPathsReturnNil]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessAppIdentifierTests testPSPipelineFillsAppName]' started.
+Test Case '-[MacToolboxCoreTests.ProcessAppIdentifierTests testPSPipelineFillsAppName]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessAppIdentifierTests testTopLevelAppExtraction]' started.
+Test Case '-[MacToolboxCoreTests.ProcessAppIdentifierTests testTopLevelAppExtraction]' passed (0.000 seconds).
+Test Suite 'ProcessAppIdentifierTests' passed at 2026-12-21 08:04:22.492.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'ProcessArchitectureReaderLiveTests' started at 2026-12-21 08:04:22.492.
+Test Case '-[MacToolboxCoreTests.ProcessArchitectureReaderLiveTests testLiveSamplerReadsOwnArchitecture]' started.
+Test Case '-[MacToolboxCoreTests.ProcessArchitectureReaderLiveTests testLiveSamplerReadsOwnArchitecture]' passed (0.103 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessArchitectureReaderLiveTests testPIDReuseProtectionWithSpawnedProcess]' started.
+Test Case '-[MacToolboxCoreTests.ProcessArchitectureReaderLiveTests testPIDReuseProtectionWithSpawnedProcess]' passed (0.009 seconds).
+Test Suite 'ProcessArchitectureReaderLiveTests' passed at 2026-12-21 08:04:22.604.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.112 (0.112) seconds
+Test Suite 'ProcessControllerIdentityTests' started at 2026-12-21 08:04:22.604.
+Test Case '-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalAcceptsPreciseMatchWithinHalfSecond]' started.
+Test Case '-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalAcceptsPreciseMatchWithinHalfSecond]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalBlockedByLiveProtectionCheck]' started.
+Test Case '-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalBlockedByLiveProtectionCheck]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalBlockedWhenPrivilegedRecheckSeesProtection]' started.
+Test Case '-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalBlockedWhenPrivilegedRecheckSeesProtection]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalRefusedWhenExpectedStartTimeMissing]' started.
+Test Case '-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalRefusedWhenExpectedStartTimeMissing]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalRefusedWhenLiveStartTimeMissing]' started.
+Test Case '-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalRefusedWhenLiveStartTimeMissing]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalRefusedWhenStartTimeShiftedBeyondHalfSecond]' started.
+Test Case '-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalRefusedWhenStartTimeShiftedBeyondHalfSecond]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalReportsNotFoundWhenProcessDisappeared]' started.
+Test Case '-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalReportsNotFoundWhenProcessDisappeared]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalUsesCoarseToleranceWhenStartTimeIsApproximate]' started.
+Test Case '-[MacToolboxCoreTests.ProcessControllerIdentityTests testSignalUsesCoarseToleranceWhenStartTimeIsApproximate]' passed (0.000 seconds).
+Test Suite 'ProcessControllerIdentityTests' passed at 2026-12-21 08:04:22.608.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.002 (0.003) seconds
+Test Suite 'ProcessFilterPerformanceTests' started at 2026-12-21 08:04:22.608.
+Test Case '-[MacToolboxCoreTests.ProcessFilterPerformanceTests testBenchmarkFixtureFilterSemantics]' started.
+Test Case '-[MacToolboxCoreTests.ProcessFilterPerformanceTests testBenchmarkFixtureFilterSemantics]' passed (0.008 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessFilterPerformanceTests testRefreshBudgetFor1200Processes]' started.
+Test Case '-[MacToolboxCoreTests.ProcessFilterPerformanceTests testRefreshBudgetFor1200Processes]' passed (0.222 seconds).
+Test Suite 'ProcessFilterPerformanceTests' passed at 2026-12-21 08:04:22.838.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.230 (0.230) seconds
+Test Suite 'ProcessParsingTests' started at 2026-12-21 08:04:22.838.
+Test Case '-[MacToolboxCoreTests.ProcessParsingTests testLiveProcessSamplerReturnsCurrentProcess]' started.
+Test Case '-[MacToolboxCoreTests.ProcessParsingTests testLiveProcessSamplerReturnsCurrentProcess]' passed (0.100 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessParsingTests testParseElapsed]' started.
+Test Case '-[MacToolboxCoreTests.ProcessParsingTests testParseElapsed]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessParsingTests testParsePSRowsWithSpacesInPath]' started.
+Test Case '-[MacToolboxCoreTests.ProcessParsingTests testParsePSRowsWithSpacesInPath]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessParsingTests testProcessFilteringAndSorting]' started.
+Test Case '-[MacToolboxCoreTests.ProcessParsingTests testProcessFilteringAndSorting]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessParsingTests testProcessGuard]' started.
+Test Case '-[MacToolboxCoreTests.ProcessParsingTests testProcessGuard]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessParsingTests testProtectedProcessSignalIsBlockedWithoutTouchingSystem]' started.
+Test Case '-[MacToolboxCoreTests.ProcessParsingTests testProtectedProcessSignalIsBlockedWithoutTouchingSystem]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessParsingTests testSampleSingleUsesKernelStartTime]' started.
+Test Case '-[MacToolboxCoreTests.ProcessParsingTests testSampleSingleUsesKernelStartTime]' passed (0.111 seconds).
+Test Suite 'ProcessParsingTests' passed at 2026-12-21 08:04:23.051.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.212 (0.213) seconds
+Test Suite 'ProcessRunnerStressTests' started at 2026-12-21 08:04:23.051.
+Test Case '-[MacToolboxCoreTests.ProcessRunnerStressTests testInterleavedStreamsAreByteExactTwentyTimes]' started.
+Test Case '-[MacToolboxCoreTests.ProcessRunnerStressTests testInterleavedStreamsAreByteExactTwentyTimes]' passed (1.868 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessRunnerStressTests testLargeStdoutIsByteExactTwentyTimes]' started.
+Test Case '-[MacToolboxCoreTests.ProcessRunnerStressTests testLargeStdoutIsByteExactTwentyTimes]' passed (0.083 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessRunnerStressTests testTimeoutReturnsPromptlyWithoutBlocking]' started.
+Test Case '-[MacToolboxCoreTests.ProcessRunnerStressTests testTimeoutReturnsPromptlyWithoutBlocking]' passed (5.031 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessRunnerStressTests testTimeoutWithGrandchildHoldingPipeDoesNotHang]' started.
+Test Case '-[MacToolboxCoreTests.ProcessRunnerStressTests testTimeoutWithGrandchildHoldingPipeDoesNotHang]' passed (0.019 seconds).
+Test Suite 'ProcessRunnerStressTests' passed at 2026-12-21 08:04:30.052.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 7.001 (7.002) seconds
+Test Suite 'ProcessSummaryAndSamplingTests' started at 2026-12-21 08:04:30.053.
+Test Case '-[MacToolboxCoreTests.ProcessSummaryAndSamplingTests testProcessListPublishingGateAndArchitectureFilter]' started.
+Test Case '-[MacToolboxCoreTests.ProcessSummaryAndSamplingTests testProcessListPublishingGateAndArchitectureFilter]' passed (0.009 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessSummaryAndSamplingTests testProcessSummaryFromSamples]' started.
+Test Case '-[MacToolboxCoreTests.ProcessSummaryAndSamplingTests testProcessSummaryFromSamples]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProcessSummaryAndSamplingTests testSamplingModeIntervals]' started.
+Test Case '-[MacToolboxCoreTests.ProcessSummaryAndSamplingTests testSamplingModeIntervals]' passed (0.000 seconds).
+Test Suite 'ProcessSummaryAndSamplingTests' passed at 2026-12-21 08:04:30.062.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.009 (0.009) seconds
+Test Suite 'ProxyBatchApplyTests' started at 2026-12-21 08:04:30.062.
+Test Case '-[MacToolboxCoreTests.ProxyBatchApplyTests testBatchCancelChangesNothing]' started.
+Test Case '-[MacToolboxCoreTests.ProxyBatchApplyTests testBatchCancelChangesNothing]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.ProxyBatchApplyTests testBatchMidFailureRollsBackAllServices]' started.
+Test Case '-[MacToolboxCoreTests.ProxyBatchApplyTests testBatchMidFailureRollsBackAllServices]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.ProxyBatchApplyTests testBatchUsesSinglePrivilegedPrompt]' started.
+Test Case '-[MacToolboxCoreTests.ProxyBatchApplyTests testBatchUsesSinglePrivilegedPrompt]' passed (0.003 seconds).
+Test Suite 'ProxyBatchApplyTests' passed at 2026-12-21 08:04:30.069.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.007 (0.007) seconds
+Test Suite 'ProxyParsingTests' started at 2026-12-21 08:04:30.069.
+Test Case '-[MacToolboxCoreTests.ProxyParsingTests testDNSCommandBuilder]' started.
+Test Case '-[MacToolboxCoreTests.ProxyParsingTests testDNSCommandBuilder]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProxyParsingTests testEndpointAndPACAndBypassParsing]' started.
+Test Case '-[MacToolboxCoreTests.ProxyParsingTests testEndpointAndPACAndBypassParsing]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProxyParsingTests testProxyCommandBuilder]' started.
+Test Case '-[MacToolboxCoreTests.ProxyParsingTests testProxyCommandBuilder]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProxyParsingTests testProxyConfigurationValidation]' started.
+Test Case '-[MacToolboxCoreTests.ProxyParsingTests testProxyConfigurationValidation]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProxyParsingTests testProxyDifferences]' started.
+Test Case '-[MacToolboxCoreTests.ProxyParsingTests testProxyDifferences]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProxyParsingTests testServicesListParsing]' started.
+Test Case '-[MacToolboxCoreTests.ProxyParsingTests testServicesListParsing]' passed (0.000 seconds).
+Test Suite 'ProxyParsingTests' passed at 2026-12-21 08:04:30.072.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.002 (0.003) seconds
+Test Suite 'ProxyServiceTests' started at 2026-12-21 08:04:30.072.
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testApplyAbortsWhenPreReadFails]' started.
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testApplyAbortsWhenPreReadFails]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testApplyCancelledLeavesNoSnapshotAndNoStateChange]' started.
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testApplyCancelledLeavesNoSnapshotAndNoStateChange]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testApplySuccessSnapshotAndReadback]' started.
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testApplySuccessSnapshotAndReadback]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testListServicesAndApplyToMultipleServices]' started.
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testListServicesAndApplyToMultipleServices]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testReadConfigurationsThrowsInsteadOfFakingDirect]' started.
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testReadConfigurationsThrowsInsteadOfFakingDirect]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testRepositoryFilesAreOwnerOnly]' started.
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testRepositoryFilesAreOwnerOnly]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testRepositoryReportsWriteFailureInsteadOfSwallowing]' started.
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testRepositoryReportsWriteFailureInsteadOfSwallowing]' passed (0.003 seconds).
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testRepositoryRoundTripAndCap]' started.
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testRepositoryRoundTripAndCap]' passed (0.003 seconds).
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testRollbackAndClearAll]' started.
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testRollbackAndClearAll]' passed (0.003 seconds).
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testVerificationMismatchTriggersRollback]' started.
+Test Case '-[MacToolboxCoreTests.ProxyServiceTests testVerificationMismatchTriggersRollback]' passed (0.001 seconds).
+Test Suite 'ProxyServiceTests' passed at 2026-12-21 08:04:30.090.
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.017 (0.018) seconds
+Test Suite 'PublicIPMultiSourceTests' started at 2026-12-21 08:04:30.090.
+Test Case '-[MacToolboxCoreTests.PublicIPMultiSourceTests testAllSourcesFailReportsEveryReason]' started.
+Test Case '-[MacToolboxCoreTests.PublicIPMultiSourceTests testAllSourcesFailReportsEveryReason]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PublicIPMultiSourceTests testDirectSessionDisablesSystemProxy]' started.
+Test Case '-[MacToolboxCoreTests.PublicIPMultiSourceTests testDirectSessionDisablesSystemProxy]' passed (0.004 seconds).
+Test Case '-[MacToolboxCoreTests.PublicIPMultiSourceTests testDualChannelReportsDifferentExitIP]' started.
+Test Case '-[MacToolboxCoreTests.PublicIPMultiSourceTests testDualChannelReportsDifferentExitIP]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PublicIPMultiSourceTests testDualChannelSameExitIsNotDifferent]' started.
+Test Case '-[MacToolboxCoreTests.PublicIPMultiSourceTests testDualChannelSameExitIsNotDifferent]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PublicIPMultiSourceTests testFallsBackToSecondSource]' started.
+Test Case '-[MacToolboxCoreTests.PublicIPMultiSourceTests testFallsBackToSecondSource]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.PublicIPMultiSourceTests testNoRequestsUntilExplicitlyQueried]' started.
+Test Case '-[MacToolboxCoreTests.PublicIPMultiSourceTests testNoRequestsUntilExplicitlyQueried]' passed (0.001 seconds).
+Test Suite 'PublicIPMultiSourceTests' passed at 2026-12-21 08:04:30.097.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.007 (0.008) seconds
+Test Suite 'PublicIPServiceTests' started at 2026-12-21 08:04:30.098.
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testHTTPSNon2xxIsFailureWithStatusCode]' started.
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testHTTPSNon2xxIsFailureWithStatusCode]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testHTTPSSuccess]' started.
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testHTTPSSuccess]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testHTTPSTransportFailure]' started.
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testHTTPSTransportFailure]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testQueryRejectsNon200]' started.
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testQueryRejectsNon200]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testQueryRejectsUnparsableBody]' started.
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testQueryRejectsUnparsableBody]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testQueryReportsTransportFailure]' started.
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testQueryReportsTransportFailure]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testQuerySetsPerRequestTimeout]' started.
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testQuerySetsPerRequestTimeout]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testQuerySuccessParsesIP]' started.
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testQuerySuccessParsesIP]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testRepeatedQueriesReuseOneSharedSession]' started.
+Test Case '-[MacToolboxCoreTests.PublicIPServiceTests testRepeatedQueriesReuseOneSharedSession]' passed (0.001 seconds).
+Test Suite 'PublicIPServiceTests' passed at 2026-12-21 08:04:30.102.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.003 (0.004) seconds
+Test Suite 'QuickActionServiceTests' started at 2026-12-21 08:04:30.102.
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testFlushDNSCacheAuthorizationCancelled]' started.
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testFlushDNSCacheAuthorizationCancelled]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testFlushDNSCacheUsesPrivilegedBatch]' started.
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testFlushDNSCacheUsesPrivilegedBatch]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testFlushQuickLookCacheSuccessAndFailure]' started.
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testFlushQuickLookCacheSuccessAndFailure]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testRefreshHiddenFilesStateIgnoresFailure]' started.
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testRefreshHiddenFilesStateIgnoresFailure]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testRefreshHiddenFilesStateParsesTruthyValues]' started.
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testRefreshHiddenFilesStateParsesTruthyValues]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testReleaseSleepInhibitWithoutActiveAssertionIsNoOp]' started.
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testReleaseSleepInhibitWithoutActiveAssertionIsNoOp]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testRestartProcessFailureSurfacesOutput]' started.
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testRestartProcessFailureSurfacesOutput]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testRestartProcessNotRunningIsSuccess]' started.
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testRestartProcessNotRunningIsSuccess]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testRestartProcessSuccess]' started.
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testRestartProcessSuccess]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testRestartProcessThrowsBecomesFailure]' started.
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testRestartProcessThrowsBecomesFailure]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testShowMemoryPressureIsReadOnlyHint]' started.
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testShowMemoryPressureIsReadOnlyHint]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testToggleHiddenFilesWriteFailureAbortsBeforeRestart]' started.
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testToggleHiddenFilesWriteFailureAbortsBeforeRestart]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testToggleHiddenFilesWritesAndRestartsFinder]' started.
+Test Case '-[MacToolboxCoreTests.QuickActionServiceTests testToggleHiddenFilesWritesAndRestartsFinder]' passed (0.000 seconds).
+Test Suite 'QuickActionServiceTests' passed at 2026-12-21 08:04:30.107.
+	 Executed 13 tests, with 0 failures (0 unexpected) in 0.004 (0.005) seconds
+Test Suite 'RefreshAllConcurrencyTests' started at 2026-12-21 08:04:30.107.
+Test Case '-[MacToolboxCoreTests.RefreshAllConcurrencyTests testRefreshAllKeepsDemoModeShortCircuit]' started.
+Test Case '-[MacToolboxCoreTests.RefreshAllConcurrencyTests testRefreshAllKeepsDemoModeShortCircuit]' passed (0.005 seconds).
+Test Case '-[MacToolboxCoreTests.RefreshAllConcurrencyTests testRefreshAllRunsIndependentDomainsConcurrently]' started.
+Test Case '-[MacToolboxCoreTests.RefreshAllConcurrencyTests testRefreshAllRunsIndependentDomainsConcurrently]' passed (2.062 seconds).
+Test Case '-[MacToolboxCoreTests.RefreshAllConcurrencyTests testTwoDependentFreeDomainsWallClock]' started.
+Test Case '-[MacToolboxCoreTests.RefreshAllConcurrencyTests testTwoDependentFreeDomainsWallClock]' passed (0.378 seconds).
+Test Suite 'RefreshAllConcurrencyTests' passed at 2026-12-21 08:04:32.552.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 2.445 (2.445) seconds
+Test Suite 'ScopedIPv6RejectTests' started at 2026-12-21 08:04:32.552.
+Test Case '-[MacToolboxCoreTests.ScopedIPv6RejectTests testScopedIPv6Rejected]' started.
+Test Case '-[MacToolboxCoreTests.ScopedIPv6RejectTests testScopedIPv6Rejected]' passed (0.000 seconds).
+Test Suite 'ScopedIPv6RejectTests' passed at 2026-12-21 08:04:32.553.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'SensorServiceTests' started at 2026-12-21 08:04:32.553.
+Test Case '-[MacToolboxCoreTests.SensorServiceTests testAggregationPeakAndAverage]' started.
+Test Case '-[MacToolboxCoreTests.SensorServiceTests testAggregationPeakAndAverage]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.SensorServiceTests testHardwareSnapshotNeverFakesValues]' started.
+Test Case '-[MacToolboxCoreTests.SensorServiceTests testHardwareSnapshotNeverFakesValues]' passed (0.047 seconds).
+Test Case '-[MacToolboxCoreTests.SensorServiceTests testServiceUsesInjectedReader]' started.
+Test Case '-[MacToolboxCoreTests.SensorServiceTests testServiceUsesInjectedReader]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.SensorServiceTests testSMCByteDecoding]' started.
+Test Case '-[MacToolboxCoreTests.SensorServiceTests testSMCByteDecoding]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.SensorServiceTests testUnavailableChannelsKeepNilAndReason]' started.
+Test Case '-[MacToolboxCoreTests.SensorServiceTests testUnavailableChannelsKeepNilAndReason]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.SensorServiceTests testUnsupportedTemperatureSubsystem]' started.
+Test Case '-[MacToolboxCoreTests.SensorServiceTests testUnsupportedTemperatureSubsystem]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.SensorServiceTests testZeroFanIsReportedAsStoppedNotHidden]' started.
+Test Case '-[MacToolboxCoreTests.SensorServiceTests testZeroFanIsReportedAsStoppedNotHidden]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.SensorServiceTests testZeroTemperatureIsNotPresentedAsReading]' started.
+Test Case '-[MacToolboxCoreTests.SensorServiceTests testZeroTemperatureIsNotPresentedAsReading]' passed (0.000 seconds).
+Test Suite 'SensorServiceTests' passed at 2026-12-21 08:04:32.607.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.049 (0.055) seconds
+Test Suite 'SettingsStoreTests' started at 2026-12-21 08:04:32.607.
+Test Case '-[MacToolboxCoreTests.SettingsStoreTests testDecodeIgnoresRemovedLegacyKeys]' started.
+Test Case '-[MacToolboxCoreTests.SettingsStoreTests testDecodeIgnoresRemovedLegacyKeys]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.SettingsStoreTests testDecodeToleratesMissingFields]' started.
+Test Case '-[MacToolboxCoreTests.SettingsStoreTests testDecodeToleratesMissingFields]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.SettingsStoreTests testSettingsRoundTripAndNormalization]' started.
+Test Case '-[MacToolboxCoreTests.SettingsStoreTests testSettingsRoundTripAndNormalization]' passed (0.002 seconds).
+Test Suite 'SettingsStoreTests' passed at 2026-12-21 08:04:32.610.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds
+Test Suite 'StorePublishThrottlingTests' started at 2026-12-21 08:04:32.610.
+Test Case '-[MacToolboxCoreTests.StorePublishThrottlingTests testFiftyIdleTicksProduceZeroObjectWillChange]' started.
+Test Case '-[MacToolboxCoreTests.StorePublishThrottlingTests testFiftyIdleTicksProduceZeroObjectWillChange]' passed (0.007 seconds).
+Test Case '-[MacToolboxCoreTests.StorePublishThrottlingTests testIdleThroughputStopsPublishingOnceWindowIsSaturated]' started.
+Test Case '-[MacToolboxCoreTests.StorePublishThrottlingTests testIdleThroughputStopsPublishingOnceWindowIsSaturated]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.StorePublishThrottlingTests testProcessSummaryPublishesOnCountAndTopEntryChange]' started.
+Test Case '-[MacToolboxCoreTests.StorePublishThrottlingTests testProcessSummaryPublishesOnCountAndTopEntryChange]' passed (0.004 seconds).
+Test Case '-[MacToolboxCoreTests.StorePublishThrottlingTests testProcessSummaryPublishesOnlyWhenVisibleSliceChanges]' started.
+Test Case '-[MacToolboxCoreTests.StorePublishThrottlingTests testProcessSummaryPublishesOnlyWhenVisibleSliceChanges]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.StorePublishThrottlingTests testRefreshTimestampAdvancesOnlyWhenSomethingWasPublished]' started.
+Test Case '-[MacToolboxCoreTests.StorePublishThrottlingTests testRefreshTimestampAdvancesOnlyWhenSomethingWasPublished]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.StorePublishThrottlingTests testSystemCPUOnlyPublishesBeyondDisplayedPrecision]' started.
+Test Case '-[MacToolboxCoreTests.StorePublishThrottlingTests testSystemCPUOnlyPublishesBeyondDisplayedPrecision]' passed (0.003 seconds).
+Test Case '-[MacToolboxCoreTests.StorePublishThrottlingTests testSystemMemoryOnlyPublishesBeyondOneMegabyte]' started.
+Test Case '-[MacToolboxCoreTests.StorePublishThrottlingTests testSystemMemoryOnlyPublishesBeyondOneMegabyte]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.StorePublishThrottlingTests testThroughputSkipsPublishingWhenVisibleValuesAreIdentical]' started.
+Test Case '-[MacToolboxCoreTests.StorePublishThrottlingTests testThroughputSkipsPublishingWhenVisibleValuesAreIdentical]' passed (0.003 seconds).
+Test Suite 'StorePublishThrottlingTests' passed at 2026-12-21 08:04:32.637.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.026 (0.026) seconds
+Test Suite 'SystemCPUTests' started at 2026-12-21 08:04:32.637.
+Test Case '-[MacToolboxCoreTests.SystemCPUTests testBusyPercentFromTickDelta]' started.
+Test Case '-[MacToolboxCoreTests.SystemCPUTests testBusyPercentFromTickDelta]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.SystemCPUTests testFirstSampleOnlyBuildsBaseline]' started.
+Test Case '-[MacToolboxCoreTests.SystemCPUTests testFirstSampleOnlyBuildsBaseline]' passed (0.512 seconds).
+Test Case '-[MacToolboxCoreTests.SystemCPUTests testIgnoresNiceOnlyChurnAndKeepsBusyBound]' started.
+Test Case '-[MacToolboxCoreTests.SystemCPUTests testIgnoresNiceOnlyChurnAndKeepsBusyBound]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.SystemCPUTests testRealKernelTicksAreReadable]' started.
+Test Case '-[MacToolboxCoreTests.SystemCPUTests testRealKernelTicksAreReadable]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.SystemCPUTests testTickWrapAroundIsCompensated]' started.
+Test Case '-[MacToolboxCoreTests.SystemCPUTests testTickWrapAroundIsCompensated]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.SystemCPUTests testZeroDeltaReturnsNil]' started.
+Test Case '-[MacToolboxCoreTests.SystemCPUTests testZeroDeltaReturnsNil]' passed (0.000 seconds).
+Test Suite 'SystemCPUTests' passed at 2026-12-21 08:04:33.151.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.514 (0.515) seconds
+Test Suite 'SystemCommandExecutorTests' started at 2026-12-21 08:04:33.151.
+Test Case '-[MacToolboxCoreTests.SystemCommandExecutorTests testInterleavedStreamsKeepEveryByte]' started.
+Test Case '-[MacToolboxCoreTests.SystemCommandExecutorTests testInterleavedStreamsKeepEveryByte]' passed (0.121 seconds).
+Test Case '-[MacToolboxCoreTests.SystemCommandExecutorTests testLargeStderrIsNotTruncated]' started.
+Test Case '-[MacToolboxCoreTests.SystemCommandExecutorTests testLargeStderrIsNotTruncated]' passed (0.014 seconds).
+Test Case '-[MacToolboxCoreTests.SystemCommandExecutorTests testLargeStdoutIsNotTruncated]' started.
+Test Case '-[MacToolboxCoreTests.SystemCommandExecutorTests testLargeStdoutIsNotTruncated]' passed (0.007 seconds).
+Test Case '-[MacToolboxCoreTests.SystemCommandExecutorTests testShortCommandLatency]' started.
+Test Case '-[MacToolboxCoreTests.SystemCommandExecutorTests testShortCommandLatency]' passed (0.574 seconds).
+Test Case '-[MacToolboxCoreTests.SystemCommandExecutorTests testTimeoutTerminatesAndReports]' started.
+Test Case '-[MacToolboxCoreTests.SystemCommandExecutorTests testTimeoutTerminatesAndReports]' passed (1.003 seconds).
+Test Case '-[MacToolboxCoreTests.SystemCommandExecutorTests testTruncationIsObservable]' started.
+Test Case '-[MacToolboxCoreTests.SystemCommandExecutorTests testTruncationIsObservable]' passed (0.012 seconds).
+Test Suite 'SystemCommandExecutorTests' passed at 2026-12-21 08:04:34.884.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 1.732 (1.733) seconds
+Test Suite 'SystemMemoryTests' started at 2026-12-21 08:04:34.884.
+Test Case '-[MacToolboxCoreTests.SystemMemoryTests testMemorySampleHealthDegradesAfterThreeFailures]' started.
+Test Case '-[MacToolboxCoreTests.SystemMemoryTests testMemorySampleHealthDegradesAfterThreeFailures]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.SystemMemoryTests testPageSizeScalesLinearly]' started.
+Test Case '-[MacToolboxCoreTests.SystemMemoryTests testPageSizeScalesLinearly]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.SystemMemoryTests testPurgeableAboveInternalDoesNotUnderflow]' started.
+Test Case '-[MacToolboxCoreTests.SystemMemoryTests testPurgeableAboveInternalDoesNotUnderflow]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.SystemMemoryTests testRealMachineSampleIsPlausible]' started.
+Test Case '-[MacToolboxCoreTests.SystemMemoryTests testRealMachineSampleIsPlausible]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.SystemMemoryTests testUsedEqualsAppPlusWiredPlusCompressed]' started.
+Test Case '-[MacToolboxCoreTests.SystemMemoryTests testUsedEqualsAppPlusWiredPlusCompressed]' passed (0.004 seconds).
+Test Case '-[MacToolboxCoreTests.SystemMemoryTests testUsedFractionIsZeroWithoutTotal]' started.
+Test Case '-[MacToolboxCoreTests.SystemMemoryTests testUsedFractionIsZeroWithoutTotal]' passed (0.001 seconds).
+Test Suite 'SystemMemoryTests' passed at 2026-12-21 08:04:34.892.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.007 (0.008) seconds
+Test Suite 'SystemMetricsStoreTests' started at 2026-12-21 08:04:34.892.
+Test Case '-[MacToolboxCoreTests.SystemMetricsStoreTests testDeleteAllOrphanedWithoutCandidatesIsReportedAsBlocked]' started.
+Test Case '-[MacToolboxCoreTests.SystemMetricsStoreTests testDeleteAllOrphanedWithoutCandidatesIsReportedAsBlocked]' passed (0.007 seconds).
+Test Case '-[MacToolboxCoreTests.SystemMetricsStoreTests testDemoModeProvidesSyntheticMetrics]' started.
+Test Case '-[MacToolboxCoreTests.SystemMetricsStoreTests testDemoModeProvidesSyntheticMetrics]' passed (0.007 seconds).
+Test Case '-[MacToolboxCoreTests.SystemMetricsStoreTests testStorePublishesSystemCPUAndMemory]' started.
+Test Case '-[MacToolboxCoreTests.SystemMetricsStoreTests testStorePublishesSystemCPUAndMemory]' passed (0.534 seconds).
+Test Case '-[MacToolboxCoreTests.SystemMetricsStoreTests testStoreUsesInjectedSensorService]' started.
+Test Case '-[MacToolboxCoreTests.SystemMetricsStoreTests testStoreUsesInjectedSensorService]' passed (0.007 seconds).
+Test Suite 'SystemMetricsStoreTests' passed at 2026-12-21 08:04:35.449.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.555 (0.556) seconds
+Test Suite 'ThroughputTests' started at 2026-12-21 08:04:35.449.
+Test Case '-[MacToolboxCoreTests.ThroughputTests testDelta32NormalWrapAndReset]' started.
+Test Case '-[MacToolboxCoreTests.ThroughputTests testDelta32NormalWrapAndReset]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.ThroughputTests testInterfaceCountersFilter]' started.
+Test Case '-[MacToolboxCoreTests.ThroughputTests testInterfaceCountersFilter]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.ThroughputTests testInterfaceReaderLiveReturnsCounters]' started.
+Test Case '-[MacToolboxCoreTests.ThroughputTests testInterfaceReaderLiveReturnsCounters]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.ThroughputTests testTrackerComputesRatesAndHandlesHotplug]' started.
+Test Case '-[MacToolboxCoreTests.ThroughputTests testTrackerComputesRatesAndHandlesHotplug]' passed (0.001 seconds).
+Test Suite 'ThroughputTests' passed at 2026-12-21 08:04:35.453.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.003 (0.004) seconds
+Test Suite 'TimeoutRollbackTests' started at 2026-12-21 08:04:35.453.
+Test Case '-[MacToolboxCoreTests.TimeoutRollbackTests testDNSTimeoutRollsBack]' started.
+Test Case '-[MacToolboxCoreTests.TimeoutRollbackTests testDNSTimeoutRollsBack]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.TimeoutRollbackTests testProxyTimeoutReportsRollbackFailure]' started.
+Test Case '-[MacToolboxCoreTests.TimeoutRollbackTests testProxyTimeoutReportsRollbackFailure]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.TimeoutRollbackTests testProxyTimeoutRollsBack]' started.
+Test Case '-[MacToolboxCoreTests.TimeoutRollbackTests testProxyTimeoutRollsBack]' passed (0.002 seconds).
+Test Suite 'TimeoutRollbackTests' passed at 2026-12-21 08:04:35.458.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.005 (0.005) seconds
+Test Suite 'ToolboxStoreTests' started at 2026-12-21 08:04:35.458.
+Test Case '-[MacToolboxCoreTests.ToolboxStoreTests testDemoModeLoadsSampleDataAndFiltering]' started.
+Test Case '-[MacToolboxCoreTests.ToolboxStoreTests testDemoModeLoadsSampleDataAndFiltering]' passed (0.006 seconds).
+Test Case '-[MacToolboxCoreTests.ToolboxStoreTests testDemoQuickActionsAndMemoryPressureAreReadOnly]' started.
+Test Case '-[MacToolboxCoreTests.ToolboxStoreTests testDemoQuickActionsAndMemoryPressureAreReadOnly]' passed (0.015 seconds).
+Test Case '-[MacToolboxCoreTests.ToolboxStoreTests testFailureDegradationWithThrowingExecutor]' started.
+Test Case '-[MacToolboxCoreTests.ToolboxStoreTests testFailureDegradationWithThrowingExecutor]' passed (0.188 seconds).
+Test Case '-[MacToolboxCoreTests.ToolboxStoreTests testLiveReadOnlyRefreshOnThisMac]' started.
+Test Case '-[MacToolboxCoreTests.ToolboxStoreTests testLiveReadOnlyRefreshOnThisMac]' passed (1.145 seconds).
+Test Case '-[MacToolboxCoreTests.ToolboxStoreTests testSettingsPersistenceIsReflectedByStore]' started.
+Test Case '-[MacToolboxCoreTests.ToolboxStoreTests testSettingsPersistenceIsReflectedByStore]' passed (0.005 seconds).
+Test Suite 'ToolboxStoreTests' passed at 2026-12-21 08:04:36.817.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 1.359 (1.359) seconds
+Test Suite 'V082CoreTests' started at 2026-12-21 08:04:36.817.
+Test Case '-[MacToolboxCoreTests.V082CoreTests testAuditLogAppendsUntilSixHundredThenCompactsToFiveHundred]' started.
+Test Case '-[MacToolboxCoreTests.V082CoreTests testAuditLogAppendsUntilSixHundredThenCompactsToFiveHundred]' passed (0.086 seconds).
+Test Case '-[MacToolboxCoreTests.V082CoreTests testAuditLogTightensWideExistingPermissionsBeforeFirstWrite]' started.
+Test Case '-[MacToolboxCoreTests.V082CoreTests testAuditLogTightensWideExistingPermissionsBeforeFirstWrite]' passed (0.002 seconds).
+Test Case '-[MacToolboxCoreTests.V082CoreTests testRefreshProcessesPrunesSuspendedPIDsOfExitedProcesses]' started.
+Test Case '-[MacToolboxCoreTests.V082CoreTests testRefreshProcessesPrunesSuspendedPIDsOfExitedProcesses]' passed (0.004 seconds).
+Test Case '-[MacToolboxCoreTests.V082CoreTests testRollbackLastProxyChangeAuditsOnceAndKeepsConcurrentSnapshot]' started.
+Test Case '-[MacToolboxCoreTests.V082CoreTests testRollbackLastProxyChangeAuditsOnceAndKeepsConcurrentSnapshot]' passed (0.006 seconds).
+Test Suite 'V082CoreTests' passed at 2026-12-21 08:04:36.916.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.098 (0.098) seconds
+Test Suite 'V100NetworkDiagnosticsTests' started at 2026-12-21 08:04:36.916.
+Test Case '-[MacToolboxCoreTests.V100NetworkDiagnosticsTests testCancelConnectivityChecksResetsStateAndDropsLateResults]' started.
+Test Case '-[MacToolboxCoreTests.V100NetworkDiagnosticsTests testCancelConnectivityChecksResetsStateAndDropsLateResults]' passed (0.509 seconds).
+Test Case '-[MacToolboxCoreTests.V100NetworkDiagnosticsTests testCancelDoesNotTouchOtherNetworkState]' started.
+Test Case '-[MacToolboxCoreTests.V100NetworkDiagnosticsTests testCancelDoesNotTouchOtherNetworkState]' passed (0.060 seconds).
+Test Case '-[MacToolboxCoreTests.V100NetworkDiagnosticsTests testConnectivityChecksRunConcurrently]' started.
+Test Case '-[MacToolboxCoreTests.V100NetworkDiagnosticsTests testConnectivityChecksRunConcurrently]' passed (0.807 seconds).
+Test Case '-[MacToolboxCoreTests.V100NetworkDiagnosticsTests testRefreshNetworkRunsOneNetstatGroup]' started.
+Test Case '-[MacToolboxCoreTests.V100NetworkDiagnosticsTests testRefreshNetworkRunsOneNetstatGroup]' passed (0.055 seconds).
+Test Case '-[MacToolboxCoreTests.V100NetworkDiagnosticsTests testTaskCancellationTerminatesChildProcess]' started.
+Test Case '-[MacToolboxCoreTests.V100NetworkDiagnosticsTests testTaskCancellationTerminatesChildProcess]' passed (0.212 seconds).
+Test Suite 'V100NetworkDiagnosticsTests' passed at 2026-12-21 08:04:38.561.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 1.643 (1.646) seconds
+Test Suite 'ValidatorAndQuotingTests' started at 2026-12-21 08:04:38.561.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testBypassEntryRejectsLeadingDashAndLeadingSpace]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testBypassEntryRejectsLeadingDashAndLeadingSpace]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testBypassEntryValidation]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testBypassEntryValidation]' passed (0.007 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testDiagnosticTargetRejectsInjection]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testDiagnosticTargetRejectsInjection]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testDNSServerValidation]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testDNSServerValidation]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testExecutableFileRejectsSpecialFilesAndFollowsSafeSymlinks]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testExecutableFileRejectsSpecialFilesAndFollowsSafeSymlinks]' passed (0.004 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testHostValidation]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testHostValidation]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testPACURLRejectsUserInfoAndUnsafeFileURLs]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testPACURLRejectsUserInfoAndUnsafeFileURLs]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testPACURLValidation]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testPACURLValidation]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testParseBypassDomains]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testParseBypassDomains]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testParsePortRejectsNonASCIIDigits]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testParsePortRejectsNonASCIIDigits]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testPortParsingAndValidation]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testPortParsingAndValidation]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testPrivilegedBatchErrorIsLabelledAndRedacted]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testPrivilegedBatchErrorIsLabelledAndRedacted]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testPrivilegedCommandValidation]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testPrivilegedCommandValidation]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testPrivilegedScriptChainsWithAndAndIgnoresOnlyMarkedCommands]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testPrivilegedScriptChainsWithAndAndIgnoresOnlyMarkedCommands]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testPrivilegedSubcommandWhitelistIsNarrowed]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testPrivilegedSubcommandWhitelistIsNarrowed]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testSanitizeAndMask]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testSanitizeAndMask]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testServiceLabelAndPathValidation]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testServiceLabelAndPathValidation]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testShellQuotingBlocksInjection]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testShellQuotingBlocksInjection]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testTrailingNewlineIsRejectedByAnchoredPatterns]' started.
+Test Case '-[MacToolboxCoreTests.ValidatorAndQuotingTests testTrailingNewlineIsRejectedByAnchoredPatterns]' passed (0.000 seconds).
+Test Suite 'ValidatorAndQuotingTests' passed at 2026-12-21 08:04:38.579.
+	 Executed 19 tests, with 0 failures (0 unexpected) in 0.016 (0.018) seconds
+Test Suite 'WiFiNamingTests' started at 2026-12-21 08:04:38.579.
+Test Case '-[MacToolboxCoreTests.WiFiNamingTests testBandNamePreferenceAndFallback]' started.
+Test Case '-[MacToolboxCoreTests.WiFiNamingTests testBandNamePreferenceAndFallback]' passed (0.001 seconds).
+Test Case '-[MacToolboxCoreTests.WiFiNamingTests testChannelWidthMapping]' started.
+Test Case '-[MacToolboxCoreTests.WiFiNamingTests testChannelWidthMapping]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.WiFiNamingTests testPHYNameMapping]' started.
+Test Case '-[MacToolboxCoreTests.WiFiNamingTests testPHYNameMapping]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.WiFiNamingTests testSecurityNameMapping]' started.
+Test Case '-[MacToolboxCoreTests.WiFiNamingTests testSecurityNameMapping]' passed (0.000 seconds).
+Test Suite 'WiFiNamingTests' passed at 2026-12-21 08:04:38.581.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.001 (0.002) seconds
+Test Suite 'WiFiServiceFailureBranchTests' started at 2026-12-21 08:04:38.581.
+Test Case '-[MacToolboxCoreTests.WiFiServiceFailureBranchTests testAuthorizationStatusMapping]' started.
+Test Case '-[MacToolboxCoreTests.WiFiServiceFailureBranchTests testAuthorizationStatusMapping]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.WiFiServiceFailureBranchTests testCoreWLANErrorMessages]' started.
+Test Case '-[MacToolboxCoreTests.WiFiServiceFailureBranchTests testCoreWLANErrorMessages]' passed (0.000 seconds).
+Test Case '-[MacToolboxCoreTests.WiFiServiceFailureBranchTests testUnknownErrorFallsBackToLocalizedDescription]' started.
+Test Case '-[MacToolboxCoreTests.WiFiServiceFailureBranchTests testUnknownErrorFallsBackToLocalizedDescription]' passed (0.000 seconds).
+Test Suite 'WiFiServiceFailureBranchTests' passed at 2026-12-21 08:04:38.583.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'MacToolboxPackageTests.xctest' passed at 2026-12-21 08:04:38.583.
+	 Executed 347 tests, with 0 failures (0 unexpected) in 21.458 (21.509) seconds
+Test Suite 'All tests' passed at 2026-12-21 08:04:38.583.
+	 Executed 347 tests, with 0 failures (0 unexpected) in 21.458 (21.512) seconds
+[perf] 刷新（CPU 排序+高 CPU 计数）: mean=5.93ms p95=6.12ms
+[perf] 名称排序: mean=5.33ms p95=5.50ms（预算 60ms）
+[perf] PID 排序: mean=0.66ms p95=0.67ms（预算 15ms）
+[perf] 搜索 webkit + CPU 排序: mean=3.74ms p95=3.73ms（预算 40ms）
+[perf] 仅我的 + CPU 排序: mean=6.40ms p95=6.57ms（预算 60ms）
+◇ Test run started.
+↳ Testing Library Version: 1902
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.

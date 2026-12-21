@@ -55,7 +55,8 @@ struct NetworkDiagnosticsSnapshot {
             dnsQueryServer: dnsQueryServer,
             systemResolution: systemResolution,
             connectivity: store.connectivityResults,
-            publicIP: store.publicIP,
+            // ND-03 之后公网出口以「当前通道」栏为准（双通道未查询时退回单通道结果）。
+            publicIP: store.publicIPChannels?.proxied ?? store.publicIP,
             health: health
         )
     }

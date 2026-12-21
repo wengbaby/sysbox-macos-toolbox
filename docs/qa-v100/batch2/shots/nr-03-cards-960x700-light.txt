@@ -1,0 +1,10 @@
+file=nr-03-cards-960x700-light.png
+sha256=3170df192ad66a829e060d853e3923980acf9ff943d7099d5eac5ec0669c52b7
+desc=960×700：修复卡列表无横向溢出
+version=0.9.1 / Build 8（HEAD a47a550）
+baseline_commit=867e66d
+captured_at=2026-12-21 08:12:09
+window=1440x900（960x700 图注明）
+appearance=light injected=false
+method=open -g + AX 读写 + screencapture -l（无激活/鼠标/键盘）
+runner=qa-engineer(t11)

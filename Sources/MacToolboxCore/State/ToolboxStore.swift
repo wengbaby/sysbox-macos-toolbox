@@ -23,6 +23,9 @@ public final class ToolboxStore: ObservableObject {
     let networkRepairService: NetworkRepairService
     /// ND-01 六层体检（诊断页与修复后复测共用同一实例）。
     let diagnosticsService: NetworkDiagnosticsService
+    /// ND-03 双通道出口的 HTTP 接缝：直连（显式禁代理）与当前通道（跟随系统代理）。
+    let publicIPDirectFetcher: DiagnosticHTTP.Fetcher?
+    let publicIPProxiedFetcher: DiagnosticHTTP.Fetcher?
     let systemToolsService: SystemToolsService
     let quickActionService: QuickActionService
     let systemCPUReader: SystemCPUReader
@@ -165,6 +168,8 @@ public final class ToolboxStore: ObservableObject {
     @Published public internal(set) var dnsServiceServers: [String: [String]] = [:]
     @Published public internal(set) var connectivityResults: [ConnectivityResult] = []
     @Published public internal(set) var publicIP: PublicIPState = .idle
+    /// 直连出口 vs 当前通道出口（`nil` = 尚未查询，仅手动触发）。
+    @Published public internal(set) var publicIPChannels: PublicIPChannels?
     @Published public internal(set) var isTestingConnectivity = false
     /// 连通性测试轮次号：取消后旧任务的结果与收尾都作废（`ToolboxStore+Actions` 读写）。
     var connectivityRunToken = 0
@@ -262,6 +267,8 @@ public final class ToolboxStore: ObservableObject {
             directFetcher: diagnosticsDirectFetcher
         )
         self.diagnosticsService = diagnostics
+        self.publicIPDirectFetcher = diagnosticsDirectFetcher
+        self.publicIPProxiedFetcher = connectivityFetcher
         // 修复后复测走 ND-01 的 6 层体检（PRD NR-02 步骤 4；同一套层定义与判定）。
         self.networkRepairService = NetworkRepairService(
             executor: executor,

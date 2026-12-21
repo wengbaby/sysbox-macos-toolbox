@@ -269,6 +269,10 @@ struct NetworkRepairSection: View {
 
     private func impactItems(for action: NetworkRepairAction, plan: NetworkRepairPlan) -> [SBImpactItem] {
         var items: [SBImpactItem] = [SBImpactItem(label: "等级", value: "\(action.level.displayName) · \(action.riskText)")]
+        // NR-02：冲突进程（仍在跑的代理 / VPN 客户端）也必须进确认面板，不能只躺在预览卡里。
+        if let conflict = plan.conflictWarning {
+            items.append(SBImpactItem(label: "冲突", value: conflict))
+        }
         for (index, effect) in action.sideEffects.enumerated() {
             items.append(SBImpactItem(label: index == 0 ? "影响" : " ", value: effect))
         }

@@ -787,6 +787,24 @@ extension ToolboxStore {
         publicIP = await PublicIPService.query()
     }
 
+    /// 直连出口 vs 当前通道出口双栏查询（ND-03）。只在用户点击时触发：构造/闲置期零请求。
+    /// 两栏各自独立降级——一栏失败不影响另一栏展示（失败栏带原因）。
+    public func queryPublicIPChannels(timeout: TimeInterval = 6) async {
+        if isDemoMode {
+            publicIPChannels = PublicIPChannels(
+                direct: .success(ip: "203.0.113.42", provider: "api.ipify.org（演示·直连）", queriedAt: Date()),
+                proxied: .success(ip: "198.51.100.24", provider: "ip.sb（演示·当前通道）", queriedAt: Date())
+            )
+            return
+        }
+        publicIPChannels = PublicIPChannels(direct: .loading, proxied: .loading)
+        publicIPChannels = await PublicIPService.queryChannels(
+            timeout: timeout,
+            directFetcher: publicIPDirectFetcher,
+            proxiedFetcher: publicIPProxiedFetcher
+        )
+    }
+
     /// 连通性测试：网关 / 公网 DNS / HTTPS 三项并发（墙钟≈最慢单项，最坏不再累加）。仅在用户点击时执行，可取消。
     public func runConnectivityChecks() async {
         if isDemoMode {

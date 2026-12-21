@@ -1,0 +1,10 @@
+file=nr-03-l1-card-1440x900-light.png
+sha256=c6baf23fad89c85dc8ef4ed80d0f9b9d7d918fa958eb668a736ce59918a7155d
+desc=网络修复：L1 两张卡（无中断徽章）+ L2 TUN 卡（极短 <1s）+ 展开命令预览 / 预检并修复
+version=0.9.1 / Build 8（HEAD a47a550）
+baseline_commit=867e66d
+captured_at=2026-12-21 08:09:36
+window=1440x900（960x700 图注明）
+appearance=light injected=false
+method=open -g + AX 读写 + screencapture -l（无激活/鼠标/键盘）
+runner=qa-engineer(t11)

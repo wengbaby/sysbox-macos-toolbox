@@ -1,0 +1,14 @@
+# 截图铭牌
+file=nr-02-conflict-confirm-sheet-1440x900-light.png
+sha256=d1f2e90bef9c44585f2c36ad0c4c9afd4f66f422c23924cd0fce201406691936
+desc=NR-02 冲突提醒进确认面板：L2「TUN 退出后断网一键修复」影响清单新增『冲突』行（WireGuard / WireGuardNetworkExtension / sing-box / v2rayN 仍在运行，请先退出），与『等级』『命令 9 条单批次』并列；仅预检后取消，未执行
+version=0.9.1 / Build 8（未 commit，工作区）
+baseline_commit=a47a550
+app_process_start=Mon Dec 21 08:34:54 2026
+captured_at=2026-12-21 08:36:37 +0800
+loadavg={ 11.99 11.88 14.24 }
+window=1440x900 appearance=light
+injected=false（真实 HTTPS 查询；确认面板只到预检，未执行任何修复命令）
+capture=screencapture -l <cgid>（全程后台：open -g + AX 读写，无激活/鼠标/键盘）
+operator=frontend-developer(t14)
+evidence_origin=后台采集（t14 纪律：仅 open -g / screencapture -l / AX 读写）

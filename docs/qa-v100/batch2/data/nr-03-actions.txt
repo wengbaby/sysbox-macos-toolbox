@@ -1,0 +1,23 @@
+# NR-03 六个修复入口：批次形状 / 分级 / 收敛（HEAD a47a550）
+
+来源：`Tests/MacToolboxCoreTests/NetworkRepairTests.swift`（fake 执行器，断言见括号）+ 静态审查 + UI 截图。
+
+| # | 入口 | 等级 | 徽章 | 批次（成功路径） | 收敛 | 断言 |
+|---|---|---|---|---|---|---|
+| 1 | 清理失效系统代理 | L1 | 无中断 | 1 批：networksetup 关闭命中服务的 HTTP/HTTPS/SOCKS 代理（ProxyCommandBuilder.commands(for:.direct)） | 0.5 s | testLadderActionsCommandShapes；批次=1 |
+| 2 | 刷新 DNS 缓存 | L1 | 无中断 | 1 批：dscacheutil -flushcache + killall -HUP mDNSResponder | 0.5 s | 同上；testSettleSecondsPerLevel |
+| 3 | TUN 退出后断网一键修复 | L2 | 极短（<1s） | 1 批：代理清空 → setdnsservers Empty → route delete …utunX（allowsFailure）→ flush + HUP | 0.8 s | testTunnelExitRunsOneBatchInFixedOrder；NR-02.3/.11 |
+| 4 | 续租 DHCP / 重置活跃网卡 | L3 | 短断网 2–5s | 1 批：ipconfig set en0 DHCP（只含活跃物理网卡，utun/lo0 排除） | 2 s | testLadderActionsCommandShapes |
+| 5 | 重置网络服务（关闭 → 启用） | L3 | 短断网 2–5s | 1 批：每个启用服务 networksetup -setnetworkserviceenabled <svc> off + on | 2 s | testRestartNetworkServiceBuildsOffOnPairsInOneBatch；testSixRepairActionsAndLevelMapping |
+| 6 | 重启系统网络服务 | L4 | 全网中断 3–10s | 1 批（严格 3 条）：killall -TERM configd（allowsFailure=false）→ killall -TERM mDNSResponder（true）→ dscacheutil -flushcache | 3 s | testLadderActionsCommandShapes；确认词「重启网络服务」 |
+
+## 失败补偿（设计行为，非 NR-03.5 违例）
+- 入口 5（重置网络服务）批次非零退出时，追加 **第 2 批** `-setnetworkserviceenabled <svc> on`，避免「网卡被关闭」的断网残留（testRestartNetworkServiceFailureReenablesServices）。
+- NR-03.5 的「每次动作 = 1 个提权批次」按**正常路径**计；失败补偿批次用于回滚，属安全行为，证据中如实标注。
+
+## 白名单
+- 每个动作生成的命令均过 `SafeProcessRunner.validatePrivileged`（testEveryGeneratedCommandPassesPrivilegedWhitelist；入口 5 另有非法参数负例 testRestartNetworkServiceArgumentsAreWhitelisted）。
+- 一键修复（入口 3）**不含** `ipconfig` / `killall configd`（静态：tunnelExit 分支无 L3/L4 命令）。
+
+## 风险分级不串味
+- L1 文案不含「全网中断/SSH/VPN」；L4 必含「全网中断/SSH/VPN/launchd 1–3s」（testRiskWordingDoesNotLeakAcrossLevels；UI 截图 L1 卡片「无中断」、L4 卡片「全网中断 3–10s」）。

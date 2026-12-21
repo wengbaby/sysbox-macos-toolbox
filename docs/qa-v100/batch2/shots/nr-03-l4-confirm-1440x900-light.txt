@@ -1,0 +1,10 @@
+file=nr-03-l4-confirm-1440x900-light.png
+sha256=5fd797baa0007c75e144499ed08085c8d62a57b01a0cf422e80b41cbc79acff8
+desc=L4 预确认 Sheet：影响清单（全网中断/SSH/下载/会议/VPN/launchd 1–3s）+ 命令 3 条单批次 + 确认词复选框 + 取消/确认
+version=0.9.1 / Build 8（HEAD a47a550）
+baseline_commit=867e66d
+captured_at=2026-12-21 08:10:00
+window=1440x900（960x700 图注明）
+appearance=light injected=false
+method=open -g + AX 读写 + screencapture -l（无激活/鼠标/键盘）
+runner=qa-engineer(t11)

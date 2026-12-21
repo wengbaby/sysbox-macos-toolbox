@@ -1,0 +1,7 @@
+SysBox v1.0.0 Batch2 门禁 @ 20261221-080123
+head=a47a550 基线commit=867e66d 基线测试=289 新增门槛≥34
+版本=0.9.1 构建=8
+loadavg= 21.97 18.26 19.14 
+git 脏文件数=12
+G1d DMG dist/SysBox-0.9.1.dmg size=5.7M w=0 -> PASS
+G1 release(exit=0 w=0 e=0) tests(exit=0 w=0 e=0) app=PASS dmg=PASS -> PASS

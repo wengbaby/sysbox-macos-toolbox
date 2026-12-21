@@ -816,3 +816,112 @@ final class NetworkHealthStoreWiringTests: XCTestCase {
         XCTAssertTrue(executor.calls.isEmpty, "演示模式不得执行任何命令")
     }
 }
+
+// MARK: - ND-03 Store 双通道出口（queryPublicIPChannels）
+
+/// 线程安全的请求计数（@Sendable fetcher 里不能用捕获的 var）。
+private final class RequestCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored = 0
+    var count: Int { lock.withLock { stored } }
+    func increment() { lock.withLock { stored += 1 } }
+}
+
+private func makeHTTPResponse(_ url: String = "https://api.ipify.org?format=json", status: Int = 200) -> HTTPURLResponse {
+    HTTPURLResponse(url: URL(string: url)!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil)!
+}
+
+@MainActor
+final class PublicIPChannelsStoreTests: XCTestCase {
+
+    private func makeStore(fetcher: DiagnosticHTTP.Fetcher?,
+                           directFetcher: DiagnosticHTTP.Fetcher?,
+                           demo: Bool = false) -> ToolboxStore {
+        let name = "sysbox.nd03.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        let settings = SettingsStore(defaults: defaults)
+        if demo { settings.update { $0.demoMode = true } }
+        let repository = ProxyRepository(directory: FileManager.default.temporaryDirectory
+            .appendingPathComponent("sysbox-nd03-\(UUID().uuidString)", isDirectory: true))
+        return ToolboxStore(
+            settingsStore: settings,
+            auditLogger: AuditLogger(fileURL: nil, maxEntries: 20),
+            executor: DiagnosticsScriptedExecutor(),
+            proxyRepository: repository,
+            connectivityFetcher: fetcher,
+            diagnosticsDirectFetcher: directFetcher,
+            startProxyMonitor: false
+        )
+    }
+
+    /// ND-03.3 / 03.4：未点击零请求；点击后两条通道各用「自己的」fetcher，出口不同即提示走了代理。
+    func testNoRequestsUntilQueriedAndBothChannelsUseOwnFetcher() async {
+        let directCounter = RequestCounter()
+        let proxiedCounter = RequestCounter()
+        let store = makeStore(
+            fetcher: { _ in
+                proxiedCounter.increment()
+                return (Data(#"{"ip":"198.51.100.4"}"#.utf8), makeHTTPResponse())
+            },
+            directFetcher: { _ in
+                directCounter.increment()
+                return (Data(#"{"ip":"203.0.113.7"}"#.utf8), makeHTTPResponse())
+            }
+        )
+
+        XCTAssertNil(store.publicIPChannels, "未点击时不得有结果")
+        XCTAssertEqual(directCounter.count, 0, "未点击时直连通道零请求")
+        XCTAssertEqual(proxiedCounter.count, 0, "未点击时当前通道零请求")
+
+        await store.queryPublicIPChannels()
+
+        XCTAssertEqual(directCounter.count, 1)
+        XCTAssertEqual(proxiedCounter.count, 1)
+        XCTAssertEqual(store.publicIPChannels?.directIP, "203.0.113.7")
+        XCTAssertEqual(store.publicIPChannels?.proxiedIP, "198.51.100.4")
+        XCTAssertEqual(store.publicIPChannels?.isExitDifferent, true, "两个出口不同 → 当前经代理/VPN")
+    }
+
+    /// ND-03.5：一栏失败只影响该栏，另一栏照常展示，失败栏带原因。
+    func testPerColumnErrorKeepsSuccessfulColumn() async {
+        struct ProxiedDown: Error {}
+        let store = makeStore(
+            fetcher: { _ in throw ProxiedDown() },
+            directFetcher: { _ in (Data(#"{"ip":"203.0.113.7"}"#.utf8), makeHTTPResponse()) }
+        )
+
+        await store.queryPublicIPChannels()
+
+        guard let channels = store.publicIPChannels else { return XCTFail("必须落库双栏结果") }
+        XCTAssertEqual(channels.direct.ipAddress, "203.0.113.7", "直连栏必须正常")
+        XCTAssertNil(channels.proxied.ipAddress, "当前通道栏不得编造 IP")
+        guard case .unavailable(let reason) = channels.proxied else {
+            return XCTFail("失败栏必须是 unavailable：\(channels.proxied)")
+        }
+        XCTAssertFalse(reason.isEmpty)
+        XCTAssertFalse(channels.isExitDifferent, "任一栏失败时不得声称出口不同")
+    }
+
+    /// 演示模式：给出两栏演示值，且零请求。
+    func testDemoModeSkipsRealRequests() async {
+        let directCounter = RequestCounter()
+        let store = makeStore(
+            fetcher: { _ in
+                directCounter.increment()
+                return (Data(#"{"ip":"1.2.3.4"}"#.utf8), makeHTTPResponse())
+            },
+            directFetcher: { _ in
+                directCounter.increment()
+                return (Data(#"{"ip":"1.2.3.4"}"#.utf8), makeHTTPResponse())
+            },
+            demo: true
+        )
+
+        await store.queryPublicIPChannels()
+
+        XCTAssertEqual(directCounter.count, 0, "演示模式不得发请求")
+        XCTAssertEqual(store.publicIPChannels?.direct.ipAddress, "203.0.113.42")
+        XCTAssertEqual(store.publicIPChannels?.proxied.ipAddress, "198.51.100.24")
+    }
+}

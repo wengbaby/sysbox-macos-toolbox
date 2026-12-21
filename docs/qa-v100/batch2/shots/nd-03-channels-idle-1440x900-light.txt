@@ -1,0 +1,14 @@
+# 截图铭牌
+file=nd-03-channels-idle-1440x900-light.png
+sha256=9880158d78d7f0d8d4da52cb6f07d70389b7db3698b15e33fc4d9139f8b27341
+desc=ND-03 双栏公网出口卡（未点击态）：当前通道 / 直连 两栏均『未查询』+『查询两栏出口』；未点击时零网络请求
+version=0.9.1 / Build 8（未 commit，工作区）
+baseline_commit=a47a550
+app_process_start=Mon Dec 21 08:34:54 2026
+captured_at=2026-12-21 08:35:24 +0800
+loadavg={ 11.99 11.88 14.24 }
+window=1440x900 appearance=light
+injected=false（真实 HTTPS 查询；确认面板只到预检，未执行任何修复命令）
+capture=screencapture -l <cgid>（全程后台：open -g + AX 读写，无激活/鼠标/键盘）
+operator=frontend-developer(t14)
+evidence_origin=后台采集（t14 纪律：仅 open -g / screencapture -l / AX 读写）

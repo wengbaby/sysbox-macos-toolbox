@@ -1,0 +1,42 @@
+# Batch2 UI 证据（后台取证：open -g / AX 读 + AX 写（窗口尺寸、滚动条）/ screencapture -l；无激活、无鼠标键盘）
+构建：a47a550 / v0.9.1 Build 8；应用进程 08:06 启动，窗口 1440x900（后设 960x700 再恢复）
+
+8453cd63673b9037b9ae3e77f980ce09ca40c3db24d90785672fe926ce156fc4  _probe-1440.png
+d49f152e382adb9c9fdbd06c4655f45539855b05d8f8235e817daf5458ba55f4  nd-01-health-card-1440x900-light.png
+7dd183743ca3cf8c1052c19c2a41a9cf7a82679c80c815a03c4fedbd6538c7bc  nd-01-health-card-960x700-light.png
+5f2f9f8636d39d7e555c5a77dc71ab93bbfb42af9fa44ff9a88d6134a629499e  nd-01-health-result-1440x900-light.png
+6e5546faeda7eca89d25e16411e5e47bbbc01117caa8ff0fddbfa83572508f98  nd-02-dns-server-vs-system-1440x900-light.png
+24a9aa0fd77bac0922777adf812f0a3d73b534cc58616155e002818ec8666303  nd-02-dns-server-vs-system-960x700-light.png
+fcba1be816a8f2386c56a0bb4d36ecfb84383c5fc0c38a7340ae5909d8c4e360  nd-02-dns-tab-1440x900-light.png
+8f15fc51e6b0825c58c2263a0aa18b5fbbd07920cce56d7a46ee7bdeadd75521  nd-02-upstream-picker-1440x900-light.png
+a141556a3076ad5fae73c25736ef2a8db1d865427e14849770f10e4162e949fa  nd-04-copy-toast-1440x900-light.png
+c08cc857b8613de06fc067526f9ca41399f0bf791a61176f53ec1dd23981b0d3  nd-04-copy-toast-960x700-light.png
+eb8de7ab2cf2683c98eaea9c46c971fbc5b21f7e25616ae4228aa505a9b0457c  nd-04-export-preview-1440x900-light.png
+b3bc5c491232132457c621b102503ddcdb0e873e09a2929ab9a282dd6b22c33c  nd-04-export-preview-960x700-light.png
+cca54e6e12d00f9b8ca3362e3a924bbbc2ff47bcbe50872b192b4472cda35cf1  nr-02-confirm-running-proxy-1440x900-light.png
+bcd8a5fbf6c1d84632f3e5ab7b9cb5d072cebdc474038cff4db87d47561beda7  nr-02-conflict-banner-1440x900-light.png
+3170df192ad66a829e060d853e3923980acf9ff943d7099d5eac5ec0669c52b7  nr-03-cards-960x700-light.png
+c6baf23fad89c85dc8ef4ed80d0f9b9d7d918fa958eb668a736ce59918a7155d  nr-03-l1-card-1440x900-light.png
+442381be28554b3bbfbe90d6bd1f391374b00396987f58b1dd72a04b24883ebb  nr-03-l3-l4-cards-1440x900-light.png
+e535930fc59bf89693f4ae226cae3a8c8a86b30bd4dbe2b5d8a5df7cd802ef0e  nr-03-l4-card-1440x900-light.png
+2c21228dd7d27213d805fc19bcf6de827e6d0e8c49eb11d55e6f7c2739776cf7  nr-03-l4-card-960x700-light.png
+5fd797baa0007c75e144499ed08085c8d62a57b01a0cf422e80b41cbc79acff8  nr-03-l4-confirm-1440x900-light.png
+742a176cdea4f078c5bbb792d70037b516faeeae1bbd81e86af3d462f03d8565  nr-03-l4-confirm-sheet-1440x900-light.png
+5f4fb6ff44ca977d306d76dcb42d17c961cb2fce7b94c1ce7c462723ba73af81  nr-03-preview-l1-1440x900-light.png
+536d7e868ee70932db3f1935191f1412ae89e64556dd3f8a52017bab71297619  nr-03-preview-l1-960x700-light.png
+7f5d8da0d231b127a3a0d5f554208a5ee1283cedc438ac1641f2bf6589640af1  nr-04-health-card-1440x900-light.png
+0836cb1ada19d0da68a61655caab6dcbcfd35ed96855f5dcdc548e95b1ff6c05  nr-04-quick-jump-1440x900-light.png
+
+## 关键 AX 事实
+- 体检卡：id=«health-card»；未体检态「尚未体检…」；真机一次体检：正常 / 根因 网络正常 / 耗时 367 ms；L1–L6 均 正常（含 L4 系统解析 + @1.1.1.1 + @223.5.5.5 三通道）
+- 诊断分段：连通性 / Ping / DNS 查询 / 网络修复（第 4 段存在）
+- 修复卡：6 张（repair-run-clearDeadProxy / flushDNSCache / tunnelExit / renewDHCP / restartNetworkService / restartNetworkStack），徽章 无中断×2、极短(<1s)、短断网 2–5s×2、全网中断 3–10s
+- L4 确认 Sheet：需要管理员权限；影响清单含 全网中断 3–10s / SSH·下载·视频会议·VPN / launchd 1–3 秒自动拉起 / 结束自动复测；命令 3 条·单批次；确认词复选框「重启网络服务」；按钮 取消 / 确认重启网络服务
+- NR-02 确认 Sheet：TUN 退出后断网一键修复 · L2 专项；命令 9 条·单批次；**Sheet 内无冲突进程段**（冲突段只在卡片「展开命令预览」后出现）
+- ND-04：复制 → toast「已复制诊断报告」；导出 → 预览 sheet「诊断报告（Markdown）」+ 复制全部/关闭
+- 960×700：体检卡与修复卡无横向溢出/截断
+
+## 未取证（受后台纪律限制）
+- DNS 两态查询截图（系统 vs @223.5.5.5）：需要向前端文本框输入，AX setValue 不触发 SwiftUI Binding，后台无法完成
+- NR-02/L4 真机执行（需用户授权写系统）：按 G5 标「未取证」，未执行任何写操作
+- NR-02 修复前/后对比截图：同上，未执行真实修复

@@ -1,0 +1,19 @@
+$ grep -n "runPrivileged\|runPrivilegedBatch" Sources/MacToolboxCore/Services/NetworkDiagnosticsService.swift
+(无命中)
+
+$ grep -n "runPrivilegedBatch" Sources/MacToolboxCore/Services/NetworkRepairService.swift
+562:            let batch = try await executor.runPrivilegedBatch(plan.commands, timeout: 60)
+679:            let result = try await executor.runPrivilegedBatch(commands, timeout: 60)
+
+$ grep -rn "clearAll\|applyBatch\|resetDNSToDHCP\|flushDNSCache()" Sources/MacToolboxCore/Services/NetworkRepairService.swift
+(无命中)
+
+$ wc -l 关键文件
+     626 Sources/MacToolboxCore/Services/NetworkDiagnosticsService.swift
+     821 Sources/MacToolboxCore/Services/NetworkRepairService.swift
+     331 Sources/MacToolboxApp/Features/Network/NetworkRepairSection.swift
+     344 Sources/MacToolboxApp/Features/Network/NetworkDiagnosticsTab.swift
+    2122 total
+
+$ grep -rn "NSSavePanel" Sources/
+(无命中)

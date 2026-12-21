@@ -87,6 +87,46 @@
 2. **修复执行 / 成功复测对比 / 取消 toast**：执行会真实改系统（L1 需管理员授权、L4 会断网 3–10 s），本任务不做真实写操作；Store 侧审计三态由 Core/QA 的 fake 执行器用例覆盖（`data/nr-03-actions.txt` 归 QA）。
 3. **Demo 模式拦截态截图**：切 Demo 需要改设置页开关（属另一页交互），本轮只做本页后台取证；按钮在 Demo 下由 `isEnabled: !store.isDemoMode` 禁用 + 文案提示，且 Store 的 `repairNetwork` 有 `isDemoMode` 早退守卫。
 
+---
+
+# Batch 2 · NR-02 冲突提醒 + ND-03 双栏出口（t14 · frontend-developer）
+
+> 全程后台（`open -g` + AX 读写 + `screencapture -l`，无激活 / 鼠标 / 键盘 / CUA）。HEAD `867e66d`，**未 commit**。未改 Core。
+
+## 1. 交付物
+
+| 文件 | 状态 | 内容 |
+|---|---|---|
+| `Sources/MacToolboxApp/Features/Network/NetworkRepairSection.swift` | 修改 | `impactItems` 增补 `plan.conflictWarning` → 确认面板新增一行 **`冲突`**（NR-02 P0：冲突进程不再只躺在预览卡里）。 |
+| `Sources/MacToolboxApp/Features/Network/NetworkPublicIPChannelsCard.swift` | 新增（133 行） | ND-03 双栏卡：`当前通道`（跟随系统代理）/ `直连`（显式禁代理）两栏各自展示 IP、来源、时间与失败原因；底部交叉结论（不同=确实走代理 / 相同=直连 / 单边失败 / 两边失败）；IPv6 全量换行不截断。 |
+| `Sources/MacToolboxApp/Features/Network/NetworkDiagnosticsTab.swift` | 修改 | 旧单栏公网 IP 卡替换为 `NetworkPublicIPChannelsCard()`；**305 行**（≤420）。 |
+| `Sources/MacToolboxApp/Features/Network/NetworkDiagnosticsReport.swift` | 修改 | ND-04 报告的公网出口改取「当前通道」栏（`publicIPChannels?.proxied`），双通道未查询时回退单通道结果。 |
+
+Core 依赖（他人交付，未改）：`store.publicIPChannels` / `store.queryPublicIPChannels(timeout:)` / `PublicIPChannels`（= `DualChannelPublicIP`，含 `direct`、`proxied`、`queriedAt`、`directIP`、`proxiedIP`、`isExitDifferent`）。
+
+## 2. 门禁
+
+| 门禁 | 命令 | 结果 |
+|---|---|---|
+| 构建 | `swift build`（touch 全部改动文件后） | 0 error / 0 warning |
+| 单测 | `swift test` | **350 / 350 通过** |
+| 行数 | `wc -l NetworkDiagnosticsTab.swift` | 305（≤ 420） |
+| 零自动请求 | 代码审查 | 唯一调用点 `NetworkPublicIPChannelsCard` 的按钮 action（`store.queryPublicIPChannels()`）；页面加载/切分段不触发 |
+
+## 3. 截图（`shots/`，各配 `.txt` 铭牌）
+
+| 文件 | 判据 | 说明 |
+|---|---|---|
+| `nd-03-channels-idle-960x700-light.png` / `-1440x900` | ND-03.3 | 未点击态：两栏「未查询」+「查询两栏出口」按钮；此时 fetcher 调用 0（代码 + Store 无自动触发） |
+| `nd-03-channels-result-960x700-light.png` / `-1440x900` | ND-03.1/.4/.5 | 当前通道 `209.9.200.67`（api.ipify.org）· 直连 `2409:8a1a:3bb5:3c21:e0e5:6071:735:fe38`（icanhazip.com）；结论『两栏出口不同 · 当前经代理 / VPN』；960 下 IPv6 完整显示（不截断） |
+| `nr-02-conflict-confirm-sheet-1440x900-light.png` | NR-02 P0 | L2 确认面板影响清单新增 **`冲突`** 行（WireGuard / WireGuardNetworkExtension / sing-box / v2rayN 仍在运行，请先退出），与「等级」「命令 9 条单批次」并列 |
+
+## 4. 已知限制 / 未取证
+
+1. **地址族差异的口径**：本机直连栏解析到 IPv6、代理栏解析到 IPv4，字符串比较必然「不同」。UI 对「同族不同 IP」才写『当前经代理 / VPN』；族不同时单独判为『两栏出口不同（地址族不同）』并说明差异也可能仅来自解析族——不越级下「确实走代理」的结论。根因仍需结合系统代理配置判断（Core 口径，本轮不改）。
+2. **`当前通道/直连` 两栏均失败、单边失败**的截图未取证（本机两栏都成功）；文案分支已实现（`channelsVerdict`）。
+3. **零自动请求**未用抓包取证，仅代码审查 + 无定时器复核；如 QA 需要，可用 `logcat`/`nettop` 观察点击前后流量。
+
 ## 5. 尚未覆盖 / 交给后续任务
 
 1. **六层体检的 Store 接线**（`networkHealth` / `runNetworkHealth`）backend 与 senior 都不在各自 t6/t7 范围，属 Batch 3（NR-04 体检主卡）。因此当前报告的 `## 6` 恒为「本次未执行六层体检」；`NetworkDiagnosticsReport.markdown` 已支持传入 `NetworkHealthReport`，接入时只需把 `health: nil` 换成 `store.networkHealth`。

@@ -1,0 +1,68 @@
+PASS ND-01 NetworkDiagnosticsService.swift 存在                 
+PASS ND-01.1 注入 executor                                      
+PASS ND-01.1 注入 portProbe                                     
+PASS ND-01.1 注入 fetcher                                       
+PASS B3 诊断服务无 runPrivileged                             
+PASS ND-01.13 六层模型                                        6
+PASS ND-01.13 recommendedRepair                                   
+PASS ND-01.13 状态枚举                                        
+PASS ND-01.2 不使用 link-local 探测                          
+PASS ND-01.14 取消检查                                        
+PASS ND-01.6 本机端口探活可注入                          
+PASS ND-01.9 双公共 DNS 探测                                 
+PASS ND-01.9 系统真实解析                                   
+PASS ND-01.11 直连 HTTPS 探测                                 
+PASS ND-02.1 dnsQuery(server:)                                    
+PASS ND-02.3 server 经 isValidDNSServer                          
+PASS ND-02.1 @server 参数拼接                                 
+PASS ND-02.6 dscacheutil 只读                                   
+PASS ND-02.6 提权 dscacheutil 仍限 -flushcache                
+PASS ND-02 UI 上游选择器                                     
+PASS ND-02.5 UI 系统解析行                                   
+PASS ND-03.1 多源 ≥2                                          3
+PASS ND-03.4 直连会话显式清空代理                       
+PASS ND-03.4 双栏查询 API                                     
+PASS ND-03.3 无自动查询                                      
+PASS ND-03.8 UA 口径                                            
+PASS ND-04 报告生成文件存在                               
+PASS ND-04.3 报告节: 采集时间                              
+PASS ND-04.3 报告节: 接口                                    
+PASS ND-04.3 报告节: 路由                                    
+PASS ND-04.3 报告节: 代理                                    
+PASS ND-04.3 报告节: DNS                                       
+PASS ND-04.3 报告节: 6 层|六层                              
+PASS ND-04.4 复用脱敏                                         
+PASS ND-04.2 无 NSSavePanel                                      
+PASS ND-04.2 预览 sheet 范式                                  
+PASS ND-04.2 无静默写盘                                      
+PASS NR-02 NetworkRepairService.swift 存在                      
+PASS NR-02.3/.11 每路径单批次（2 处调用：一键/动作） 2
+PASS NR-02.11 无单条 runPrivileged                             
+PASS B1 不串行既有写入方法                               
+PASS NR-02.2 快照持久化                                      
+PASS NR-02.4 批次顺序 代理→DNS→route→flush            L26<34<44<52
+PASS NR-02.4 route allowsFailure                                  
+PASS NR-02.6 取消分支                                         
+PASS NR-02.8 复测复用同体检                                
+PASS NR-02.8 可注入等待                                      
+PASS NR-02.9 审计                                               
+PASS NR-03.11 一键不重启 configd/不续租                   
+PASS NR-03.12 NetworkRepairSection.swift 存在                   
+PASS NR-03.12 NetworkDiagnosticsTab ≤420                        344
+PASS B7 第 4 分段「网络修复」                            
+PASS NR-03.1 五个动作入口                                   5
+PASS NR-03.3 L4 确认项: destructive                            
+PASS NR-03.3 L4 确认项: confirmCheckTitle                      
+PASS NR-03.3 L4 确认项: SSH                                    
+PASS NR-03.3 L4 确认项: launchd                                
+PASS NR-03.4 L1 无全网中断措辞                             
+PASS NR-03.2 风险徽章文案                                   
+PASS NR-03.2 命令预览                                         
+PASS NR-03.8 Demo 拦截                                          
+PASS NR-03.9 取消审计                                         
+PASS PRD §四 PF 不写入                                       
+PASS PRD §四 不重置 preferences.plist                        
+PASS PRD §四 无后台自愈                                    
+PASS 零第三方依赖                                           
+
+PASS=66 FAIL=0
