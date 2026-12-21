@@ -22,3 +22,5 @@ docs/qa-*/logs/
 docs/qa-*/baseline/
 docs/qa-*/after/
 docs/qa-*/data/compare-*/
+docs/qa-v100/shots/
+docs/qa-v100/final/
