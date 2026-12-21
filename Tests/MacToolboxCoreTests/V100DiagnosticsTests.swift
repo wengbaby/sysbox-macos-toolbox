@@ -354,19 +354,23 @@ final class NetworkDiagnosticsServiceTests: XCTestCase {
 
     /// 初始化本身零请求、零命令（「未点击零请求」的 Core 保证）。
     func testInitIssuesNoRequestsOrCommands() async throws {
-        var requests = 0
+        let requests = RequestRecorder()
         let executor = makeExecutor()
+        let reply: DiagnosticHTTP.Fetcher = { request in
+            requests.record(request.url?.absoluteString ?? "")
+            return (Data(), HTTPURLResponse(url: URL(string: "https://x")!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
         let service = NetworkDiagnosticsService(
             executor: executor,
-            fetcher: { _ in requests += 1; return (Data(), HTTPURLResponse(url: URL(string: "https://x")!, statusCode: 200, httpVersion: nil, headerFields: nil)!) },
-            directFetcher: { _ in requests += 1; return (Data(), HTTPURLResponse(url: URL(string: "https://x")!, statusCode: 200, httpVersion: nil, headerFields: nil)!) },
+            fetcher: reply,
+            directFetcher: reply,
             portProbe: ReachableProbe(reachable: true)
         )
         XCTAssertTrue(executor.calls.isEmpty)
-        XCTAssertEqual(requests, 0)
+        XCTAssertEqual(requests.count, 0)
 
         _ = try await service.run()
-        XCTAssertEqual(requests, 2, "ND-01.1：一次体检只命中注入的直连/代理两个 fetcher")
+        XCTAssertEqual(requests.count, 2, "ND-01.1：一次体检只命中注入的直连/代理两个 fetcher")
         XCTAssertFalse(executor.calls.isEmpty, "所有命令必须走注入的执行器（真实子进程 0）")
     }
 
@@ -585,11 +589,11 @@ final class PublicIPMultiSourceTests: XCTestCase {
     }
 
     func testFallsBackToSecondSource() async {
-        var requested: [String] = []
+        let requested = RequestRecorder()
         let state = await PublicIPService.query(fetcher: { request in
-            requested.append(request.url?.absoluteString ?? "")
+            requested.record(request.url?.absoluteString ?? "")
             guard request.url?.absoluteString.contains("ipify") == true else {
-                return (Data("198.51.100.9\n".utf8), self.response(200, url: request.url!.absoluteString))
+                return (Data("198.51.100.9\n".utf8), makeHTTPResponse(request.url!.absoluteString, status: 200))
             }
             throw URLError(.cannotConnectToHost)
         })
@@ -599,6 +603,7 @@ final class PublicIPMultiSourceTests: XCTestCase {
         XCTAssertEqual(ip, "198.51.100.9")
         XCTAssertEqual(provider, "icanhazip.com")
         XCTAssertEqual(requested.count, 2)
+        XCTAssertTrue(requested.recorded.first?.contains("ipify") ?? false, "先打主源再降级：\(requested.recorded)")
     }
 
     func testAllSourcesFailReportsEveryReason() async {
@@ -633,18 +638,18 @@ final class PublicIPMultiSourceTests: XCTestCase {
 
     /// 未点击时零请求：构造状态对象 / 读取 idle 不触发任何 fetcher。
     func testNoRequestsUntilExplicitlyQueried() async {
-        var requests = 0
-        let fetcher: DiagnosticHTTP.Fetcher = { _ in
-            requests += 1
-            return (Data(#"{"ip":"203.0.113.7"}"#.utf8), self.response(200))
+        let requests = RequestRecorder()
+        let fetcher: DiagnosticHTTP.Fetcher = { request in
+            requests.record(request.url?.absoluteString ?? "")
+            return (Data(#"{"ip":"203.0.113.7"}"#.utf8), makeHTTPResponse(status: 200))
         }
         _ = PublicIPState.idle
         _ = PublicIPService.sources
         _ = PublicIPService.endpointString
-        XCTAssertEqual(requests, 0, "只有显式查询才能发请求")
+        XCTAssertEqual(requests.count, 0, "只有显式查询才能发请求")
 
         _ = await PublicIPService.query(fetcher: fetcher)
-        XCTAssertEqual(requests, 1)
+        XCTAssertEqual(requests.count, 1)
     }
 
     func testDirectSessionDisablesSystemProxy() {
@@ -819,12 +824,13 @@ final class NetworkHealthStoreWiringTests: XCTestCase {
 
 // MARK: - ND-03 Store 双通道出口（queryPublicIPChannels）
 
-/// 线程安全的请求计数（@Sendable fetcher 里不能用捕获的 var）。
-private final class RequestCounter: @unchecked Sendable {
+/// 线程安全的请求记录器：@Sendable fetcher 里不能捕获可变 var，用锁保护记录 URL。
+private final class RequestRecorder: @unchecked Sendable {
     private let lock = NSLock()
-    private var stored = 0
-    var count: Int { lock.withLock { stored } }
-    func increment() { lock.withLock { stored += 1 } }
+    private var urls: [String] = []
+    var count: Int { lock.withLock { urls.count } }
+    var recorded: [String] { lock.withLock { urls } }
+    func record(_ url: String) { lock.withLock { urls.append(url) } }
 }
 
 private func makeHTTPResponse(_ url: String = "https://api.ipify.org?format=json", status: Int = 200) -> HTTPURLResponse {
@@ -857,15 +863,15 @@ final class PublicIPChannelsStoreTests: XCTestCase {
 
     /// ND-03.3 / 03.4：未点击零请求；点击后两条通道各用「自己的」fetcher，出口不同即提示走了代理。
     func testNoRequestsUntilQueriedAndBothChannelsUseOwnFetcher() async {
-        let directCounter = RequestCounter()
-        let proxiedCounter = RequestCounter()
+        let directCounter = RequestRecorder()
+        let proxiedCounter = RequestRecorder()
         let store = makeStore(
-            fetcher: { _ in
-                proxiedCounter.increment()
+            fetcher: { request in
+                proxiedCounter.record(request.url?.absoluteString ?? "")
                 return (Data(#"{"ip":"198.51.100.4"}"#.utf8), makeHTTPResponse())
             },
-            directFetcher: { _ in
-                directCounter.increment()
+            directFetcher: { request in
+                directCounter.record(request.url?.absoluteString ?? "")
                 return (Data(#"{"ip":"203.0.113.7"}"#.utf8), makeHTTPResponse())
             }
         )
@@ -905,14 +911,14 @@ final class PublicIPChannelsStoreTests: XCTestCase {
 
     /// 演示模式：给出两栏演示值，且零请求。
     func testDemoModeSkipsRealRequests() async {
-        let directCounter = RequestCounter()
+        let directCounter = RequestRecorder()
         let store = makeStore(
-            fetcher: { _ in
-                directCounter.increment()
+            fetcher: { request in
+                directCounter.record(request.url?.absoluteString ?? "")
                 return (Data(#"{"ip":"1.2.3.4"}"#.utf8), makeHTTPResponse())
             },
-            directFetcher: { _ in
-                directCounter.increment()
+            directFetcher: { request in
+                directCounter.record(request.url?.absoluteString ?? "")
                 return (Data(#"{"ip":"1.2.3.4"}"#.utf8), makeHTTPResponse())
             },
             demo: true
