@@ -80,6 +80,8 @@ final class AppModel {
     var networkTab: NetworkTab = .interfaces
     var toolsTab: ToolsTab = .quick
     var pendingNetworkTab: NetworkTab? = nil
+    /// 诊断页内要落到的分段（快捷工具「网络诊断与修复…」= .repair）。
+    var pendingDiagnosticsTab: SBDiagTab? = nil
     var pendingNetworkPortFilter: String? = nil
     var pendingToolsTab: ToolsTab? = nil
 
@@ -131,6 +133,12 @@ final class AppModel {
     func openProcess(pid: Int32?) {
         pendingProcessPID = pid
         select(.processes)
+    }
+
+    /// 快捷工具入口：直达「网络 → 诊断」，可选落到「网络修复」分段。
+    func openNetworkDiagnostics(repair: Bool = false) {
+        pendingDiagnosticsTab = repair ? .repair : nil
+        openNetwork(tab: .diagnostics)
     }
 
     func openNetwork(tab: NetworkTab, portFilter: String? = nil) {

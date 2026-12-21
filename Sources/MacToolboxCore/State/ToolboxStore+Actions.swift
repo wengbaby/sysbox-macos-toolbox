@@ -818,6 +818,53 @@ extension ToolboxStore {
         isTestingConnectivity = false
     }
 
+    // MARK: 六层网络体检（ND-01）
+
+    /// 运行一次 6 层全链路体检。仅在用户点击时触发（无后台常驻、无定时器）。
+    /// 重复调用会取消上一轮；取消时保留上一次成功报告，不写入半成品。
+    public func runNetworkHealth(domain: String = NetworkDiagnosticsService.defaultDomain) async {
+        if isDemoMode {
+            networkHealthTask?.cancel()
+            networkHealthTask = nil
+            networkHealthRunToken &+= 1
+            isCheckingNetworkHealth = false
+            networkHealthError = nil
+            networkHealth = DemoDataProvider.networkHealthReport()
+            return
+        }
+        networkHealthTask?.cancel()
+        networkHealthRunToken &+= 1
+        let token = networkHealthRunToken
+        isCheckingNetworkHealth = true
+        networkHealthError = nil
+        let service = diagnosticsService
+        let task = Task { [weak self] in
+            do {
+                let report = try await service.run(domain: domain)
+                guard let self, !Task.isCancelled, token == self.networkHealthRunToken else { return }
+                self.networkHealth = report
+            } catch is CancellationError {
+                return // 取消：保留旧报告，状态已由 cancelNetworkHealth()/新一轮复位
+            } catch {
+                guard let self, token == self.networkHealthRunToken else { return }
+                self.networkHealthError = InputValidator.sanitizeForLog(error.localizedDescription, maxLength: 200)
+            }
+            guard let self, token == self.networkHealthRunToken else { return }
+            self.isCheckingNetworkHealth = false
+            self.networkHealthTask = nil
+        }
+        networkHealthTask = task
+        await task.value
+    }
+
+    /// 取消进行中的体检：立即复位「体检中」，旧任务的结果因轮次号推进而作废。
+    public func cancelNetworkHealth() {
+        networkHealthRunToken &+= 1
+        networkHealthTask?.cancel()
+        networkHealthTask = nil
+        isCheckingNetworkHealth = false
+    }
+
     // MARK: 网络修复（NR-02 / NR-03）
 
     /// 只读生成修复方案：命令预览、风险等级、冲突进程、写前快照都在这里产出，不写任何系统配置。

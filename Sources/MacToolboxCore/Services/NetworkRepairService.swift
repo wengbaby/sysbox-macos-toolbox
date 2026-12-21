@@ -46,12 +46,13 @@ public enum NetworkRepairLevel: String, Sendable, Codable, CaseIterable {
     public var requiresCriticalWarning: Bool { self == .l4 }
 }
 
-/// 具体修复动作（4 级 5 个动作，对应 PRD NR-03 清单）。
+/// 具体修复动作（4 级 6 个动作，对应 PRD NR-03 清单；L3 有两个入口：续租 DHCP 与网卡关→开）。
 public enum NetworkRepairAction: String, Sendable, Codable, CaseIterable, Identifiable {
     case clearDeadProxy
     case flushDNSCache
     case tunnelExit
     case renewDHCP
+    case restartNetworkService
     case restartNetworkStack
 
     public var id: String { rawValue }
@@ -60,7 +61,7 @@ public enum NetworkRepairAction: String, Sendable, Codable, CaseIterable, Identi
         switch self {
         case .clearDeadProxy, .flushDNSCache: return .l1
         case .tunnelExit: return .l2
-        case .renewDHCP: return .l3
+        case .renewDHCP, .restartNetworkService: return .l3
         case .restartNetworkStack: return .l4
         }
     }
@@ -74,6 +75,7 @@ public enum NetworkRepairAction: String, Sendable, Codable, CaseIterable, Identi
         case .flushDNSCache: return "刷新 DNS 缓存"
         case .tunnelExit: return "TUN 退出后断网一键修复"
         case .renewDHCP: return "续租 DHCP / 重置活跃网卡"
+        case .restartNetworkService: return "重置网络服务（关闭 → 启用）"
         case .restartNetworkStack: return "重启系统网络服务"
         }
     }
@@ -85,6 +87,7 @@ public enum NetworkRepairAction: String, Sendable, Codable, CaseIterable, Identi
         case .flushDNSCache: return "域名解析陈旧、Fake-IP 缓存未过期。"
         case .tunnelExit: return "关闭 TUN / VPN 后彻底无法联网：残留系统代理 + Fake-IP DNS + 指向 utun 的分裂路由一起清理。"
         case .renewDHCP: return "拿到 169.254.x.x、Wi-Fi 连上但无网关 / ARP 僵死。"
+        case .restartNetworkService: return "服务层重启：该服务的 DHCP 租约、路由与 DNS 绑定一起重建，比续租更彻底。"
         case .restartNetworkStack: return "休眠唤醒或 TUN 异常销毁后 SCDynamicStore 僵死，L1–L3 仍无法恢复。"
         }
     }
@@ -96,6 +99,8 @@ public enum NetworkRepairAction: String, Sendable, Codable, CaseIterable, Identi
             return []
         case .renewDHCP:
             return ["续租期间当前网卡短暂断开（约 2–5 秒）", "下载、视频会议可能中断，结束后自动恢复"]
+        case .restartNetworkService:
+            return ["服务关闭/启用期间该网卡短暂断开（2–5 s）"]
         case .restartNetworkStack:
             return [
                 "全部网络连接中断约 3–10 秒（含 SSH、下载、视频会议、VPN）",
@@ -117,6 +122,7 @@ public enum NetworkRepairAction: String, Sendable, Codable, CaseIterable, Identi
         case .flushDNSCache: return "刷新 DNS 缓存"
         case .tunnelExit: return "TUN 退出后一键修复"
         case .renewDHCP: return "续租 DHCP"
+        case .restartNetworkService: return "重置网络服务（关闭→启用）"
         case .restartNetworkStack: return "重启网络服务（configd / mDNSResponder）"
         }
     }
@@ -389,11 +395,12 @@ public final class NetworkRepairService: @unchecked Sendable {
         var snapshot: ProxySnapshot?
         var previousDNS: [String: [String]] = [:]
 
-        // 代理类动作才需要服务列表与代理配置；L1 刷 DNS / L3 / L4 不读代理，少跑两条只读命令。
+        // 只有需要服务名的动作才读服务列表（代理类动作 + 网卡关→开）；代理配置仅代理类动作需要。
         let needsProxyWork = action.needsProxySnapshot
+        let needsServices = needsProxyWork || action == .restartNetworkService
         var services: [String] = []
         var configurations: [String: ProxyConfiguration] = [:]
-        if needsProxyWork {
+        if needsServices {
             do {
                 services = try await proxy.listServices().filter(\.isEnabled).map(\.name)
             } catch {
@@ -401,15 +408,15 @@ public final class NetworkRepairService: @unchecked Sendable {
                                          notes: ["读取网络服务列表失败"],
                                          blockedReason: "读取网络服务列表失败：\(InputValidator.sanitizeForLog(error.localizedDescription, maxLength: 120))")
             }
+        }
+        if needsProxyWork, !services.isEmpty {
             // 预读代理配置：失败即中止（与 ProxyService 预读失败口径一致），零写入。
-            if !services.isEmpty {
-                do {
-                    configurations = try await proxy.readConfigurations(for: services)
-                } catch {
-                    return NetworkRepairPlan(action: action, commands: [], preview: [],
-                                             notes: ["读取系统代理配置失败，已中止（未做任何修改）"],
-                                             blockedReason: "读取系统代理配置失败，已中止（未做任何修改）：\(InputValidator.sanitizeForLog(error.localizedDescription, maxLength: 140))")
-                }
+            do {
+                configurations = try await proxy.readConfigurations(for: services)
+            } catch {
+                return NetworkRepairPlan(action: action, commands: [], preview: [],
+                                         notes: ["读取系统代理配置失败，已中止（未做任何修改）"],
+                                         blockedReason: "读取系统代理配置失败，已中止（未做任何修改）：\(InputValidator.sanitizeForLog(error.localizedDescription, maxLength: 140))")
             }
         }
 
@@ -461,6 +468,19 @@ public final class NetworkRepairService: @unchecked Sendable {
             }
             // 4) 固定收尾：刷 DNS 缓存（NR-02 批次最后两步）
             appendDNSFlush(into: &commands, preview: &preview)
+
+        case .restartNetworkService:
+            // 服务层重置：每个启用服务「关 → 开」成对下发，同属一个批次（一条 `networksetup` 命令一条 PrivilegedCommand）。
+            for service in services {
+                let off = ["-setnetworkserviceenabled", service, "off"]
+                let on = ["-setnetworkserviceenabled", service, "on"]
+                commands.append(PrivilegedCommand(tool: .networksetup, arguments: off))
+                commands.append(PrivilegedCommand(tool: .networksetup, arguments: on))
+                preview.append(Self.render(tool: .networksetup, arguments: off))
+                preview.append(Self.render(tool: .networksetup, arguments: on))
+            }
+            servicesAffected = services
+            if services.isEmpty { notes.append("没有启用的网络服务，无可重置项。") }
 
         case .renewDHCP:
             interfaces = activePhysicalInterfaces()
@@ -628,6 +648,14 @@ public final class NetworkRepairService: @unchecked Sendable {
     /// 批次失败后的回滚：代理写回修复前配置 + 被改写的 DNS 写回修复前值 + 刷缓存。返回可展示结论。
     private func rollbackIfNeeded(_ plan: NetworkRepairPlan) async -> NetworkRepairRollback? {
         var commands: [PrivilegedCommand] = []
+        // 网卡关→开失败：必须把服务重新启用，否则会留下「网卡被关闭」的断网状态（幂等，允许失败）。
+        if plan.action == .restartNetworkService {
+            for service in plan.affectedServices {
+                commands.append(PrivilegedCommand(tool: .networksetup,
+                                                  arguments: ["-setnetworkserviceenabled", service, "on"],
+                                                  allowsFailure: true))
+            }
+        }
         if let snapshot = plan.snapshot {
             for service in snapshot.services {
                 guard let config = snapshot.configurations[service],
@@ -640,20 +668,26 @@ public final class NetworkRepairService: @unchecked Sendable {
             commands.append(PrivilegedCommand(tool: .networksetup, arguments: args))
         }
         guard !commands.isEmpty else { return nil }
-        commands.append(PrivilegedCommand(tool: .dscacheutil, arguments: ["-flushcache"]))
+        if plan.action != .restartNetworkService {
+            commands.append(PrivilegedCommand(tool: .dscacheutil, arguments: ["-flushcache"]))
+        }
+        // 文案按动作区分：网卡关→开失败时用户看到的是「服务是否已重新启用」，不是代理/DNS。
+        let isServiceRestart = plan.action == .restartNetworkService
+        let manualHint = isServiceRestart ? "请手动在「系统设置 → 网络」确认该服务已启用" : "请手动检查代理与 DNS 设置"
+        let successDetail = isServiceRestart ? "已重新启用 \(plan.affectedServices.count) 个网络服务" : "已回滚 \(commands.count) 条命令"
         do {
             let result = try await executor.runPrivilegedBatch(commands, timeout: 60)
             if result.timedOut {
-                return NetworkRepairRollback(attempted: true, succeeded: false, detail: "回滚命令超时，请手动检查代理与 DNS 设置")
+                return NetworkRepairRollback(attempted: true, succeeded: false, detail: "回滚命令超时，\(manualHint)")
             }
             if result.exitCode != 0 || NetworksetupOutputParser.isErrorOutput(result.combinedOutput) {
                 return NetworkRepairRollback(attempted: true, succeeded: false,
-                                             detail: "回滚命令失败，请手动检查代理与 DNS 设置：\(InputValidator.sanitizeForLog(result.combinedOutput, maxLength: 140))")
+                                             detail: "回滚命令失败，\(manualHint)：\(InputValidator.sanitizeForLog(result.combinedOutput, maxLength: 140))")
             }
-            return NetworkRepairRollback(attempted: true, succeeded: true, detail: "已回滚 \(commands.count) 条命令")
+            return NetworkRepairRollback(attempted: true, succeeded: true, detail: successDetail)
         } catch {
             return NetworkRepairRollback(attempted: true, succeeded: false,
-                                         detail: "回滚未执行（\(InputValidator.sanitizeForLog(error.localizedDescription, maxLength: 120))），请手动检查代理与 DNS 设置")
+                                         detail: "回滚未执行（\(InputValidator.sanitizeForLog(error.localizedDescription, maxLength: 120))），\(manualHint)")
         }
     }
 

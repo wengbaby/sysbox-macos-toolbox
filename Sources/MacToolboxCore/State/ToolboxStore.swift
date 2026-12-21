@@ -21,6 +21,8 @@ public final class ToolboxStore: ObservableObject {
     let networkService: NetworkInfoService
     let connectivityService: ConnectivityService
     let networkRepairService: NetworkRepairService
+    /// ND-01 六层体检（诊断页与修复后复测共用同一实例）。
+    let diagnosticsService: NetworkDiagnosticsService
     let systemToolsService: SystemToolsService
     let quickActionService: QuickActionService
     let systemCPUReader: SystemCPUReader
@@ -166,6 +168,18 @@ public final class ToolboxStore: ObservableObject {
     @Published public internal(set) var isTestingConnectivity = false
     /// 连通性测试轮次号：取消后旧任务的结果与收尾都作废（`ToolboxStore+Actions` 读写）。
     var connectivityRunToken = 0
+
+    // MARK: ND-01 六层体检（仅手动触发：无后台常驻、无定时器）
+
+    /// 最近一次体检报告；`nil` = 尚未体检。
+    @Published public internal(set) var networkHealth: NetworkHealthReport?
+    @Published public internal(set) var isCheckingNetworkHealth = false
+    /// 体检失败原因（用户主动取消不算失败，不写这里）。
+    @Published public internal(set) var networkHealthError: String?
+    /// 进行中的体检任务：`cancelNetworkHealth()` 直接取消它。
+    var networkHealthTask: Task<Void, Never>?
+    var networkHealthRunToken = 0
+
     @Published public internal(set) var networkLoaded = false
 
     // MARK: 系统工具
@@ -223,6 +237,7 @@ public final class ToolboxStore: ObservableObject {
         systemMemoryReader: SystemMemoryReader = SystemMemoryReader(),
         sensorService: SensorService = SensorService(),
         connectivityFetcher: DiagnosticHTTP.Fetcher? = nil,
+        diagnosticsDirectFetcher: DiagnosticHTTP.Fetcher? = nil,
         startProxyMonitor: Bool = true
     ) {
         let resolvedSettings = settingsStore ?? SettingsStore.shared
@@ -241,13 +256,19 @@ public final class ToolboxStore: ObservableObject {
         self.networkService = network
         // `connectivityFetcher` 只是测试接缝：HTTPS 探测注入假 fetcher 才能确定性地测并发与取消。
         self.connectivityService = ConnectivityService(networkInfoService: network, fetcher: connectivityFetcher)
+        let diagnostics = NetworkDiagnosticsService(
+            executor: executor,
+            fetcher: connectivityFetcher,
+            directFetcher: diagnosticsDirectFetcher
+        )
+        self.diagnosticsService = diagnostics
         // 修复后复测走 ND-01 的 6 层体检（PRD NR-02 步骤 4；同一套层定义与判定）。
         self.networkRepairService = NetworkRepairService(
             executor: executor,
             repository: proxyRepository,
             proxy: proxy,
             network: network,
-            diagnoser: NetworkDiagnosticsService(executor: executor)
+            diagnoser: diagnostics
         )
         self.systemToolsService = SystemToolsService(executor: executor)
         self.quickActionService = QuickActionService(executor: executor, network: network)

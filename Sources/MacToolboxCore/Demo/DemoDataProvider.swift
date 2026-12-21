@@ -214,6 +214,27 @@ public enum DemoDataProvider {
         )
     }
 
+    /// 演示用 6 层体检报告：全绿，不触发任何真实探测（ND-01）。
+    public static func networkHealthReport() -> NetworkHealthReport {
+        let layers = NetworkDiagnosticsLayer.allCases.map { layer in
+            NetworkLayerResult(
+                layer: layer,
+                status: .ok,
+                summary: layer == .rootCause ? "未发现异常（演示数据）" : "\(layer.displayName) 正常（演示数据）",
+                details: ["演示数据：未执行真实探测"],
+                durationMs: 8
+            )
+        }
+        return NetworkHealthReport(
+            overall: .healthy,
+            layers: layers,
+            rootCauses: [.healthy],
+            summary: "未发现异常（演示数据）",
+            recommendations: [],
+            durationMs: 48
+        )
+    }
+
     public static func permissions() -> PermissionSnapshot {
         PermissionSnapshot(isAdminUser: true, adminHelperStatus: "系统授权对话框模式 · 未部署持久化 Helper", locationAuthorization: .authorized, fullDiskAccess: .likelyGranted, updatedAt: now)
     }

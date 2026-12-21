@@ -692,3 +692,127 @@ final class LoopbackPortProbeTests: XCTestCase {
         XCTAssertFalse(closed, "无人监听的端口必须判为不可达")
     }
 }
+
+// MARK: - ND-01 Store 接线（runNetworkHealth / cancelNetworkHealth）
+
+@MainActor
+final class NetworkHealthStoreWiringTests: XCTestCase {
+
+    private func healthyExecutor(delayNanoseconds: UInt64 = 0) -> DiagnosticsScriptedExecutor {
+        DiagnosticsScriptedExecutor(delayNanoseconds: delayNanoseconds) { tool, arguments in
+            let stdout: String
+            switch tool {
+            case .route:
+                stdout = "gateway: 192.168.1.1\ninterface: en0\n"
+            case .netstat:
+                stdout = "Destination        Gateway            Flags        Netif Expire\ndefault            192.168.1.1        UGScg          en0\n"
+            case .dig:
+                stdout = "17.253.144.10\n"
+            case .dscacheutil:
+                stdout = "name: apple.com\nip_address: 17.253.144.10\n"
+            case .ps:
+                stdout = "/sbin/launchd\n"
+            case .ping, .ping6:
+                stdout = "1 packets transmitted, 1 packets received, 0.0% packet loss\nround-trip min/avg/max/stddev = 1.0/1.0/1.0/0.0 ms\n"
+            default:
+                stdout = ""
+            }
+            return CommandResult(executable: tool.rawValue, arguments: arguments, exitCode: 0, stdout: stdout, stderr: "")
+        }
+    }
+
+    private func okFetcher() -> DiagnosticHTTP.Fetcher {
+        let response = HTTPURLResponse(url: URL(string: NetworkDiagnosticsService.httpsTarget)!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
+        return { _ in (Data(), response) }
+    }
+
+    private func makeStore(executor: any SystemCommandExecuting,
+                           demo: Bool = false) -> ToolboxStore {
+        let name = "sysbox.nd01.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        let settings = SettingsStore(defaults: defaults)
+        if demo { settings.update { $0.demoMode = true } }
+        let repository = ProxyRepository(directory: FileManager.default.temporaryDirectory
+            .appendingPathComponent("sysbox-nd01-\(UUID().uuidString)", isDirectory: true))
+        return ToolboxStore(
+            settingsStore: settings,
+            auditLogger: AuditLogger(fileURL: nil, maxEntries: 20),
+            executor: executor,
+            proxyRepository: repository,
+            connectivityFetcher: okFetcher(),
+            diagnosticsDirectFetcher: okFetcher(),
+            startProxyMonitor: false
+        )
+    }
+
+    private func waitUntil(timeout: TimeInterval = 2, _ condition: @MainActor () -> Bool) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if condition() { return true }
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        return condition()
+    }
+
+    /// 正常一轮：报告落库、六层齐全、旗标复位、无错误。
+    func testRunNetworkHealthPopulatesReportAndResetsState() async {
+        let store = makeStore(executor: healthyExecutor())
+        XCTAssertNil(store.networkHealth)
+        XCTAssertFalse(store.isCheckingNetworkHealth)
+
+        await store.runNetworkHealth()
+
+        XCTAssertNotNil(store.networkHealth)
+        XCTAssertEqual(store.networkHealth?.layers.count, 6)
+        XCTAssertEqual(store.networkHealth?.layers.map(\.layer), NetworkDiagnosticsLayer.allCases)
+        XCTAssertFalse(store.isCheckingNetworkHealth, "完成后必须复位「体检中」")
+        XCTAssertNil(store.networkHealthError)
+        XCTAssertNil(store.networkHealthTask, "完成后不残留任务句柄")
+    }
+
+    /// 取消：立即复位「体检中」，不写入半成品，且保留上一次成功报告。
+    func testCancelNetworkHealthResetsStateAndKeepsPreviousReport() async {
+        let store = makeStore(executor: healthyExecutor(delayNanoseconds: 400_000_000))
+        let previous = DemoDataProvider.networkHealthReport()
+        store.networkHealth = previous
+
+        let running = Task { await store.runNetworkHealth() }
+        let started = await waitUntil { store.isCheckingNetworkHealth }
+        XCTAssertTrue(started, "体检必须进入「进行中」状态")
+
+        store.cancelNetworkHealth()
+        XCTAssertFalse(store.isCheckingNetworkHealth, "取消必须立即复位")
+        XCTAssertNil(store.networkHealthTask, "取消后不残留任务句柄")
+
+        await running.value
+        XCTAssertEqual(store.networkHealth, previous, "取消不得写半成品报告")
+        XCTAssertNil(store.networkHealthError, "用户取消不算失败")
+        XCTAssertFalse(store.isCheckingNetworkHealth)
+    }
+
+    /// 重复触发：旧任务被取消，只有最后一轮能落库（轮次号作废迟到结果）。
+    func testSecondRunSupersedesFirst() async {
+        let store = makeStore(executor: healthyExecutor(delayNanoseconds: 200_000_000))
+        async let first: Void = store.runNetworkHealth()
+        _ = await waitUntil { store.isCheckingNetworkHealth }
+        await store.runNetworkHealth()
+        await first
+        XCTAssertEqual(store.networkHealth?.layers.count, 6)
+        XCTAssertFalse(store.isCheckingNetworkHealth)
+        XCTAssertNil(store.networkHealthError)
+    }
+
+    /// 演示模式：返回演示报告且不发任何真实命令/请求。
+    func testDemoModeReturnsDemoReportWithoutRealProbes() async {
+        let executor = healthyExecutor()
+        let store = makeStore(executor: executor, demo: true)
+        await store.runNetworkHealth()
+
+        XCTAssertEqual(store.networkHealth?.overall, .healthy)
+        XCTAssertEqual(store.networkHealth?.layers.count, 6)
+        XCTAssertNil(store.networkHealthError)
+        XCTAssertFalse(store.isCheckingNetworkHealth)
+        XCTAssertTrue(executor.calls.isEmpty, "演示模式不得执行任何命令")
+    }
+}

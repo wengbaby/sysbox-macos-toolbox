@@ -1,0 +1,14 @@
+# 截图铭牌
+file=nr-03-preview-l1-960x700-light.png
+sha256=536d7e868ee70932db3f1935191f1412ae89e64556dd3f8a52017bab71297619
+desc=L1 刷新 DNS 缓存卡片展开命令预览：『将执行 2 条命令（单批次，一次管理员授权）』+ dscacheutil -flushcache / killall -HUP mDNSResponder（允许失败）；同屏可见 L1 清理失效代理（无中断徽章）与 L2 一键修复
+version=0.9.1 / Build 8（未 commit，工作区）
+baseline_commit=5f136c4
+app_process_start=Mon Dec 21 07:53:33 2026
+captured_at=2026-12-21 07:54:59 +0800
+loadavg={ 11.82 15.78 18.85 }
+window=960x700 appearance=light
+injected=false（真实 App；L4 面板仅『预检』阶段，未执行任何命令，随后以取消关闭）
+capture=screencapture -l <cgid>（全程后台：open -g 启动 + AX 读写驱动，无激活/鼠标/键盘）
+operator=frontend-developer(t10)
+evidence_origin=后台采集（t10 纪律：仅 open -g / screencapture -l / AX 读写）

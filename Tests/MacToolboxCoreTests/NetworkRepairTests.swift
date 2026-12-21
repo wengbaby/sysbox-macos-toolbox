@@ -24,8 +24,8 @@ final class RepairFakeExecutor: SystemCommandExecuting, @unchecked Sendable {
         self._behaviors = behaviors
     }
 
-    var batches: [[PrivilegedCommand]] { lock.lock(); defer { lock.unlock() }; return _batches }
-    var singlePrivilegedCount: Int { lock.lock(); defer { lock.unlock() }; return _singlePrivileged }
+    var batches: [[PrivilegedCommand]] { lock.withLock { _batches } }
+    var singlePrivilegedCount: Int { lock.withLock { _singlePrivileged } }
 
     func run(_ tool: SystemTool, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
         CommandResult(executable: tool.rawValue, arguments: arguments, exitCode: 0,
@@ -33,16 +33,16 @@ final class RepairFakeExecutor: SystemCommandExecuting, @unchecked Sendable {
     }
 
     func runPrivileged(_ tool: SystemTool, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
-        lock.lock(); _singlePrivileged += 1; lock.unlock()
+        lock.withLock { _singlePrivileged += 1 }
         return CommandResult(executable: tool.rawValue, arguments: arguments, exitCode: 0, stdout: "", stderr: "")
     }
 
     func runPrivilegedBatch(_ commands: [PrivilegedCommand], timeout: TimeInterval) async throws -> CommandResult {
-        lock.lock()
-        let index = _batches.count
-        _batches.append(commands)
-        let behavior = index < _behaviors.count ? _behaviors[index] : .ok
-        lock.unlock()
+        let (index, behavior) = lock.withLock { () -> (Int, BatchBehavior) in
+            let current = _batches.count
+            _batches.append(commands)
+            return (current, current < _behaviors.count ? _behaviors[current] : .ok)
+        }
         switch behavior {
         case .ok:
             return CommandResult(executable: "batch", arguments: [], exitCode: 0, stdout: "", stderr: "")
@@ -104,10 +104,10 @@ final class RepairFakeDiagnoser: NetworkRepairDiagnosing, @unchecked Sendable {
     var afterReport: NetworkHealthReport?
     var error: Error?
 
-    var calls: Int { lock.lock(); defer { lock.unlock() }; return _calls }
+    var calls: Int { lock.withLock { _calls } }
 
     func diagnose() async throws -> NetworkHealthReport {
-        lock.lock(); _calls += 1; lock.unlock()
+        lock.withLock { _calls += 1 }
         if let error { throw error }
         guard let afterReport else { throw CommandError.launchFailed("no report") }
         return afterReport
@@ -242,7 +242,7 @@ final class NetworkRepairTests: XCTestCase {
         let (service, _) = makeService(executor: executor, proxy: proxy, network: network, diagnoser: diagnoser, repo: repo)
 
         let plan = await service.inspect(.tunnelExit)
-        XCTAssertEqual(try? repo.loadSnapshots().count, 0, "检测阶段不落快照")
+        XCTAssertEqual(repo.loadSnapshots().count, 0, "检测阶段不落快照")
         let result = await service.execute(plan)
         XCTAssertNotNil(result.snapshotID)
 
@@ -484,6 +484,110 @@ final class NetworkRepairTests: XCTestCase {
         XCTAssertEqual(NetworkRepairLevel.l3.riskText, "短断网 2–5s")
     }
 
+    // MARK: - NR-03 第 6 入口：L3 重置网络服务（关闭 → 启用）
+
+    /// 6 个入口齐备且等级映射正确（L3 有两个入口）。
+    func testSixRepairActionsAndLevelMapping() {
+        XCTAssertEqual(NetworkRepairAction.allCases.count, 6)
+        XCTAssertEqual(NetworkRepairAction.allCases.filter { $0.level == .l1 }.count, 2)
+        XCTAssertEqual(NetworkRepairAction.allCases.filter { $0.level == .l2 }.count, 1)
+        XCTAssertEqual(NetworkRepairAction.allCases.filter { $0.level == .l3 }.count, 2)
+        XCTAssertEqual(NetworkRepairAction.allCases.filter { $0.level == .l4 }.count, 1)
+
+        let action = NetworkRepairAction.restartNetworkService
+        XCTAssertEqual(action.level, .l3)
+        XCTAssertEqual(action.riskText, "短断网 2–5s")
+        XCTAssertEqual(action.sideEffects, ["服务关闭/启用期间该网卡短暂断开（2–5 s）"])
+        XCTAssertFalse(action.needsProxySnapshot)
+        XCTAssertNil(action.confirmCheckTitle)
+        XCTAssertEqual(action.auditName, "重置网络服务（关闭→启用）")
+        XCTAssertFalse(action.sideEffects.joined().contains("全网中断"), "L3 不得出现 L4 级措辞")
+    }
+
+    /// 每个启用服务生成「关 → 开」两条命令、同属一个批次；affectedServices 与服务名一致、预览两行/服务。
+    func testRestartNetworkServiceBuildsOffOnPairsInOneBatch() async {
+        let executor = RepairFakeExecutor()
+        let proxy = RepairFakeProxy(services: [wifi, ethernet], configurations: [:])
+        let network = RepairFakeNetwork()
+        let diagnoser = RepairFakeDiagnoser()
+        diagnoser.afterReport = report(overall: .healthy, statuses: [:])
+        let (service, clock) = makeService(executor: executor, proxy: proxy, network: network, diagnoser: diagnoser, repo: tempRepo())
+
+        let plan = await service.inspect(.restartNetworkService)
+        XCTAssertNil(plan.blockedReason)
+        XCTAssertEqual(plan.affectedServices, [wifi, ethernet])
+        XCTAssertEqual(plan.commands.map(\.arguments), [
+            ["-setnetworkserviceenabled", wifi, "off"],
+            ["-setnetworkserviceenabled", wifi, "on"],
+            ["-setnetworkserviceenabled", ethernet, "off"],
+            ["-setnetworkserviceenabled", ethernet, "on"]
+        ])
+        XCTAssertTrue(plan.commands.allSatisfy { $0.tool == .networksetup })
+        // 预览只在参数含空格时加引号（与 NetworkRepairService.render 规则一致）
+        XCTAssertEqual(plan.preview, [
+            "networksetup -setnetworkserviceenabled \(wifi) off",
+            "networksetup -setnetworkserviceenabled \(wifi) on",
+            "networksetup -setnetworkserviceenabled \"\(ethernet)\" off",
+            "networksetup -setnetworkserviceenabled \"\(ethernet)\" on"
+        ])
+        XCTAssertNil(plan.snapshot, "该动作不改代理，不需要代理快照")
+
+        let result = await service.execute(plan)
+        XCTAssertEqual(executor.batches.count, 1, "6 个入口各自的写动作都只能 1 个批次")
+        XCTAssertEqual(executor.batches[0].map(\.arguments), plan.commands.map(\.arguments))
+        XCTAssertEqual(executor.singlePrivilegedCount, 0)
+        XCTAssertEqual(clock.recorded, [2], "L3 收敛等待 2s")
+        XCTAssertTrue(result.success)
+    }
+
+    /// 非法参数：白名单拒绝越界服务名/状态/参数数量；本动作生成的命令全部合规。
+    func testRestartNetworkServiceArgumentsAreWhitelisted() async throws {
+        let invalid: [[String]] = [
+            ["-setnetworkserviceenabled", "Wi-Fi; rm -rf /", "off"],
+            ["-setnetworkserviceenabled", "Wi-Fi", "maybe"],
+            ["-setnetworkserviceenabled", "Wi-Fi"],
+            ["-setnetworkserviceenabled", "", "on"],
+            ["-setnetworkserviceenabled", "Wi-Fi", "off", "extra"]
+        ]
+        for arguments in invalid {
+            XCTAssertThrowsError(try SafeProcessRunner.validatePrivileged(
+                PrivilegedCommand(tool: .networksetup, arguments: arguments)),
+                "越界参数必须被拒：\(arguments)")
+        }
+
+        let executor = RepairFakeExecutor()
+        let proxy = RepairFakeProxy(services: [wifi], configurations: [:])
+        let network = RepairFakeNetwork()
+        let diagnoser = RepairFakeDiagnoser()
+        diagnoser.afterReport = report(overall: .healthy, statuses: [:])
+        let (service, _) = makeService(executor: executor, proxy: proxy, network: network, diagnoser: diagnoser, repo: tempRepo())
+        let plan = await service.inspect(.restartNetworkService)
+        for command in plan.commands {
+            XCTAssertNoThrow(try SafeProcessRunner.validatePrivileged(command),
+                             "本动作生成的命令必须过白名单：\(command.arguments)")
+        }
+    }
+
+    /// 失败安全：批次非零退出时必须把服务重新启用（不允许留下「网卡被关闭」的断网状态）。
+    func testRestartNetworkServiceFailureReenablesServices() async {
+        let executor = RepairFakeExecutor(behaviors: [.exitCode(1), .ok])
+        let proxy = RepairFakeProxy(services: [wifi], configurations: [:])
+        let network = RepairFakeNetwork()
+        let diagnoser = RepairFakeDiagnoser()
+        diagnoser.afterReport = report(overall: .offline, statuses: [:])
+        let (service, _) = makeService(executor: executor, proxy: proxy, network: network, diagnoser: diagnoser, repo: tempRepo())
+
+        let plan = await service.inspect(.restartNetworkService)
+        let result = await service.execute(plan)
+
+        XCTAssertFalse(result.success)
+        XCTAssertEqual(executor.batches.count, 2, "失败后追加一个「重新启用」批次")
+        XCTAssertEqual(executor.batches[1].map(\.arguments),
+                       [["-setnetworkserviceenabled", wifi, "on"]])
+        XCTAssertEqual(result.rollback?.succeeded, true)
+        XCTAssertTrue(result.rollback?.detail.contains("重新启用") ?? false)
+    }
+
     /// NR-03.10：失败文案必须给下一步，不得静默。
     func testFailureMessageCarriesNextStep() async {
         let executor = RepairFakeExecutor(behaviors: [.exitCode(1), .ok])
@@ -633,8 +737,8 @@ final class NetworkRepairTests: XCTestCase {
 final class RepairClock: @unchecked Sendable {
     private let lock = NSLock()
     private var _recorded: [TimeInterval] = []
-    var recorded: [TimeInterval] { lock.lock(); defer { lock.unlock() }; return _recorded }
+    var recorded: [TimeInterval] { lock.withLock { _recorded } }
     func record(_ seconds: TimeInterval) {
-        lock.lock(); _recorded.append(seconds); lock.unlock()
+        lock.withLock { _recorded.append(seconds) }
     }
 }

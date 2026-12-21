@@ -1,0 +1,14 @@
+# 截图铭牌
+file=nr-04-quick-jump-1440x900-light.png
+sha256=0836cb1ada19d0da68a61655caab6dcbcfd35ed96855f5dcdc548e95b1ff6c05
+desc=快捷工具底部跳转卡『网络诊断与修复…』+『打开网络修复』按钮（NR-04.3 入口，不在快捷工具里复制第二套修复 UI）
+version=0.9.1 / Build 8（未 commit，工作区）
+baseline_commit=5f136c4
+app_process_start=Mon Dec 21 07:53:33 2026
+captured_at=2026-12-21 07:57:27 +0800
+loadavg={ 11.82 15.78 18.85 }
+window=1440x900 appearance=light
+injected=false（真实 App；L4 面板仅『预检』阶段，未执行任何命令，随后以取消关闭）
+capture=screencapture -l <cgid>（全程后台：open -g 启动 + AX 读写驱动，无激活/鼠标/键盘）
+operator=frontend-developer(t10)
+evidence_origin=后台采集（t10 纪律：仅 open -g / screencapture -l / AX 读写）

@@ -74,6 +74,7 @@ struct ToolsView: View {
 
 struct QuickActionsTab: View {
     @EnvironmentObject private var store: ToolboxStore
+    @Environment(AppModel.self) private var app
     @Environment(SBToastCenter.self) private var toasts
     @State private var confirm: SBConfirmRequest? = nil
     @State private var running: QuickActionKind? = nil
@@ -122,6 +123,7 @@ struct QuickActionsTab: View {
                     }
                 }
             }
+            jumpCard
             Text("快捷动作只读 / 用户级写入不弹管理员授权；「刷新 DNS 缓存」需要管理员授权，将先展示影响清单并调用系统授权对话框。SysBox 不在应用内收集或缓存管理员密码。")
                 .font(SBFont.caption)
                 .foregroundStyle(SBColor.text.tertiary)
@@ -130,6 +132,27 @@ struct QuickActionsTab: View {
         .sheet(item: $confirm) { request in SBConfirmSheet(request: request) }
         .sheet(item: $preview) { payload in
             SBTextPreviewSheet(title: payload.title, subtitle: payload.subtitle, systemImage: payload.systemImage, text: payload.text)
+        }
+    }
+
+    /// NR-04.3：不在这里维护第二套修复 UI，只给一个直达「网络 → 诊断 → 网络修复」的入口。
+    private var jumpCard: some View {
+        SBCard(padding: SBSpace.s4, spacing: SBSpace.s2) {
+            HStack(spacing: SBSpace.s3) {
+                Image(systemName: "stethoscope").font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(SBColor.accent.text).frame(width: 20)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("网络诊断与修复…").font(SBFont.bodyMedium).foregroundStyle(SBColor.text.primary)
+                    Text("6 层体检 + L1–L4 分层修复（清理死代理 / TUN 残留 / DNS 缓存 / DHCP / 重启网络服务）")
+                        .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: SBSpace.s2)
+                SBButton(title: "打开网络修复", systemImage: "arrow.up.right", kind: .secondary, size: .small) {
+                    app.openNetworkDiagnostics(repair: true)
+                }
+                .accessibilityIdentifier("quick-open-network-repair")
+            }
         }
     }
 

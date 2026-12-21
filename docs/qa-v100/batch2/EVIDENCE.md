@@ -43,6 +43,50 @@
 
 **确定性**：同一状态两次「复制诊断报告」，`diff`（剔除「采集时间」行）为空 —— 纯函数输出稳定。
 
+---
+
+# Batch 2 · NR-03 / NR-04 证据索引（t10 · frontend-developer）
+
+> 本轮只做 **网络修复 UI + 6 层体检主卡**；全程后台采集（`open -g` 启动 + AX 读写 + `screencapture -l`，无激活 / 无鼠标键盘 / 无 CUA）。HEAD 仍 `867e66d`，**未 commit**。
+
+## 1. 交付物（代码）
+
+| 文件 | 状态 | 内容 |
+|---|---|---|
+| `Sources/MacToolboxApp/Features/Network/NetworkRepairSection.swift` | 新增 | NR-03 修复 UI：`NetworkRepairAction.allCases` 驱动的 L1–L4 卡片（风险徽章 / 影响 / 可展开命令预览 / 预确认 / 执行 / 复测逐层对比 / 最近一次修复摘要）。 |
+| `Sources/MacToolboxApp/Features/Network/NetworkDiagnosticsHealthCard.swift` | 新增 | NR-04 体检主卡：总评 + 根因 + 总耗时 + L1–L6 逐层（状态胶囊、摘要、细节、层耗时）+ 开始/重新体检/取消 + 根因→动作的「推荐修复」按钮。 |
+| `Sources/MacToolboxApp/Features/Network/NetworkDiagnosticsDNSSection.swift` | 新增（拆分） | t8 的 ND-02 DNS 段迁出为独立子视图（输入/上游/运行态内聚，结果用 Binding 回传供报告复用），为 ≤420 行约束让路。 |
+| `Sources/MacToolboxApp/Features/Network/NetworkDiagnosticsTab.swift` | 修改 | 页面骨架：体检主卡 + 分段新增第 4 段「网络修复」；DNS 段换子视图；报告快照改用 `store.networkHealth`。**344 行**（基线 347，判据 ≤420）。 |
+| `Sources/MacToolboxApp/Shell/AppModel.swift` | 修改 | `pendingDiagnosticsTab` + `openNetworkDiagnostics(repair:)`，供快捷工具直达网络修复。 |
+| `Sources/MacToolboxApp/Features/Tools/ToolsView.swift` | 修改 | 快捷工具底部跳转卡「网络诊断与修复…」（NR-04.3，不复制第二套修复 UI）。 |
+
+未改 `Sources/MacToolboxCore/**`。Core 依赖（他人交付）：`NetworkHealthReport` / `NetworkDiagnosticsService`、`NetworkRepairAction`（**6 个 case，含 L3 `restartNetworkService`**）、`NetworkRepairPlan/Result`、`store.networkHealth / runNetworkHealth / cancelNetworkHealth / inspectNetworkRepair / repairNetwork`。
+
+## 2. 门禁
+
+| 门禁 | 命令 | 结果 |
+|---|---|---|
+| 构建 | `swift build`（touch 全部改动文件后） | 0 error / 0 warning |
+| 单测 | `swift test` | **347 / 347 通过** |
+| 行数 | `wc -l NetworkDiagnosticsTab.swift` | **344**（≤ 420，NR-03.12） |
+| 文件边界 | 目录检查 | 修复逻辑在 Core `NetworkRepairService`，视图在新 `NetworkRepairSection.swift` |
+
+## 3. 截图（`shots/`，每张配 `.txt` 铭牌）
+
+| 文件 | 判据 | 说明 |
+|---|---|---|
+| `nr-04-health-card-1440x900-light.png` | NR-04.1 / ND-01 | 6 层主卡：正常 · 根因网络正常 · 耗时 503 ms · L1–L6 逐层状态/摘要/细节/层耗时 |
+| `nr-03-preview-l1-1440x900-light.png` / `-960x700` | NR-03.2 | L1 刷新 DNS 缓存展开预览：『将执行 2 条命令（单批次，一次管理员授权）』+ `dscacheutil -flushcache` / `killall -HUP mDNSResponder（允许失败）`；L1 徽章「无中断」，L2「极短（<1s）」 |
+| `nr-03-l4-card-960x700-light.png` / `-1440x900` | NR-03.2 / NR-03.4 | L3 续租（短断网 2–5s）、L3 重置网络服务（短断网 2–5s）、L4（**全网中断 3–10s**，红色 destructive 按钮 + 三条副作用 + launchd 1–3 s）；同屏 L1 文案不含任何断网措辞 |
+| `nr-03-l4-confirm-sheet-1440x900-light.png` | NR-03.3 | L4 预确认：需要管理员权限 + 影响清单（等级/影响/命令 3 条单批次）+ 认证说明 + 收敛 3.0 s 复测 + **确认词勾选**（未勾选时确认按钮禁用） |
+| `nr-04-quick-jump-1440x900-light.png` | NR-04.3 | 快捷工具底部「网络诊断与修复…」跳转卡；点击后实测落到 网络 → 诊断 → 网络修复（AX 验证：`repair-card-clearDeadProxy` 可见） |
+
+## 4. 未取证（本轮不能做，如实标注）
+
+1. **异常态的「推荐修复」按钮**：本机网络健康（6 层全正常、根因=网络正常），不制造故障网；按钮与根因映射是代码级（`rootCauses.first → clearDeadProxy / tunnelExit / renewDHCP / flushDNSCache`）。
+2. **修复执行 / 成功复测对比 / 取消 toast**：执行会真实改系统（L1 需管理员授权、L4 会断网 3–10 s），本任务不做真实写操作；Store 侧审计三态由 Core/QA 的 fake 执行器用例覆盖（`data/nr-03-actions.txt` 归 QA）。
+3. **Demo 模式拦截态截图**：切 Demo 需要改设置页开关（属另一页交互），本轮只做本页后台取证；按钮在 Demo 下由 `isEnabled: !store.isDemoMode` 禁用 + 文案提示，且 Store 的 `repairNetwork` 有 `isDemoMode` 早退守卫。
+
 ## 5. 尚未覆盖 / 交给后续任务
 
 1. **六层体检的 Store 接线**（`networkHealth` / `runNetworkHealth`）backend 与 senior 都不在各自 t6/t7 范围，属 Batch 3（NR-04 体检主卡）。因此当前报告的 `## 6` 恒为「本次未执行六层体检」；`NetworkDiagnosticsReport.markdown` 已支持传入 `NetworkHealthReport`，接入时只需把 `health: nil` 换成 `store.networkHealth`。

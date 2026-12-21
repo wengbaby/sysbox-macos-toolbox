@@ -20,6 +20,7 @@ UI（`NetworkRepairSection.swift`、SBDiagTab 第 4 段）属 App 层，不在�
 | NR-02.12 范围最小化 | 只命中服务的命令；未命中服务不出现 | testTunnelExitRunsOneBatchInFixedOrder |
 | NR-02.13 幂等 | `beginExecution` 闸门：并发第二次返回 busy，只跑 1 批、只 1 个快照 | testConcurrentExecuteIsIgnored |
 | NR-03.1 五动作映射 | flushDNSCache / clearDeadProxy / tunnelExit / renewDHCP(`ipconfig set enX DHCP`) / restartNetworkStack | testLadderActionsCommandShapes |
+| NR-03.1 第 6 入口（t12） | `restartNetworkService`（L3）：遍历启用服务下发 `networksetup -setnetworkserviceenabled <svc> off` + `on`，成对同一批次；失败自动「重新启用」兜底 | testSixRepairActionsAndLevelMapping、testRestartNetworkServiceBuildsOffOnPairsInOneBatch、testRestartNetworkServiceArgumentsAreWhitelisted、testRestartNetworkServiceFailureReenablesServices |
 | NR-03.2/.3/.4 卡片元数据 | `level.riskText`（无中断 / 极短→短断网→全网中断 3–10s）、`action.detail`、`sideEffects`、`confirmCheckTitle`（仅 L4）、`preview` | testRiskWordingDoesNotLeakAcrossLevels |
 | NR-03.5 每动作 1 批 | 5/5 = 1 | testLadderActionsCommandShapes、testSettleSecondsPerLevel |
 | NR-03.6 收敛时钟 | L1 0.5s / L2 0.8s / L3 2s / L4 3s，全部经注入 clock | testSettleSecondsPerLevel |
@@ -36,5 +37,5 @@ UI（`NetworkRepairSection.swift`、SBDiagTab 第 4 段）属 App 层，不在�
 
 ## 构建铭牌
 - 新增/修改：`Sources/MacToolboxCore/Services/NetworkRepairService.swift`、`Sources/MacToolboxCore/State/ToolboxStore.swift`（服务接线）、`Sources/MacToolboxCore/State/ToolboxStore+Actions.swift`（inspect/repair + ND-02 两个 Store 包装）、`Tests/MacToolboxCoreTests/NetworkRepairTests.swift`。
-- 未 commit。测试：`swift test --filter NetworkRepairTests` = 18/18。
-- 全量 `swift test` 期间另有 3 例 ND-01 矩阵用例（backend t6 在建）失败，与本任务无关。
+- 未 commit。测试：`swift test --filter NetworkRepairTests` = 22/22（含 t12 第 6 入口 4 例）。
+- 全量 `swift test` = 347/347；release 与 build-tests 均 0 warning。
