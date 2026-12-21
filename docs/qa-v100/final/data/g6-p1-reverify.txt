@@ -31,3 +31,7 @@
 - G3 PASS：**76/76**
 - G4 PASS：batch1 37/37（FINAL_MODE）、batch2 70/70、batch3 **50/50**
 - REG.2 清洁快照 1bab10f：release 0 warning、build-tests 0 warning
+
+## P2-8 裁决（t27，captain）
+- 设计复核建议 `restoreDHCPDNS → .tunnelExit`；裁决：**不映射**（L2 一键修复会连带清 TUN 路由/代理，属过度修复），保持页脚「另有建议…」提示，由用户按层级自行选择。
+- NR-04.3 判据不受影响（按钮与 `report.recommendedRepair` 一致；无独立动作的建议页脚明示）。

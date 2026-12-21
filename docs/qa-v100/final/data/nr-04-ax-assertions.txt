@@ -1,18 +1,21 @@
-# NR-04 AX/后台断言（HEAD ba7b58d / v1.0.0 Build 9；open -n -g + AX 读写 + screencapture -l）
+# NR-04 AX/后台断言（v1.0.0 Build 9）
+# id 契约更新：b24a8e2（根节点 health-card → 叶子 id）；运行态截图/AX dump 时点为 ba7b58d 之前，本轮未重新取证。
+# 取证方法（历史）：open -n -g + AX 读写 + screencapture -l
 
 ## NR-04.1 体检主卡（未体检 → 结果）
-- 未体检：`AXStaticText «一键网络体检 · 6 层全链路 · 只读» id=health-card` + `«尚未体检»` + `AXButton «开始体检» id=health-card`
-- 点击后：6/6 层 `L1 接口与 IP`…`L6 根因汇总`（含状态胶囊/细节/层耗时）+ `耗时 364 ms` + `根因：网络正常`
-- 截图：shots/nr-04-diag-health-card-1440x900-light.png、nr-04-diag-health-result-1440x900-light.png、*-960x700
+- 未体检（静态 id 契约，b24a8e2 起）：`AXStaticText «一键网络体检 · 6 层全链路 · 只读»`（根节点**不再有** `health-card` id）+ `«尚未体检»` + `AXButton «开始体检» id=«health-run»`
+- 点击后（静态 id 契约）：6/6 层 `AX… id=«health-layer-1»…«health-layer-6»`（层名/状态/耗时）+ 明细 `id=«health-details-1»…«health-details-6»` + 总耗时 + 根因
+- 推荐修复按钮：`id=«health-recommend»`（第二个 `health-recommend-2`）；体检中取消：`id=«health-cancel»`
+- 截图：shots/nr-04-diag-health-card-1440x900-light.png、nr-04-diag-health-result-1440x900-light.png、*-960x700（**截图与 AX dump 均为 b24a8e2 之前的运行态**；本轮只做静态 id 同步，运行态未重新取证）
 
 ## NR-04.2 不自动发起（零请求）
-- 进入诊断页首次 AX：状态仍为「尚未体检」；未出现任何「体检中」/结果
+- 进入诊断页首次状态仍为「尚未体检」；未出现任何「体检中」/结果（运行态观察时点同上）
 - 单测：`NetworkDiagnosticsServiceTests.testInitIssuesNoRequestsOrCommands`（构造服务零命令零 fetcher）
 - 本机进入页面时 pgrep（ping|dig|netstat|dscacheutil）= 0
 
 ## NR-04.3 推荐修复（两态）
 - healthy：`根因：网络正常`，页面 AX **无**「推荐修复」按钮（符合「healthy 不出现」）
-- abnormal：本机无真实故障、且禁止写系统制造故障 → **未取证**（代码 `health-card` 依据 `recommendedRepair` 渲染按钮；映射由 5 场景单测覆盖）。见报告 exceptions。
+- abnormal：本机无真实故障、且禁止写系统制造故障 → **未取证**（代码依据 `report.recommendedRepair` 渲染 `health-recommend`；映射由 5 场景单测覆盖）。见报告 exceptions。
 
 ## NR-04.4 推荐 → 修复联动
 - 快捷深链替代取证：`quick-open-network-repair` → 网络页 + 诊断段 + `repair-card-*` 出现（目标卡可达）

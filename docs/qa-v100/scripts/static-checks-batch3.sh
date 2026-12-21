@@ -126,6 +126,17 @@ if grep -q '@State private var repairOutcome' "$TAB2" && grep -q 'outcome: \$rep
   ok "G6-P2-2 修复结果卡页级保留"
 else no "G6-P2-2 结果卡保留"; fi
 
+# ================= G6 AX id 契约（t27） =================
+if grep -q 'accessibilityIdentifier("health-card")' "$HC"; then no "G6-AX 根节点 health-card 已移除"; else ok "G6-AX 根节点 health-card 已移除"; fi
+if grep -q 'accessibilityIdentifier("health-run")' "$HC" && grep -q 'accessibilityIdentifier("health-cancel")' "$HC" && grep -q 'health-recommend' "$HC"; then
+  ok "G6-AX 叶子 id：health-run / health-cancel / health-recommend"
+else no "G6-AX 叶子 id（run/cancel/recommend）"; fi
+if grep -Fq 'health-layer-\(layer.layer.rawValue)' "$HC" && grep -Fq 'health-details-\(layer.layer.rawValue)' "$HC"; then
+  ok "G6-AX 叶子 id：health-layer-1…6 / health-details-1…6"
+else no "G6-AX 叶子 id（layer/details）"; fi
+# 断言文档不得再引用旧根 id 作为定位
+if grep -q 'id=«health-card»' "$ROOT/docs/qa-v100/final/data/nr-04-ax-assertions.txt" 2>/dev/null; then no "G6-AX 断言文档已换新 id"; else ok "G6-AX 断言文档已换新 id"; fi
+
 # ================= 版本与范围 =================
 V=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$ROOT/Resources/Info.plist" 2>/dev/null || echo '?')
 [[ "$V" == "1.0.0" ]] && ok "版本 1.0.0" || no "版本 1.0.0" "$V"

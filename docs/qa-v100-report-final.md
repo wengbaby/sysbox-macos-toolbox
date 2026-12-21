@@ -39,7 +39,7 @@
 
 | 判据 | 状态 | 证据 |
 |---|---|---|
-| NR-04.1 首屏体检主卡 + 6 层结果 | PASS | 未体检：`health-card`「尚未体检/开始体检」；真机点击后 L1–L6 全显、耗时 **364 ms**、根因「网络正常」；截图 `nr-04-diag-health-card-1440x900`、`nr-04-diag-health-result-1440x900/960x700` |
+| NR-04.1 首屏体检主卡 + 6 层结果 | PASS | 未体检：「尚未体检」+ `health-run`；结果：`health-layer-1…6`+`health-details-1…6` + 总耗时/根因；真机（旧 id 时点）L1–L6 全显、耗时 **364 ms**；截图 `nr-04-diag-health-card-1440x900`、`nr-04-diag-health-result-1440x900/960x700`（id 契约已更新，见 Addendum A5） |
 | NR-04.2 不自动发起（零请求） | PASS | 进入页面 AX 仍「尚未体检」；`testInitIssuesNoRequestsOrCommands`；进入时 pgrep `ping\|dig\|netstat\|dscacheutil` = 0 |
 | **NR-04.3 推荐修复两态** | **PARTIAL** | healthy 态：根因「网络正常」，AX **无**「推荐修复」按钮（正确）。abnormal 态：本机无真实故障且禁止写系统制造故障 → 异常态按钮/文案**未取证**；映射逻辑由 5 场景单测覆盖（`recommendedRepair` 逐格断言）。需按下述 E1 处理 |
 | **NR-04.4 点推荐 → 修复段 + 目标卡可达** | **PARTIAL** | 推荐按钮本身因无异常态未出现；以同一代码路径的快捷深链取证：`quick-open-network-repair` → 网络页 + 诊断段 + `repair-card-*` 可达。`focusAction` 高亮未被 AX 暴露，截图 `nr-04-repair-target-highlight` 可目视 |
@@ -209,3 +209,31 @@ bash docs/qa-v100/scripts/ui-capture-final.sh <pid> docs/qa-v100/final/shots 960
   - **E1**：NR-04.3 异常态按钮、NR-04.4 点击联动、P1-3/P2-2 的**运行态 UI 截图**——本轮按「不启动 UI」未取；可接受为例外或在允许时补一次后台 AX 截图。
   - **E2**：REG.7 真机写操作未取证（D-4 签字）。
 - **v1.0.0 判定维持：有条件通过。** 代码/测试/清洁构建/DMG 均达标；发版前仅剩上述两项签字/补证，无代码遗留问题。
+
+---
+
+## Addendum（t27 · G6 AX id 同步与 P2-8 裁决，HEAD `b24a8e2`）
+
+### A5.1 体检卡 AX id 迁移（静态同步；运行态未重新取证）
+
+UI 移除根节点 `health-card`（避免子元素同名），改为叶子 id：
+
+| 用途 | 旧 | 新 |
+|---|---|---|
+| 开始/重新体检 | `health-card`（根） | `health-run` |
+| 体检中取消 | — | `health-cancel` |
+| 推荐修复（第 1/2 个） | — | `health-recommend` / `health-recommend-2` |
+| 单层容器 | — | `health-layer-1…6` |
+| 单层明细展开/收起 | — | `health-details-1…6` |
+
+- `docs/qa-v100/final/data/nr-04-ax-assertions.txt` 已按新 id 改写，并注明**截图与 AX dump 为旧时点（ba7b58d 之前）**。
+- `static-checks-batch3.sh` 新增 4 条 id 契约断言（根 id 已移除 / run-cancel-recommend / layer-details / 断言文档无旧 id），现 **54/54 PASS**。
+- **运行态未重新取证**：本轮按 captain 指示不启动 UI、不前台，未重拍 AX 截图；既有截图仅证明布局与内容，id 契约以静态断言为准。
+- 旧 id 的其余出现处均为历史证据（`batch2/data/ui-evidence.txt`、`final/shots/*.ax` 旧 dump），保留原样不代表当前契约。
+
+### A5.2 P2-8 裁决（captain）
+
+- 设计复核 P2-8 建议 `restoreDHCPDNS → .tunnelExit` 或新增 L1 独立动作。
+- **裁决：不映射到 `tunnelExit`，保持页脚「另有建议（无单独动作，需在修复段按层级选择）」提示。**
+- 理由：Fake-IP DNS 残留本质是 DNS 配置/缓存问题；映射到 L2 一键修复会连带清理 TUN 路由与代理配置，属**过度修复**，可能把仅 DNS 异常扩大为代理/路由变更。保持页脚提示，由用户按层级自行选择 L2（其批次本身含「恢复 DHCP DNS + 刷缓存」）。
+- 影响：NR-04.3 判据面不违反（推荐按钮与 `recommendedRepair` 一致；无独立动作的建议已在页脚明示）。P2-8 记为 **已裁决（不修）**，如后续新增 L1「恢复 DHCP 自动 DNS」独立动作，再议映射。
