@@ -150,7 +150,7 @@ grep -nE "Color\(red:|#colorLiteral|Color\(hex|NSColor\(" （6 视图文件） �
 
 - **P3-1** L4 确认项「重启网络服务」与标题重复（`NetworkRepairService.swift:114`）。
 - **P3-2** destructive 禁用态仅 45% 透明度（`SBButton.swift:57`），浅色下仍偏红。
-- **P3-3** 对比箭头 `.font(.system(size: 9))`（`NetworkRepairSection.swift:194`）唯一硬编码字号。
+- **P3-3** 对比箭头 `.font(.system(size: 9))`（`NetworkRepairSection.swift:195`）唯一硬编码字号。
 - **P3-4** 快捷工具跳转卡破坏该页卡片网格语言；按钮「打开网络修复」与标题「网络诊断与修复…」不同义。
 - **P3-5** [design-system.md](design-system.md) §8.6 诊断段仍是 v0.x 描述（未覆盖 6 层卡/4 段/L1–L4 卡/双栏/报告卡），本批新增的「细节展开 + 最多 2 个推荐」也未入规范。
 - **P3-6** 双栏空态「未查询」胶囊 + 栏内「尚未查询」重复。
