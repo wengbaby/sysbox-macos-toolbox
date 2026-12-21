@@ -544,6 +544,23 @@ final class NetworkDiagnosticsReportBuilderTests: XCTestCase {
         XCTAssertNotNil(first.range(of: #"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}"#, options: .regularExpression), "时间戳格式固定可比对")
     }
 
+    /// G6 P1：6 层细节不得静默截断（>5 条也要全部出现在导出报告里）。
+    func testReportKeepsEveryLayerDetail() {
+        var input = emptyInput()
+        let details = (1...9).map { "细节条目 \($0)" }
+        let layers = NetworkDiagnosticsLayer.allCases.map { layer in
+            NetworkLayerResult(layer: layer, status: .warning, summary: "\(layer.displayName) 告警", details: details)
+        }
+        input.health = NetworkHealthReport(overall: .degraded, layers: layers, rootCauses: [.deadProxy],
+                                          summary: "发现异常", recommendations: [.clearDeadProxy])
+
+        let markdown = NetworkDiagnosticsReportBuilder.markdown(input)
+        for detail in details {
+            XCTAssertTrue(markdown.contains(detail), "导出报告丢了细节：\(detail)")
+        }
+        XCTAssertFalse(markdown.contains("条略"), "6 层细节不应出现省略提示（全量输出）")
+    }
+
     /// 空数据：不崩、不编造，逐节写「尚未采集/未读到/未体检」。
     func testReportHandlesEmptySnapshot() {
         let markdown = NetworkDiagnosticsReportBuilder.markdown(emptyInput())

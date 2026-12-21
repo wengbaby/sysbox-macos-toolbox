@@ -8,8 +8,30 @@ import Darwin
 /// 页面滚动容器：content 区统一内边距（左右 24 / 上 20 / 下 24）。
 struct SBPageScroll<Content: View>: View {
     var spacing: CGFloat = SBSpace.s4
+    /// 可选锚点请求：置为非 nil 时滚到同 `.id` 的目标（随后自动清空）。用于「推荐修复 / 快捷深链 → 修复段」。
+    var scrollTarget: Binding<String?>? = nil
     @ViewBuilder var content: () -> Content
+
     var body: some View {
+        if let scrollTarget {
+            ScrollViewReader { proxy in
+                scrollBody
+                    .onChange(of: scrollTarget.wrappedValue) { _, target in
+                        guard let target else { return }
+                        Task { @MainActor in
+                            // 分段切换后目标 id 要到下一帧才上屏：等一拍再滚，避免 scrollTo 落空。
+                            try? await Task.sleep(nanoseconds: 60_000_000)
+                            withAnimation(SBMotion.snappy) { proxy.scrollTo(target, anchor: .top) }
+                            scrollTarget.wrappedValue = nil
+                        }
+                    }
+            }
+        } else {
+            scrollBody
+        }
+    }
+
+    private var scrollBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: spacing) {
                 content()

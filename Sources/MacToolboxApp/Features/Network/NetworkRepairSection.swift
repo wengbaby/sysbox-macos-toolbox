@@ -13,13 +13,14 @@ struct NetworkRepairSection: View {
 
     /// 体检卡推荐过来的动作：高亮这张卡并自动展开命令预览。
     var focusAction: NetworkRepairAction? = nil
+    /// 最近一次修复摘要由调用页持有（切走再回来不丢，P2-2）。
+    @Binding var outcome: RepairOutcome?
 
     @State private var confirm: SBConfirmRequest? = nil
     @State private var plans: [NetworkRepairAction: NetworkRepairPlan] = [:]
     @State private var expanded: Set<NetworkRepairAction> = []
     @State private var inspecting: NetworkRepairAction? = nil
     @State private var running: NetworkRepairAction? = nil
-    @State private var outcome: RepairOutcome? = nil
 
     /// 最近一次修复的界面摘要（含复测逐层对比）。审计条目本身由 Store 写。
     struct RepairOutcome: Equatable {

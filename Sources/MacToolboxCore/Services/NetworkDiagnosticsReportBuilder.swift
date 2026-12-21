@@ -284,7 +284,8 @@ public enum NetworkDiagnosticsReportBuilder {
         }
         for layer in health.layers {
             lines.append("- \(layer.layer.displayName)：\(layer.status.displayName) — \(redact(layer.summary))")
-            for detail in layer.details.prefix(5) {
+            // 全量输出：G6 P1 判据不允许「静默截断」——要么全给，要么写明省略计数（这里选全给）。
+            for detail in layer.details {
                 lines.append("  - \(redact(detail))")
             }
         }

@@ -19,6 +19,10 @@ struct NetworkDiagnosticsTab: View {
     @State private var diagTab: SBDiagTab = .connectivity
     /// 体检卡「推荐修复」→ 切到网络修复分段并高亮这张卡。
     @State private var focusRepairAction: NetworkRepairAction? = nil
+    /// 滚到修复段的锚点请求（SBPageScroll 处理）。
+    @State private var scrollRequest: String? = nil
+    /// 最近一次修复摘要放在页级：切 Tab 再回来不丢（P2-2；审计由 Store 写）。
+    @State private var repairOutcome: NetworkRepairSection.RepairOutcome? = nil
 
     // Ping
     @State private var pingTarget = ""
@@ -53,12 +57,13 @@ struct NetworkDiagnosticsTab: View {
     }
 
     var body: some View {
-        SBPageScroll(spacing: SBSpace.s4) {
+        SBPageScroll(spacing: SBSpace.s4, scrollTarget: $scrollRequest) {
             SBInlineBanner(kind: .info, title: "体检与查询只在点击时执行",
                            message: "体检、Ping、DNS 查询与公网 IP 都只在点击时执行；目标格式会校验，命令以参数数组交给受控只读工具，不经过 Shell。修复动作需在「网络修复」分段逐项预确认 + 管理员授权。诊断报告（Markdown）可复制或预览导出，URL 查询串与内嵌凭据已脱敏。")
             NetworkDiagnosticsHealthCard { action in
                 focusRepairAction = action
                 diagTab = .repair
+                scrollRequest = "repair-section"
             }
             reportCard
             NetworkPublicIPChannelsCard()
@@ -75,7 +80,8 @@ struct NetworkDiagnosticsTab: View {
                     NetworkDNSQuerySection(lastQuery: $dnsQuery, lastServer: $dnsQueryServer,
                                            lastSystem: $dnsSystemResolve)
                 case .repair:
-                    NetworkRepairSection(focusAction: focusRepairAction)
+                    NetworkRepairSection(focusAction: focusRepairAction, outcome: $repairOutcome)
+                        .id("repair-section")
                 }
             }
         }
@@ -84,12 +90,14 @@ struct NetworkDiagnosticsTab: View {
             if let pending = app.pendingDiagnosticsTab {
                 diagTab = pending
                 app.pendingDiagnosticsTab = nil
+                if pending == .repair { scrollRequest = "repair-section" }
             }
         }
         .onChange(of: app.pendingDiagnosticsTab) { _, pending in
             guard let pending else { return }
             diagTab = pending
             app.pendingDiagnosticsTab = nil
+            if pending == .repair { scrollRequest = "repair-section" }
         }
         .onDisappear {
             // 离开本页即作废在跑的探测（切页 / 切网络子页）：别让被丢弃的视图继续占着「测试中」。

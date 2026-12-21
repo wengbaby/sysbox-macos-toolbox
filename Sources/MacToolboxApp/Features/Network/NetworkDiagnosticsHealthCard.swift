@@ -1,7 +1,8 @@
 // NetworkDiagnosticsHealthCard.swift — 网络 · 诊断 · 一键网络体检（ND-01 + NR-04 主卡）。
 //
-// 只读展示 `store.networkHealth`：6 层状态胶囊 + 逐层细节 + 总耗时 + 根因，异常时给出**主推荐修复按钮**
-// （由根因映射到 NR-03 的具体动作）。体检只在用户点击时触发，可取消；取消不留半成品。
+// 只读展示 `store.networkHealth`：6 层状态胶囊 + 逐层细节 + 总耗时 + 根因，异常时给出推荐修复按钮。
+// 推荐**完全来自 Core 的 `report.recommendedRepair`**（不再按 rootCauses 自行推断）；没有对应 NR-03 动作的建议
+// （如 `restoreDHCPDNS`）不出按钮，只在页脚明示。体检只在用户点击时触发，可取消；取消不留半成品。
 
 import SwiftUI
 import MacToolboxCore
@@ -11,6 +12,9 @@ struct NetworkDiagnosticsHealthCard: View {
 
     /// 点「推荐修复」时把动作交给父视图：切到「网络修复」分段并高亮该卡片。
     var onRecommend: (NetworkRepairAction) -> Void
+
+    /// 展开过长细节的层（默认每个层只显示前 3 条并明示「还有 N 条」）。
+    @State private var expandedLayers: Set<Int> = []
 
     var body: some View {
         SBCard(overline: "一键网络体检 · 6 层全链路 · 只读", padding: SBSpace.s5, spacing: SBSpace.s3) {
@@ -35,7 +39,6 @@ struct NetworkDiagnosticsHealthCard: View {
                 SBInlineBanner(kind: .warning, title: "体检失败", message: error)
             }
         }
-        .accessibilityIdentifier("health-card")
     }
 
     // MARK: - 状态与控制
@@ -76,12 +79,14 @@ struct NetworkDiagnosticsHealthCard: View {
                 }
                 .accessibilityIdentifier("health-run")
             }
-            if let action = recommendedAction {
-                SBButton(title: "推荐修复：\(action.title)", systemImage: "wrench.and.screwdriver",
-                         kind: .primary, size: .small) {
-                    onRecommend(action)
+            // 推荐按钮由 Core 的 `recommendedRepair` 派生：动作名取自建议（不另起名字），最多两个。
+            ForEach(Array(executableRecommendations.prefix(2).enumerated()), id: \.offset) { index, item in
+                SBButton(title: "推荐修复：\(item.suggestion.displayName)",
+                         systemImage: "wrench.and.screwdriver",
+                         kind: index == 0 ? .primary : .secondary, size: .small) {
+                    onRecommend(item.action)
                 }
-                .accessibilityIdentifier("health-recommend")
+                .accessibilityIdentifier(index == 0 ? "health-recommend" : "health-recommend-\(index + 1)")
             }
         }
     }
@@ -97,29 +102,51 @@ struct NetworkDiagnosticsHealthCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: SBSpace.s2) {
                             Text(layer.layer.displayName).font(SBFont.bodyMedium).foregroundStyle(SBColor.text.primary)
+                                .accessibilityIdentifier("health-layer-\(layer.layer.rawValue)")
                             Text(String(format: "%.0f ms", layer.durationMs)).font(SBFont.monoBadge)
                                 .foregroundStyle(SBColor.text.tertiary)
                         }
                         Text(layer.summary).font(SBFont.caption).foregroundStyle(SBColor.text.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        ForEach(layer.details.prefix(3), id: \.self) { detail in
+                        // 不再静默截断：默认 3 条 + 「还有 N 条」可展开（整层细节都保留在数据里）。
+                        let expanded = expandedLayers.contains(layer.layer.rawValue)
+                        ForEach(expanded ? layer.details : Array(layer.details.prefix(3)), id: \.self) { detail in
                             Text("· \(detail)").font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
                                 .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if layer.details.count > 3 {
+                            let hidden = layer.details.count - 3
+                            SBButton(title: expanded ? "收起细节" : "还有 \(hidden) 条细节…",
+                                     systemImage: expanded ? "chevron.up" : "chevron.down",
+                                     kind: .ghost, size: .small) {
+                                if expanded { expandedLayers.remove(layer.layer.rawValue) } else { expandedLayers.insert(layer.layer.rawValue) }
+                            }
+                            .accessibilityIdentifier("health-details-\(layer.layer.rawValue)")
                         }
                     }
                     Spacer(minLength: 0)
                 }
                 .padding(.vertical, 5)
-                .accessibilityIdentifier("health-layer-\(layer.layer.rawValue)")
                 if index < report.layers.count - 1 { SBDivider() }
             }
         }
     }
 
     private func footer(_ report: NetworkHealthReport) -> some View {
-        VStack(alignment: .leading, spacing: SBSpace.s2) {
-            if !report.recommendations.isEmpty {
-                Text("建议修复：\(report.recommendations.map(\.displayName).joined(separator: "、"))")
+        VStack(alignment: .leading, spacing: SBSpace.s1_5) {
+            if !executableRecommendations.isEmpty {
+                // 与按钮同名同序，避免「按钮一个动作、页脚另一串建议」的对不上。
+                Text("建议修复：\(executableRecommendations.map(\.suggestion.displayName).joined(separator: "、"))")
+                    .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !nonExecutableRecommendations.isEmpty {
+                Text("另有建议（无单独动作，需在修复段按层级选择）：\(nonExecutableRecommendations.map(\.displayName).joined(separator: "、"))")
+                    .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if report.overall != .healthy && report.recommendedRepair.isEmpty {
+                Text("Core 本次未给出自动修复建议（该故障不适合一键修复），请按上方逐层结论排查。")
                     .font(SBFont.caption).foregroundStyle(SBColor.text.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -130,16 +157,31 @@ struct NetworkDiagnosticsHealthCard: View {
 
     // MARK: - 映射
 
-    /// 主推荐动作：按根因取最轻的一档（分级不越级）。
-    private var recommendedAction: NetworkRepairAction? {
-        guard let report = store.networkHealth, report.overall != .healthy else { return nil }
-        switch report.rootCauses.first {
-        case .deadProxy: return .clearDeadProxy
-        case .fakeIPDNSResidue, .orphanTunnelRoute: return .tunnelExit
-        case .physicalOffline: return .renewDHCP
-        case .httpsBlocked: return .flushDNSCache
-        default: return nil
+    /// Core 建议 → NR-03 动作（唯一一处映射；`nil` 表示该建议没有对应的单独动作）。
+    static func action(for suggestion: NetworkRepairSuggestion) -> NetworkRepairAction? {
+        switch suggestion {
+        case .clearDeadProxy: return .clearDeadProxy
+        case .flushDNSCache: return .flushDNSCache
+        case .tunExitRepair: return .tunnelExit
+        case .renewDHCP: return .renewDHCP
+        case .resetActiveInterface: return .restartNetworkService
+        case .restartNetworkServices: return .restartNetworkStack
+        case .restoreDHCPDNS: return nil   // 属于 L2 一键修复组合，没有独立动作
         }
+    }
+
+    /// 可执行推荐（顺序即 Core 的优先级，最多取前两个出按钮）。
+    private var executableRecommendations: [(suggestion: NetworkRepairSuggestion, action: NetworkRepairAction)] {
+        guard let report = store.networkHealth, report.overall != .healthy else { return [] }
+        return report.recommendedRepair.compactMap { suggestion in
+            Self.action(for: suggestion).map { (suggestion, $0) }
+        }
+    }
+
+    /// 没有对应动作的建议（只在页脚明示，不做成死按钮）。
+    private var nonExecutableRecommendations: [NetworkRepairSuggestion] {
+        guard let report = store.networkHealth, report.overall != .healthy else { return [] }
+        return report.recommendedRepair.filter { Self.action(for: $0) == nil }
     }
 
     private func causeLine(_ report: NetworkHealthReport) -> String {
