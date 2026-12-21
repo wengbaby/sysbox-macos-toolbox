@@ -1,0 +1,14 @@
+# 截图铭牌
+file=au2-05-quick-960x700-light.png
+sha256=6f707449fa981d296f8e731dcf016cc801634e2a30561b0c5d691c8ca6d16c5f
+desc=AU2-05 拆分后 快捷工具 Tab（白名单动作网格 + 4 组卡片 + 快捷工具跳转卡）；与拆分前（单文件 ToolsView.swift）同尺寸截图像素差 ≤0.06%（仅实时数值抖动），AX 结构逐行一致
+version=0.9.1 / Build 8（未 commit，工作区）
+baseline_commit=09f9bd6
+app_process_start=Mon Dec 21 08:41:40 2026
+captured_at=2026-12-21 08:46:44 +0800
+loadavg={ 16.07 17.04 15.89 }
+window=960x700 appearance=light
+injected=false（真实 App 与真实系统数据）
+capture=screencapture -l <cgid>（全程后台：open -g + AX 读写，无激活/鼠标/键盘）
+operator=frontend-developer(t17)
+evidence_origin=后台采集（t17 纪律：仅 open -g / screencapture -l / AX 读写）

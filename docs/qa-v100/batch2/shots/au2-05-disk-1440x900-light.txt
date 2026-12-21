@@ -1,0 +1,14 @@
+# 截图铭牌
+file=au2-05-disk-1440x900-light.png
+sha256=23de998ef61291837591ff26e4525a77d65a5da3f63a0a5f7dbb8007d591792f
+desc=AU2-05 拆分后 磁盘 Tab（存储卡 + 其他卷 + 大文件扫描 + 磁盘清理入口）；与拆分前（单文件 ToolsView.swift）同尺寸截图像素差 ≤0.06%（仅实时数值抖动），AX 结构逐行一致
+version=0.9.1 / Build 8（未 commit，工作区）
+baseline_commit=09f9bd6
+app_process_start=Mon Dec 21 08:41:40 2026
+captured_at=2026-12-21 08:46:44 +0800
+loadavg={ 16.07 17.04 15.89 }
+window=1440x900 appearance=light
+injected=false（真实 App 与真实系统数据）
+capture=screencapture -l <cgid>（全程后台：open -g + AX 读写，无激活/鼠标/键盘）
+operator=frontend-developer(t17)
+evidence_origin=后台采集（t17 纪律：仅 open -g / screencapture -l / AX 读写）

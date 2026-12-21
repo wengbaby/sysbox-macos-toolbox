@@ -1,0 +1,9 @@
+file=nr-02-confirm-conflict-09f9bd6-1440x900-light.png
+sha256=8b7210324e2b5184ba2fbba0dd4b7b490283212cca4483fac1fc9a56adfaa48d
+desc=NR-02 预确认 Sheet（F1 修复后）：影响清单含「冲突」行，列出 WireGuard/WireGuardNetworkExtension/sing-box/v2rayN 并提示先退出客户端
+version=0.9.1 / Build 8（HEAD 09f9bd6）
+baseline_commit=867e66d
+captured_at=2026-12-21 08:42:40
+window=1440x900 appearance=light injected=false
+method=open -g / open -n -g + AX 读写 + screencapture -l（无激活/鼠标/键盘）
+runner=qa-engineer(t15)

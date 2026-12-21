@@ -1,0 +1,9 @@
+file=nd-03-dual-result-09f9bd6-1440x900-light.png
+sha256=12f32c728a4e18f7a4fff139b454d75f2a5d8f381a4f463c6fc6170863a64c1d
+desc=双通道结果：当前通道 209.9.200.67（api.ipify.org）vs 直连 2409:8a1a:…（icanhazip 降级）；交叉结论「两栏出口不同（地址族不同）」
+version=0.9.1 / Build 8（HEAD 09f9bd6）
+baseline_commit=867e66d
+captured_at=2026-12-21 08:46:02
+window=1440x900 appearance=light injected=false
+method=open -g / open -n -g + AX 读写 + screencapture -l（无激活/鼠标/键盘）
+runner=qa-engineer(t15)

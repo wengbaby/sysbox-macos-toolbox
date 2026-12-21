@@ -102,10 +102,23 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
     private var cachedAuthorization: LocationAuthorizationState = .unknown
 
     public override init() {
+        self.hardware = CoreWLANHardware.shared
         super.init()
+        configureLocationManager()
+        cachedAuthorization = Self.map(locationManager.authorizationStatus)
+    }
+
+    /// 测试接缝（AU2-05）：注入最小硬件实现与定位授权态，不触碰真实网卡。
+    init(hardware: any WiFiHardwareProviding, authorization: LocationAuthorizationState = .notDetermined) {
+        self.hardware = hardware
+        super.init()
+        configureLocationManager()
+        cachedAuthorization = authorization
+    }
+
+    private func configureLocationManager() {
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyThreeKilometers
-        cachedAuthorization = Self.map(locationManager.authorizationStatus)
     }
 
     public var authorizationStatus: LocationAuthorizationState { cachedAuthorization }
@@ -148,7 +161,7 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
     nonisolated private static let restrictedMessage = "定位服务受系统限制（可能由屏幕使用时间或 MDM 策略管控），SSID/BSSID 不可读。"
 
     /// CoreWLAN 硬件会话：所有阻塞调用排在同一条串行队列上，避免并发访问 `CWInterface`。
-    private let hardware = CoreWLANSession.shared
+    private let hardware: any WiFiHardwareProviding
 
     /// 读取当前 Wi-Fi 状态（不主动扫描）。Power off 或无硬件时给出明确说明。
     /// CoreWLAN 属性调用是同步 XPC（本机实测单次 refresh 可阻塞主线程 140–570ms），
@@ -156,9 +169,8 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
     public func readCurrent(previous: WiFiSnapshot? = nil) async -> WiFiSnapshot {
         let auth = authorizationStatus
         do {
-            return try await hardware.perform { iface in
-                Self.snapshot(using: iface, previous: previous, auth: auth)
-            }
+            let state = try await hardware.state()
+            return Self.snapshot(from: state, previous: previous, auth: auth)
         } catch {
             var snapshot = previous ?? WiFiSnapshot()
             snapshot.locationAuthorization = auth
@@ -171,31 +183,29 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
         }
     }
 
-    /// 纯映射（非 MainActor）：只读传入的 `CWInterface`，不触碰位置授权等主线程状态。
-    nonisolated private static func snapshot(using iface: CWInterface,
-                                             previous: WiFiSnapshot?,
-                                             auth: LocationAuthorizationState) -> WiFiSnapshot {
+    /// 纯映射（非 MainActor）：只吃硬件读数，不触碰位置授权等主线程状态。
+    nonisolated static func snapshot(from state: WiFiHardwareState,
+                                     previous: WiFiSnapshot?,
+                                     auth: LocationAuthorizationState) -> WiFiSnapshot {
         var snapshot = previous ?? WiFiSnapshot()
         snapshot.locationAuthorization = auth
         snapshot.isScanning = false
         snapshot.isAvailable = true
-        let powerOn = iface.powerOn()
-        if !powerOn {
-            snapshot.current = WiFiCurrentInfo(interfaceName: iface.interfaceName ?? "en0", powerOn: false, isAssociated: false, note: "Wi-Fi 电源已关闭")
+        if !state.powerOn {
+            snapshot.current = WiFiCurrentInfo(interfaceName: state.interfaceName ?? "en0", powerOn: false, isAssociated: false, note: "Wi-Fi 电源已关闭")
             snapshot.networks = []
             snapshot.message = "Wi-Fi 已关闭，可在此重新开启"
             return snapshot
         }
-        let rawSSID = iface.ssid()
-        let rawBSSID = iface.bssid()
-        let rssiValue = iface.rssiValue()
-        let noiseValue = iface.noiseMeasurement()
-        let txRate = iface.transmitRate()
-        let channel = iface.wlanChannel()
+        let rawSSID = state.ssid
+        let rawBSSID = state.bssid
+        let rssiValue = state.rssi
+        let noiseValue = state.noise
+        let txRate = state.transmitRate
         let isAssociated = rawSSID != nil || rawBSSID != nil || (rssiValue < 0 && rssiValue > -120)
-        let channelNumber = channel?.channelNumber
-        let band = channel.map { WiFiNaming.bandName(bandRaw: $0.channelBand.rawValue, channel: $0.channelNumber) } ?? nil
-        let width = channel.flatMap { WiFiNaming.channelWidth(raw: $0.channelWidth.rawValue) }
+        let channelNumber = state.channelNumber
+        let band = channelNumber.flatMap { WiFiNaming.bandName(bandRaw: state.channelBandRaw, channel: $0) }
+        let width = WiFiNaming.channelWidth(raw: state.channelWidthRaw)
         let rssi: Int? = rssiValue < 0 ? rssiValue : nil
         let noise: Int? = noiseValue < 0 ? noiseValue : nil
         let ssidRedacted = isAssociated && rawSSID == nil
@@ -210,7 +220,7 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
             note = "当前未关联任何 Wi-Fi 网络"
         }
         let current = WiFiCurrentInfo(
-            interfaceName: iface.interfaceName ?? "en0",
+            interfaceName: state.interfaceName ?? "en0",
             powerOn: true,
             isAssociated: isAssociated,
             ssid: rawSSID,
@@ -222,10 +232,10 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
             channelWidthMHz: width,
             band: band,
             transmitRateMbps: isAssociated ? txRate : nil,
-            phyMode: WiFiNaming.phyName(raw: iface.activePHYMode().rawValue),
-            security: WiFiNaming.securityName(raw: iface.security().rawValue),
-            countryCode: iface.countryCode(),
-            hardwareAddress: iface.hardwareAddress(),
+            phyMode: WiFiNaming.phyName(raw: state.phyModeRaw),
+            security: WiFiNaming.securityName(raw: state.securityRaw),
+            countryCode: state.countryCode,
+            hardwareAddress: state.hardwareAddress,
             note: note
         )
         snapshot.current = current
@@ -242,12 +252,7 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
         snapshot.isScanning = true
         let result: Result<[WiFiNetwork], Error> = await {
             do {
-                let items = try await hardware.perform { iface -> [WiFiNetwork] in
-                    guard iface.powerOn() else { throw CoreWLANError.powerOff }
-                    let set = try iface.scanForNetworks(withSSID: nil)
-                    return set.enumerated().map { Self.makeWiFiNetwork($0.element, index: $0.offset) }
-                }
-                return .success(items)
+                return .success(try await hardware.scan())
             } catch {
                 return .failure(error)
             }
@@ -274,24 +279,6 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
         return snapshot
     }
 
-    /// 在 CoreWLANSession 队列内把 CWNetwork 转成 Sendable UI 模型。
-    nonisolated private static func makeWiFiNetwork(_ net: CWNetwork, index: Int) -> WiFiNetwork {
-        let ssid = net.ssid
-        let bssid = net.bssid
-        let id = bssid ?? ssid ?? "hidden-\(index)-\(net.rssiValue)-\(net.wlanChannel?.channelNumber ?? 0)"
-        let channel = net.wlanChannel
-        let noiseValue = net.noiseMeasurement
-        return WiFiNetwork(
-            id: id, ssid: ssid, bssid: bssid, rssi: net.rssiValue,
-            noise: noiseValue < 0 ? noiseValue : nil,
-            channel: channel?.channelNumber,
-            channelWidthMHz: channel.flatMap { WiFiNaming.channelWidth(raw: $0.channelWidth.rawValue) },
-            band: channel.flatMap { WiFiNaming.bandName(bandRaw: $0.channelBand.rawValue, channel: $0.channelNumber) },
-            isSecure: WiFiNaming.isSecure(network: net),
-            security: WiFiNaming.securityName(for: net), phyMode: nil
-        )
-    }
-
     // MARK: 操作
 
     public func join(network: WiFiNetwork, password: String?) async -> ActionResult {
@@ -306,17 +293,9 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
             return .failure("该网络需要密码")
         }
         do {
-            try await hardware.perform { iface in
-                guard iface.powerOn() else { throw CoreWLANError.powerOff }
-                let set = try iface.scanForNetworks(withSSID: nil)
-                guard let target = set.first(where: {
-                    if let bssid = network.bssid, !bssid.isEmpty { return $0.bssid == bssid }
-                    return $0.ssid == network.ssid
-                }) else { throw CoreWLANError.networkNotFound }
-                try iface.associate(to: target, password: password)
-            }
+            try await hardware.associate(ssid: network.ssid, bssid: network.bssid, password: password)
             return .ok("已请求加入 Wi-Fi「\(network.ssid ?? "")」", detail: "连接建立可能需要数秒；密码仅通过 CoreWLAN 会话传递，不落盘。")
-        } catch CoreWLANError.noInterface {
+        } catch WiFiHardwareError.noInterface {
             return .failure("未检测到活跃 Wi-Fi 接口")
         } catch {
             return .failure("加入 Wi-Fi 失败：\(Self.describe(error))", detail: "请核对密码，或改用系统 Wi-Fi 菜单加入。")
@@ -325,13 +304,10 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
 
     public func disconnect() async -> ActionResult {
         do {
-            try await hardware.perform { iface in
-                guard iface.powerOn() else { throw CoreWLANError.powerOff }
-                iface.disassociate()
-            }
-        } catch CoreWLANError.noInterface {
+            try await hardware.disassociate()
+        } catch WiFiHardwareError.noInterface {
             return .failure("未检测到活跃 Wi-Fi 接口")
-        } catch CoreWLANError.powerOff {
+        } catch WiFiHardwareError.powerOff {
             return .failure("Wi-Fi 已关闭")
         } catch {
             return .failure("断开 Wi-Fi 失败：\(Self.describe(error))")
@@ -341,11 +317,9 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
 
     public func setPower(_ on: Bool) async -> ActionResult {
         do {
-            try await hardware.perform { iface in
-                try iface.setPower(on)
-            }
+            try await hardware.setPower(on)
             return .ok(on ? "已开启 Wi-Fi" : "已关闭 Wi-Fi")
-        } catch CoreWLANError.noInterface {
+        } catch WiFiHardwareError.noInterface {
             return .failure("未检测到活跃 Wi-Fi 接口")
         } catch {
             return .failure("\(on ? "开启" : "关闭") Wi-Fi 失败：\(Self.describe(error))", detail: "可尝试在系统设置 → Wi-Fi 中切换，或在支持的情况下授予管理员权限。")
@@ -372,32 +346,68 @@ public final class WiFiService: NSObject, ObservableObject, CLLocationManagerDel
     }
 }
 
-/// CoreWLAN 阻塞调用的后台串行执行器。
-/// 每次执行都重新获取 `CWInterface`（同一个 `CWWiFiClient` 接口对象不能在多线程并发使用），
-/// 因此队列同时充当互斥锁：任意时刻只有一个 CoreWLAN 调用在进行。
-private final class CoreWLANSession: @unchecked Sendable {
-    static let shared = CoreWLANSession()
+// MARK: - 最小硬件接缝（AU2-05）
 
-    private let queue = DispatchQueue(label: "com.sysbox.corewlan.serial", qos: .userInitiated)
+/// `WiFiService` 真正用到的硬件能力：生产实现走 CoreWLAN，测试注入假实现（不触碰真实网卡、不真实连网）。
+protocol WiFiHardwareProviding: Sendable {
+    func state() async throws -> WiFiHardwareState
+    func scan() async throws -> [WiFiNetwork]
+    func associate(ssid: String?, bssid: String?, password: String?) async throws
+    func disassociate() async throws
+    func setPower(_ on: Bool) async throws
+}
 
-    /// 在后台串行队列上执行 `work`，并把结果/错误送回调用方。
-    func perform<T>(_ work: @escaping (CWInterface) throws -> T) async throws -> T {
-        try await withCheckedThrowingContinuation { continuation in
-            queue.async {
-                do {
-                    guard let iface = CWWiFiClient.shared().interface() else {
-                        throw CoreWLANError.noInterface
-                    }
-                    continuation.resume(returning: try work(iface))
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
-        }
+/// 一次硬件读取的最小结果：把 `CWInterface` 的字段摘出来，避免把 CoreWLAN 类型泄进接缝。
+struct WiFiHardwareState: Sendable, Equatable {
+    var interfaceName: String?
+    var powerOn: Bool
+    var ssid: String?
+    var bssid: String?
+    var rssi: Int
+    var noise: Int
+    var transmitRate: Double
+    var channelNumber: Int?
+    var channelBandRaw: Int
+    var channelWidthRaw: Int
+    var phyModeRaw: Int
+    var securityRaw: Int
+    var countryCode: String?
+    var hardwareAddress: String?
+
+    init(
+        interfaceName: String? = "en0",
+        powerOn: Bool = true,
+        ssid: String? = nil,
+        bssid: String? = nil,
+        rssi: Int = 0,
+        noise: Int = 0,
+        transmitRate: Double = 0,
+        channelNumber: Int? = nil,
+        channelBandRaw: Int = 0,
+        channelWidthRaw: Int = 0,
+        phyModeRaw: Int = 0,
+        securityRaw: Int = 0,
+        countryCode: String? = nil,
+        hardwareAddress: String? = nil
+    ) {
+        self.interfaceName = interfaceName
+        self.powerOn = powerOn
+        self.ssid = ssid
+        self.bssid = bssid
+        self.rssi = rssi
+        self.noise = noise
+        self.transmitRate = transmitRate
+        self.channelNumber = channelNumber
+        self.channelBandRaw = channelBandRaw
+        self.channelWidthRaw = channelWidthRaw
+        self.phyModeRaw = phyModeRaw
+        self.securityRaw = securityRaw
+        self.countryCode = countryCode
+        self.hardwareAddress = hardwareAddress
     }
 }
 
-private enum CoreWLANError: LocalizedError {
+enum WiFiHardwareError: LocalizedError {
     case noInterface
     case powerOff
     case networkNotFound
@@ -407,6 +417,101 @@ private enum CoreWLANError: LocalizedError {
         case .noInterface: return "未检测到活跃 Wi-Fi 接口（可能无 Wi-Fi 硬件或接口已停用）"
         case .powerOff: return "Wi-Fi 已关闭"
         case .networkNotFound: return "目标网络已不在扫描结果中，请重新扫描"
+        }
+    }
+}
+
+/// CoreWLAN 生产实现：所有阻塞调用排在同一条后台串行队列上
+/// （每个 CoreWLAN 会话都重新获取 `CWInterface`，队列同时充当互斥锁）。
+final class CoreWLANHardware: WiFiHardwareProviding, @unchecked Sendable {
+    static let shared = CoreWLANHardware()
+
+    private let queue = DispatchQueue(label: "com.sysbox.corewlan.serial", qos: .userInitiated)
+
+    private func perform<T: Sendable>(_ work: @escaping @Sendable (CWInterface) throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { continuation in
+            queue.async {
+                do {
+                    guard let iface = CWWiFiClient.shared().interface() else {
+                        throw WiFiHardwareError.noInterface
+                    }
+                    continuation.resume(returning: try work(iface))
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    func state() async throws -> WiFiHardwareState {
+        try await perform { iface in
+            let channel = iface.wlanChannel()
+            return WiFiHardwareState(
+                interfaceName: iface.interfaceName,
+                powerOn: iface.powerOn(),
+                ssid: iface.ssid(),
+                bssid: iface.bssid(),
+                rssi: iface.rssiValue(),
+                noise: iface.noiseMeasurement(),
+                transmitRate: iface.transmitRate(),
+                channelNumber: channel?.channelNumber,
+                channelBandRaw: channel?.channelBand.rawValue ?? 0,
+                channelWidthRaw: channel?.channelWidth.rawValue ?? 0,
+                phyModeRaw: iface.activePHYMode().rawValue,
+                securityRaw: iface.security().rawValue,
+                countryCode: iface.countryCode(),
+                hardwareAddress: iface.hardwareAddress()
+            )
+        }
+    }
+
+    func scan() async throws -> [WiFiNetwork] {
+        try await perform { iface in
+            guard iface.powerOn() else { throw WiFiHardwareError.powerOff }
+            let set = try iface.scanForNetworks(withSSID: nil)
+            return set.enumerated().map { Self.makeWiFiNetwork($0.element, index: $0.offset) }
+        }
+    }
+
+    private nonisolated static func makeWiFiNetwork(_ net: CWNetwork, index: Int) -> WiFiNetwork {
+        let ssid = net.ssid
+        let bssid = net.bssid
+        let id = bssid ?? ssid ?? "hidden-\(index)-\(net.rssiValue)-\(net.wlanChannel?.channelNumber ?? 0)"
+        let channel = net.wlanChannel
+        let noiseValue = net.noiseMeasurement
+        return WiFiNetwork(
+            id: id, ssid: ssid, bssid: bssid, rssi: net.rssiValue,
+            noise: noiseValue < 0 ? noiseValue : nil,
+            channel: channel?.channelNumber,
+            channelWidthMHz: channel.flatMap { WiFiNaming.channelWidth(raw: $0.channelWidth.rawValue) },
+            band: channel.flatMap { WiFiNaming.bandName(bandRaw: $0.channelBand.rawValue, channel: $0.channelNumber) },
+            isSecure: WiFiNaming.isSecure(network: net),
+            security: WiFiNaming.securityName(for: net), phyMode: nil
+        )
+    }
+
+    func associate(ssid: String?, bssid: String?, password: String?) async throws {
+        try await perform { iface in
+            guard iface.powerOn() else { throw WiFiHardwareError.powerOff }
+            let set = try iface.scanForNetworks(withSSID: nil)
+            guard let target = set.first(where: { candidate in
+                if let bssid, !bssid.isEmpty { return candidate.bssid == bssid }
+                return candidate.ssid == ssid
+            }) else { throw WiFiHardwareError.networkNotFound }
+            try iface.associate(to: target, password: password)
+        }
+    }
+
+    func disassociate() async throws {
+        try await perform { iface in
+            guard iface.powerOn() else { throw WiFiHardwareError.powerOff }
+            iface.disassociate()
+        }
+    }
+
+    func setPower(_ on: Bool) async throws {
+        try await perform { iface in
+            try iface.setPower(on)
         }
     }
 }

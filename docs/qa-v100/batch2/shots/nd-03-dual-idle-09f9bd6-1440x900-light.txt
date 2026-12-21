@@ -1,0 +1,9 @@
+file=nd-03-dual-idle-09f9bd6-1440x900-light.png
+sha256=c020bbe772cd58f82f13c09ddedcf23f79fae4e22ba1badf7e70127cdc757d08
+desc=公网出口双通道（ND-03）未点击态：两栏均「尚未查询」+ 单一「查询两栏出口」按钮（零请求）
+version=0.9.1 / Build 8（HEAD 09f9bd6）
+baseline_commit=867e66d
+captured_at=2026-12-21 08:45:26
+window=1440x900 appearance=light injected=false
+method=open -g / open -n -g + AX 读写 + screencapture -l（无激活/鼠标/键盘）
+runner=qa-engineer(t15)
