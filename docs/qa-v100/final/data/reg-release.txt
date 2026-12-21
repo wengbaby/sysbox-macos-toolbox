@@ -1,0 +1,9 @@
+# REG.2 清洁构建（隔离快照 ba7b58d）
+release: exit=0 warnings=0 errors=0
+build-tests: exit=0 warnings=0 errors=0
+log: /tmp/final-clean-release.log, /tmp/final-clean-tests.log
+
+# REG.1/.4 发版件
+version=1.0.0 build=9
+hdiutil: verify: checksum of "dist/SysBox-1.0.0.dmg" is VALID
+mount smoke: SysBox.app v1.0.0(9) codesign OK，启动后窗口 1440x900，随后退出并 detach

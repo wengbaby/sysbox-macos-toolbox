@@ -84,6 +84,48 @@ for tag in 'ND-02.8' 'ND-03.6' 'ND-04.6'; do
   if grep -Rq "$tag" "$TESTS"; then ok "REG.3 结转映射 $tag"; else no "REG.3 结转映射 $tag"; fi
 done
 
+# ================= REG.3 追加（tokens / 无第二套修复 UI / 深链 / WiFi 约束） =================
+# NR-04.12：三个网络视图文件不得有颜色字面量
+BAD=0
+for f in "$APP/Features/Network/NetworkDiagnosticsHealthCard.swift" "$APP/Features/Network/NetworkPublicIPChannelsCard.swift" "$APP/Features/Network/NetworkRepairSection.swift"; do
+  grep -qE 'Color\(red:|#colorLiteral|Color\(hex' "$f" 2>/dev/null && BAD=1
+done
+[[ "$BAD" -eq 0 ]] && ok "NR-04.12 仅 DesignTokens（无颜色字面量）" || no "NR-04.12 颜色字面量"
+# NR-04.8：Tools 内不得有修复写操作
+if grep -RqE 'networksetup|ipconfig|killall|route -n|NetworkRepairService' "$TOOLS"; then no "NR-04.8 Tools 无第二套修复 UI"; else ok "NR-04.8 Tools 无第二套修复 UI"; fi
+# AU2-05.5：toolsTab 持久 + pendingToolsTab 深链
+grep -q 'pendingToolsTab' "$APP/Shell/AppModel.swift" "$TOOLS/QuickActionsTab.swift" "$TOOLS/ToolsView.swift" 2>/dev/null && ok "AU2-05.5 pendingToolsTab 深链" || no "AU2-05.5 pendingToolsTab"
+# AU2-05.6：WiFiHardwareProviding 不得 public；新增 public API = 0
+if grep -q 'public protocol WiFiHardwareProviding' "$CORE/Services/WiFiService.swift"; then no "AU2-05.6 注入协议保持 internal"; else ok "AU2-05.6 注入协议保持 internal"; fi
+PUB=$(git -C "$ROOT" diff 09f9bd6..HEAD -- Sources/MacToolboxCore/Services/WiFiService.swift | grep '^+' | grep -E 'public (protocol|func|var|let|class|struct|enum)' | grep -vE '^\+\s*//' | wc -l | tr -d ' ')
+[[ "$PUB" -eq 0 ]] && ok "AU2-05.6 WiFi 侧零新增 public API" || no "AU2-05.6 WiFi 侧零新增 public API" "$PUB"
+# AU2-05.8：测试不触碰真实 CWInterface/profile
+if grep -qE 'CWWiFiClient|CWInterface|CWProfile' "$TESTS/WiFiServiceBehaviorTests.swift"; then no "AU2-05.8 测试不碰真实 CoreWLAN"; else ok "AU2-05.8 测试不碰真实 CoreWLAN"; fi
+# AU2-05.9：生产 CWInterface 调用集中在串行队列
+grep -qE 'queue\.sync|serial' "$CORE/Services/WiFiService.swift" && ok "AU2-05.9 WiFi 串行队列" || no "AU2-05.9 WiFi 串行队列"
+
+# ================= G6 P1 四项链路（t26） =================
+HC="$APP/Features/Network/NetworkDiagnosticsHealthCard.swift"
+TAB2="$APP/Features/Network/NetworkDiagnosticsTab.swift"
+FEAT="$APP/Features/Shared/FeatureComponents.swift"
+REP="$CORE/Services/NetworkDiagnosticsReportBuilder.swift"
+# ① 推荐映射唯一来源
+if grep -q 'static func action(for suggestion: NetworkRepairSuggestion)' "$HC" && grep -q 'report.recommendedRepair' "$HC" && grep -q 'case .restoreDHCPDNS: return nil' "$HC"; then
+  ok "G6-P1-1 推荐修复由 Core 建议派生（单一映射）"
+else no "G6-P1-1 推荐修复映射"; fi
+# ② 截断提示：卡可展开 + 报告全量 + 用例
+if grep -q '还有 .* 条细节' "$HC" && grep -q 'for detail in layer.details' "$REP" && grep -q 'testReportKeepsEveryLayerDetail' "$TESTS/NetworkDiagnosticsAndRepairTests.swift"; then
+  ok "G6-P1-2 细节不静默截断（卡可展开/报告全量/有用例）"
+else no "G6-P1-2 细节截断"; fi
+# ③ 深链滚动
+if grep -q 'scrollTarget' "$FEAT" && grep -q 'proxy.scrollTo' "$FEAT" && grep -q '.id("repair-section")' "$TAB2" && grep -q 'scrollRequest = "repair-section"' "$TAB2"; then
+  ok "G6-P1-3 深链 scrollTo 修复段"
+else no "G6-P1-3 深链 scrollTo"; fi
+# ④ 结果卡页级保留
+if grep -q '@State private var repairOutcome' "$TAB2" && grep -q 'outcome: \$repairOutcome' "$TAB2"; then
+  ok "G6-P2-2 修复结果卡页级保留"
+else no "G6-P2-2 结果卡保留"; fi
+
 # ================= 版本与范围 =================
 V=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$ROOT/Resources/Info.plist" 2>/dev/null || echo '?')
 [[ "$V" == "1.0.0" ]] && ok "版本 1.0.0" || no "版本 1.0.0" "$V"

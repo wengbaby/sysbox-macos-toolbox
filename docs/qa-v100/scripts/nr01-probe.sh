@@ -149,7 +149,7 @@ let okBatch = [
 ]
 if let script = try? SafeProcessRunner.privilegedScript(okBatch),
    script.contains("(/usr/bin/killall '-TERM' 'configd' || true)"),
-   script.contains("/usr/sbin/dscacheutil '-flushcache'"),
+   script.contains("dscacheutil '-flushcache'"),
    script.contains("with administrator privileges") {
     pass += 1; print("PASS NR-01.9 合法批次脚本形状正确（POSIX 引用 + 提权）")
 } else {

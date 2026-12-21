@@ -1,0 +1,33 @@
+# t26 · G6 P1 四项增量复验（HEAD 1bab10f / v1.0.0 Build 9）
+
+纪律：按 captain 指示「只后台、不启动 UI」——本轮不拉起应用、不做运行态 AX/截图；以代码 + 单测 + 静态证据验收。
+
+## P1-1 推荐修复映射（NR-04.3）
+- 唯一映射：`NetworkDiagnosticsHealthCard.action(for:)`
+  - clearDeadProxy→clearDeadProxy；flushDNSCache→flushDNSCache；tunExitRepair→tunnelExit；renewDHCP→renewDHCP；resetActiveInterface→restartNetworkService；restartNetworkServices→restartNetworkStack
+  - restoreDHCPDNS→nil（无独立动作，仅在页脚「另有建议…」明示，不做死按钮）
+- 按钮完全由 `report.recommendedRepair` 派生（`.prefix(2)`），healthy/`.httpsBlocked`（Core 建议为空）→ **不渲染**推荐按钮（不再出现「刷新 DNS 缓存」错配）。
+- 页脚「建议修复」与按钮同源（`executableRecommendations`），不会同屏说两件事。
+- 证据：静态 `G6-P1-1` PASS；5 场景 `recommendedRepair` 单测；httpsBlocked 分支「无建议」由单测断言。
+- 运行态异常按钮两态截图：**未取证**（不造故障 + 不启动 UI）。
+
+## P1-2 摘要/报告截断提示
+- 卡：默认 3 条 +「还有 N 条细节…」可展开/收起（`expandable` + `hidden` 计算），数据全量保留。
+- 报告：`for detail in layer.details` 全量输出（不再 prefix(5)），新增用例 `testReportKeepsEveryLayerDetail`（>5 条也全部出现在导出）。
+- 证据：静态 `G6-P1-2` PASS；`swift test` 390/390（含新用例）。
+
+## P1-3 深链滚动可见
+- `SBPageScroll(scrollTarget:)` → `ScrollViewReader` + `.onChange` + 60 ms 后 `proxy.scrollTo(target, anchor:.top)` + 清空请求。
+- Tab：`scrollRequest = "repair-section"`（推荐修复 / `pendingDiagnosticsTab == .repair` 两路径）；`NetworkRepairSection(...).id("repair-section")`。
+- 证据：静态 `G6-P1-3` PASS；运行态「点击后目标进入视口」截图：**未取证**（不启动 UI）。
+
+## P2-2 结果卡保留
+- `repairOutcome` 提升到 `NetworkDiagnosticsTab` 页级 `@State`，以 `Binding` 传入 `NetworkRepairSection`；切分段不清空（P2-2）。
+- 证据：静态 `G6-P2-2` PASS；真实修复结果卡运行态：**未取证**（需真实写操作）。
+
+## 门禁（1bab10f）
+- G1 PASS（四构建 0 warning、DMG 5.7MB VALID、app 1.0.0）
+- G2 PASS：**390/390**（新增 40）
+- G3 PASS：**76/76**
+- G4 PASS：batch1 37/37（FINAL_MODE）、batch2 70/70、batch3 **50/50**
+- REG.2 清洁快照 1bab10f：release 0 warning、build-tests 0 warning

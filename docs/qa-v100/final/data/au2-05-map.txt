@@ -1,0 +1,16 @@
+# AU2-05 五类行为 → 测试方法映射（HEAD ba7b58d）
+# 文件: Tests/MacToolboxCoreTests/WiFiServiceBehaviorTests.swift
+
+// MARK: - AU2-05：WiFiService 非 Demo 行为（注入最小硬件，不真实连网） :: func testNoInterfaceYieldsUnavailableSnapshot() async {
+// MARK: - AU2-05：WiFiService 非 Demo 行为（注入最小硬件，不真实连网） :: func testPowerOffSnapshotKeepsInterfaceButNoAssociation() async {
+// MARK: - AU2-05：WiFiService 非 Demo 行为（注入最小硬件，不真实连网） :: func testRedactedSSIDMessageFollowsAuthorization() async {
+// MARK: - AU2-05：WiFiService 非 Demo 行为（注入最小硬件，不真实连网） :: func testAssociatedWithSSIDIsNotRedacted() async {
+// MARK: - AU2-05：WiFiService 非 Demo 行为（注入最小硬件，不真实连网） :: func testScanSortsBySSIDThenSignalDescending() async {
+// MARK: - AU2-05：WiFiService 非 Demo 行为（注入最小硬件，不真实连网） :: func testScanWithAllHiddenSSIDsExplainsRedaction() async {
+// MARK: - AU2-05：WiFiService 非 Demo 行为（注入最小硬件，不真实连网） :: func testScanFailureIsReportedAndClearsList() async {
+// MARK: - AU2-05：WiFiService 非 Demo 行为（注入最小硬件，不真实连网） :: func testScanIsSkippedWhenNoInterface() async {
+// MARK: - AU2-05：WiFiService 非 Demo 行为（注入最小硬件，不真实连网） :: func testJoinMapsCWErrorCodes() async {
+// MARK: - AU2-05：WiFiService 非 Demo 行为（注入最小硬件，不真实连网） :: func testJoinRejectsBeforeTouchingHardware() async {
+// MARK: - AU2-05：WiFiService 非 Demo 行为（注入最小硬件，不真实连网） :: func testJoinSuccessPassesSSIDBSSIDAndPasswordOnce() async {
+// MARK: - AU2-05：WiFiService 非 Demo 行为（注入最小硬件，不真实连网） :: func testJoinNoInterfaceIsReportedSeparately() async {
+// MARK: - AU2-05：WiFiService 非 Demo 行为（注入最小硬件，不真实连网） :: func testSetPowerAndDisconnectSurfaceHardwareErrors() async {

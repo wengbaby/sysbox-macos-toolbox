@@ -1,0 +1,29 @@
+# NR-05 判据 → 测试方法映射（HEAD ba7b58d）
+# 文件: Tests/MacToolboxCoreTests/NetworkDiagnosticsAndRepairTests.swift
+
+// MARK: - NR-05：提权白名单正反（PRD NR-01 参数形状） :: func testAllowedShapesMatchPRD() {
+// MARK: - NR-05：提权白名单正反（PRD NR-01 参数形状） :: func testRejectedShapesMatchPRD() {
+// MARK: - NR-05：提权白名单正反（PRD NR-01 参数形状） :: func testReadonlyToolsAreNotPrivileged() {
+// MARK: - ND-01：5 类故障场景走真实服务（命令全 fake，零真实网络） :: func testHealthyScenario() async throws {
+// MARK: - ND-01：5 类故障场景走真实服务（命令全 fake，零真实网络） :: func testDeadProxyScenario() async throws {
+// MARK: - ND-01：5 类故障场景走真实服务（命令全 fake，零真实网络） :: func testFakeIPDNSResidueScenario() async throws {
+// MARK: - ND-01：5 类故障场景走真实服务（命令全 fake，零真实网络） :: func testOrphanTunnelRouteScenario() async throws {
+// MARK: - ND-01：5 类故障场景走真实服务（命令全 fake，零真实网络） :: func testTunnelRoutesWithProxyProcessAreNotOrphan() async throws {
+// MARK: - ND-01：5 类故障场景走真实服务（命令全 fake，零真实网络） :: func testPhysicalOfflineScenario() async throws {
+// MARK: - ND-01：5 类故障场景走真实服务（命令全 fake，零真实网络） :: func testNonLocalProxyIsNotJudgedDead() async throws {
+// MARK: - NR-02：单批 / 取消零变更 / 写前快照 :: func testTunnelExitUsesSingleBatchInFixedOrder() async {
+// MARK: - NR-02：单批 / 取消零变更 / 写前快照 :: func testCancelledAuthorizationLeavesZeroChangeAndNoSnapshot() async {
+// MARK: - NR-02：单批 / 取消零变更 / 写前快照 :: func testSnapshotIsPersistedForRollback() async {
+// MARK: - L3 / L4：失败、超时、取消都要留一条审计 :: func testL3TimeoutWritesFailureAudit() async {
+// MARK: - L3 / L4：失败、超时、取消都要留一条审计 :: func testL4FailureWritesFailureAudit() async {
+// MARK: - L3 / L4：失败、超时、取消都要留一条审计 :: func testL4CancellationWritesCancelledAudit() async {
+// MARK: - L3 / L4：失败、超时、取消都要留一条审计 :: func testL1SuccessWritesSuccessAudit() async {
+// MARK: - ND-04.6 / F5：报告 Markdown 纯函数（6 节 / 脱敏 / 确定性 / 空数据） :: func testReportContainsSixSections() {
+// MARK: - ND-04.6 / F5：报告 Markdown 纯函数（6 节 / 脱敏 / 确定性 / 空数据） :: func testReportRedactsURLSecrets() {
+// MARK: - ND-04.6 / F5：报告 Markdown 纯函数（6 节 / 脱敏 / 确定性 / 空数据） :: func testReportIsDeterministic() {
+// MARK: - ND-04.6 / F5：报告 Markdown 纯函数（6 节 / 脱敏 / 确定性 / 空数据） :: func testReportHandlesEmptySnapshot() {
+// MARK: - ND-02.8：dig 超时不影响系统解析行，两项并发 ≤ 单项 × 1.5 :: func testDigTimeoutDoesNotBlockSystemResolutionRow() async {
+// MARK: - ND-02.8：dig 超时不影响系统解析行，两项并发 ≤ 单项 × 1.5 :: func testComparisonRunsBothProbesConcurrently() async {
+// MARK: - ND-03.6：公网 IP 超时预算（单源 ≤ 6 s / 全源串行 ≤ 18 s）与双栏并发 :: func testPerSourceAndAllSourceBudgets() async {
+// MARK: - ND-03.6：公网 IP 超时预算（单源 ≤ 6 s / 全源串行 ≤ 18 s）与双栏并发 :: func testDualChannelRunsBothChannelsConcurrently() async {
+// MARK: - ND-03.6：公网 IP 超时预算（单源 ≤ 6 s / 全源串行 ≤ 18 s）与双栏并发 :: func testOneChannelTimeoutStillShowsSuccessfulChannel() async {

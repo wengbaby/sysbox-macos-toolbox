@@ -38,8 +38,14 @@
 | [docs/qa-v081-report.md](docs/qa-v081-report.md) | v0.8.1 QA：222/222、0 warning、DMG VALID、89 条 72 通过/11 部分/6 未取证、G2 PASS |
 | [docs/design-review-v081.md](docs/design-review-v081.md) | v0.8.1 设计复核：设置假控件移除、传感器 °F、扫描取消/跳过、批量代理确认；pass（P0=0/P1=0），P2=3/P3=2 |
 | [docs/release-notes-v081.md](docs/release-notes-v081.md) | v0.8.1 发布说明：AU-01~10 质量加固、222 测试、已知未取证/口径 |
+| [docs/qa-v100-report-final.md](docs/qa-v100-report-final.md) | v1.0 全量 QA：390/390、0 warning、DMG VALID、150 PASS/0 FAIL/4 例外 |
+| [docs/2026-12-21-sysbox-v100-release-final.md](docs/2026-12-21-sysbox-v100-release-final.md) | v1.0 发版终稿：154 条判据、4 条例外签字（D-4/E1/E3）、发布清单 |
+| [docs/release-notes-v100.md](docs/release-notes-v100.md) | v1.0 发布说明：网络诊断/修复、390 测试、已知限制 |
+| [docs/design-review-v100.md](docs/design-review-v100.md) | v1.0 设计复核：G6 P1 代码关闭、有条件通过 |
 | [docs/2026-12-21-sysbox-v100-network-repair-and-audit-prd.md](docs/2026-12-21-sysbox-v100-network-repair-and-audit-prd.md) | SysBox v1.0.0：二次审计 AU2-01~07、6 层网络体检 ND-01~05、分层网络修复 NR-01~05、Batch1~3 |
 | [docs/2026-12-21-sysbox-v100-acceptance.md](docs/2026-12-21-sysbox-v100-acceptance.md) | v1.0.0 Batch 1 验收矩阵与范围冻结：AU2-01/02/03/04 + NR-01 共 50 条判据、12 条基线核对、四条裁决（A1 只做五项 / A2 测试接缝 / A3 判据可观察 / A4 索引卫生替代 `.git` 瘦身）、Batch2/3 边界与接口前置、证据规范与 22 例测试门禁、G1–G5、11 条 PRD 冲突裁决（X1–X11）、待决 D-1（历史重写） |
+| [docs/2026-12-21-sysbox-v100-batch2-acceptance.md](docs/2026-12-21-sysbox-v100-batch2-acceptance.md) | v1.0.0 Batch 2 验收矩阵与范围冻结：ND-01~04 + NR-02/NR-03 共 64 条判据、13 条基线核对（含「既有三条写入路径各自 1 批」）、7 条裁决（B1 单批次 / B2 可注入 / B3 诊断不写系统 / B4 复测同一套 / B5 导出复用预览 / B6 分级一致 / B7 第 4 段归本批）、5 场景 + 3 负例故障矩阵逐格期望、≥34 例测试门禁、G1–G6、11 条冲突裁决（X1–X11）、待决 D-2/D-3 |
+| [docs/2026-12-21-sysbox-v100-batch3-acceptance.md](docs/2026-12-21-sysbox-v100-batch3-acceptance.md) | v1.0.0 Batch 3 验收矩阵与发版判据：NR-04 + NR-05 + AU2-05 + 全量回归共 40 条判据、12 条基线核对、7 条裁决（C1 O-1 单按钮 / C2 快照清洁构建 / C3 F5 下沉 / C4 未取证三层口径 / C5 NR-05 收口 / C6 AU2-05 双向门禁 / C7 不做第 5 段）、383 测试门槛、G1–G7、9 条差异裁决（X1–X9）、待决 D-1/D-4（真机未取证签字） |
 | [docs/2026-12-20-sysbox-v081-prd.md](docs/2026-12-20-sysbox-v081-prd.md) | SysBox v0.8.1/v0.8.2 质量加固 PRD：AU-01~20（审计截断、提权 mv、超时回滚、同名 plist、扫描取消、du 软链、WiFi 主线程、假设置、批量代理、子进程执行器；P1/P2 延后） |
 | [docs/2026-12-20-sysbox-v081-acceptance.md](docs/2026-12-20-sysbox-v081-acceptance.md) | v0.8.1 Batch1 验收矩阵与范围冻结：AU-01–AU-10 89 条判据（P0 全做、AU-11–20 延后）、12 条基线核对、三条裁决（只做 P0/可测性下沉/判据可观察）、27 项测试门禁、G1–G5、8 条 PRD 冲突裁决 |
 | [docs/2026-12-20-sysbox-v08-prd.md](docs/2026-12-20-sysbox-v08-prd.md) | SysBox v0.8 PRD（Gemini 详细版）：内存 App/Wired/Compressed 对齐活动监视器、进程点击不滚动、流量 hover、接口/审计分页、120Hz 门禁、代理响应式、命令面板禁滚轮、磁盘清理 v1、管理员助手状态中心、P2 清账 |

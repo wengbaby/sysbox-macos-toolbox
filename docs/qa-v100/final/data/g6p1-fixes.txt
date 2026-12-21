@@ -1,0 +1,45 @@
+# G6 P1 四项修复 · 代码与测试证据（t25）
+
+> 范围：App 层三处 + Core 一处（Core 由 backend-architect 改，我只做验证）。HEAD `ba7b58d`，未 commit。
+
+## 1. 推荐映射改用 `report.recommendedRepair`
+
+- 删掉 `NetworkDiagnosticsHealthCard.recommendedAction`（原按 `rootCauses.first` 自建映射，含 `.httpsBlocked → .flushDNSCache`）。
+- 新增唯一一处桥 `static func action(for: NetworkRepairSuggestion) -> NetworkRepairAction?`：
+  `clearDeadProxy→clearDeadProxy`、`flushDNSCache→flushDNSCache`、`tunExitRepair→tunnelExit`、`renewDHCP→renewDHCP`、`resetActiveInterface→restartNetworkService`、`restartNetworkServices→restartNetworkStack`、`restoreDHCPDNS→nil`（无独立动作）。
+- `executableRecommendations` = `report.recommendedRepair.compactMap{$0}`（最多 2 个按钮，标题 = `suggestion.displayName`）。
+- `httpsBlocked`：Core `suggestions(for:)` 返回空数组 → **不再出现「刷新 DNS」按钮**；页脚改显「Core 本次未给出自动修复建议（该故障不适合一键修复），请按上方逐层结论排查。」
+- fakeIP（`recommendedRepair = [restoreDHCPDNS, flushDNSCache]`）：按钮只有一个「推荐修复：刷新 DNS 缓存」；页脚印「建议修复：刷新 DNS 缓存」+「另有建议（无单独动作，需在修复段按层级选择）：恢复 DHCP 自动 DNS」——按钮名与页脚建议一一对应，不再页脚一套、按钮另一套。
+
+## 2. 不再静默截断
+
+- 可见摘要：`layer.details.prefix(3)` → 默认 3 条 + 叶子按钮「还有 N 条细节…／收起细节」（`accessibilityIdentifier = health-details-<layer>`）；展开后逐条全显（本机 L1 实测 11 条）。
+- 导出报告：Core `NetworkDiagnosticsReportBuilder.appendHealth` 由 `prefix(5)` 改为**全量输出**（backend t21 改，附回归测试 `testReportKeepsEveryLayerDetail`）。
+- 我独立复核（同一 golden 夹具，`MANY_DETAILS=1` 每层 9 条细节）：导出 Markdown 中 `  - detail-*` 行 **54 行**（6 层 × 9），全文 `条略` 出现 **0 次**。
+- 其余截断（可疑路由 `prefix(12)`、解析器 `prefix(8)`、`addressList` 的 `prefix(2)`）Core 原本就有「其余 N 条略 / 等 N 个」提示，未动。
+
+## 3. 深链/推荐 → 滚到修复段
+
+- `SBPageScroll` 新增可选 `scrollTarget: Binding<String?>`：内部套 `ScrollViewReader`，目标非 nil 时等 60 ms（让分段切换后的 `.id` 上屏）再 `scrollTo(target, anchor: .top)` 并清空请求；不传时行为与之前完全一致（既有调用点零改动）。
+- `NetworkDiagnosticsTab`：`case .repair` 挂 `.id("repair-section")`；体检卡 `onRecommend` 与快捷工具 `pendingDiagnosticsTab == .repair` 两条路径都置 `scrollRequest = "repair-section"`。
+- AX 实测（后台）：从快捷工具点「打开网络修复」后 `分层修复…` 的 y = **156**（960×700）、首张修复卡 y = **200**；对照：**手动**点分段「网络修复」不滚（`诊断工具` 仍在 y = 821，修复卡在首屏下方）——只有两条深链路径会滚。
+
+## 4. 修复结果卡保留（P2-2）
+
+- `NetworkRepairSection.RepairOutcome` 从 section 内部 `@State` 提升为 `@Binding`，由 `NetworkDiagnosticsTab` 的 `@State repairOutcome` 持有：切到其它分段再切回，结果卡仍在（页级状态只在离开「网络」模块时销毁）。
+- 审计条目仍由 Store 写入，未改。
+
+## 5. 门禁
+
+| 门禁 | 命令 | 结果 |
+|---|---|---|
+| 构建 | `swift build`（touch 全部改动文件后） | 0 error / 0 warning |
+| 单测 | `swift test` | **390 / 390 通过**（含 backend 新增的 1 条不截断回归） |
+| 静态检查 | `static-checks-batch2.sh` | PASS=70 FAIL=0 |
+| 报告输出未变 | golden 夹具改造前后 | diff **0 行**（sha `e24d650799253b45` 两侧相同） |
+
+## 6. 未取证
+
+1. **异常态推荐按钮截图**：本机 6 层全正常（`recommendedRepair` 为空），不制造故障网；映射与页脚文案为代码级 + Core 5 场景矩阵单测口径。
+2. **修复结果卡跨分段保留截图**：需真跑一次修复（写系统 / 需管理员授权），本轮不执行。
+3. 截图仅到「停止截图」指令之前：`final/shots/g6-details-collapsed-960x700`、`g6-details-expanded-{960x700,1440x900}`、`g6-deeplink-scroll-{960x700,1440x900}`（均后台 `open -g` + AX + `screencapture -l`）。

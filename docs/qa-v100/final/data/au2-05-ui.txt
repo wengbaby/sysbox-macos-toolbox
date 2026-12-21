@@ -1,0 +1,43 @@
+# AU2-05 4 tab 结构/AX 对照（v1.0.0 Build 9）
+# 注：eac5f20 纯拆分（ToolsView -790 行 → QuickActionsTab 284 / DiskToolsTab 278 / BatterySensorsTabs 239）；
+#     快捷工具有 NR-04.7 新增入口（预期差异），其余为移动。
+
+au2-05-tools-battery-1440x900.ax  buttons=21 staticTexts=33
+au2-05-tools-disk-1440x900.ax  buttons=23 staticTexts=34
+au2-05-tools-quick-1440x900.ax  buttons=48 staticTexts=49
+au2-05-tools-sensors-1440x900.ax  buttons=22 staticTexts=33
+au2-05-tools-battery-960x700.ax  buttons=25 staticTexts=33
+au2-05-tools-disk-960x700.ax  buttons=27 staticTexts=34
+au2-05-tools-quick-960x700.ax  buttons=36 staticTexts=29
+au2-05-tools-sensors-960x700.ax  buttons=26 staticTexts=33
+
+## 关键控件
+        AXButton desc=«总览» value=«未选中» help=«切换到总览，快捷键 ⌘1» [28,159 216x32] actions=["AXPress"]
+        AXButton desc=«进程» value=«未选中» help=«切换到进程，快捷键 ⌘2» [28,193 216x32] actions=["AXPress"]
+        AXButton desc=«启动项» value=«未选中» help=«切换到启动项，快捷键 ⌘3» [28,227 216x32] actions=["AXPress"]
+        AXButton desc=«代理» value=«未选中» help=«切换到代理，快捷键 ⌘4» [28,296 216x32] actions=["AXPress"]
+        AXButton desc=«Wi-Fi» value=«未选中» help=«切换到Wi-Fi，快捷键 ⌘5» [28,330 216x32] actions=["AXPress"]
+        AXButton desc=«网络» value=«未选中» help=«切换到网络，快捷键 ⌘6» [28,364 216x32] actions=["AXPress"]
+---
+      AXButton desc=«磁盘» help=«磁盘» [1235,121 50x26] actions=["AXPress"]
+      AXButton desc=«刷新系统工具数据» id=«arrow.clockwise» help=«重新读取磁盘、电池、系统信息与动作状态（⌘R）» [1408,120 28x28] actions=["AXPress"]
+        AXStaticText value=«总容量» [691,272 33x14]
+        AXStaticText value=«口径：实际已用 = 总容量 − 立即可用；「可清除」来自系统 volumeAvailableCapacityForImportantUsageKey（含可清除估» [296,333 988x14]
+        AXStaticText value=«大文件扫描（只读）» [296,403 88x13]
+---
+      AXButton desc=«电池» help=«电池» [1285,121 50x26] actions=["AXPress"]
+      AXButton desc=«刷新系统工具数据» id=«arrow.clockwise» help=«重新读取磁盘、电池、系统信息与动作状态（⌘R）» [1408,120 28x28] actions=["AXPress"]
+          AXStaticText value=«电池健康» [296,226 43x13] actions=["AXScrollToVisible"]
+          AXStaticText value=«当前电量» [460,279 44x14] actions=["AXScrollToVisible"]
+          AXStaticText value=«健康度 = 标称最大容量 / 设计容量（系统「最大容量」口径）；状态来自系统 Condition» [296,417 413x14] actions=["AXScrollToVisible"]
+---
+      AXButton desc=«传感器» help=«传感器» [1335,121 63x26] actions=["AXPress"]
+        AXStaticText value=«传感器 · IOHID 温度 + APPLESMC 风扇» [292,192 222x13]
+        AXButton desc=«重新采样» help=«重新读取温度与风扇（HID + SMC，只读）» [1328,238 92x28] actions=["AXPress"]
+        AXStaticText value=«01 · 温度» [296,318 57x13]
+        AXStaticText desc=«CPU 温度» value=«55.3 °C» [297,370 1119x16]
+
+## 与 v0.9.0 基线（docs/qa-v090/after/ax/系统工具.txt，拆分前默认 tab）
+baseline buttons=47 staticTexts=47
+current  quick   buttons=48 staticTexts=49
+# 差异说明：版本徽章 v0.9.0→v1.0.0；快捷工具新增「网络诊断与修复…」入口（NR-04.7 预期）；无布局/控件缺失。

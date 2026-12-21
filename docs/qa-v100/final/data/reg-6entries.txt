@@ -1,0 +1,10 @@
+# REG.5 六入口 × 批次计数（HEAD ba7b58d）
+# 依据: NetworkRepairTests（fake 执行器）+ NetworkRepairService 源码
+1 L1 clearDeadProxy      batch=1  来源 testLadderActionsCommandShapes
+2 L1 flushDNSCache       batch=1  来源 testLadderActionsCommandShapes / testSettleSecondsPerLevel
+3 L2 tunnelExit          batch=1  来源 testTunnelExitRunsOneBatchInFixedOrder（9 条命令，route allowsFailure）
+4 L3 renewDHCP           batch=1  来源 testLadderActionsCommandShapes（ipconfig set en0 DHCP）
+5 L3 restartNetworkService batch=1 来源 testRestartNetworkServiceBuildsOffOnPairsInOneBatch；失败补偿追加 1 个回滚批次（F6，不计违例）
+6 L4 restartNetworkStack batch=1  来源 testLadderActionsCommandShapes（configd→mDNSResponder→flushcache）
+
+# 一键修复（L2）为自建单批次：runPrivilegedBatch 调用次数 = 1（NR-02.3）

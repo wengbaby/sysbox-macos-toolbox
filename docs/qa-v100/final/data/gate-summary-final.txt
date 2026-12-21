@@ -1,0 +1,12 @@
+SysBox v1.0.0 全量 QA 门禁 @ 20261221-092015
+head=ba7b58d version=1.0.0 build=9（期望 1.0.0）
+基线测试=350 新增门槛≥30 clean=0 skip_dmg=0
+loadavg= 13.90 13.37 13.78 
+git 脏文件数=16
+G1d DMG /Users/wpc/code/deepseek-harness/mac工具箱/dist/SysBox-1.0.0.dmg size=5.7M w=0 -> PASS
+G1 release(exit=0 w=0 e=0) tests-build(exit=0 w=0 e=0) app=PASS(v=1.0.0) dmg=PASS -> PASS
+G2 exit=0 total=389 failures=0 新增=39（门槛≥30） -> PASS 	 Executed 389 tests, with 0 failures (0 unexpected) in 22.206 (22.256) seconds
+G3 targeted -> PASS 	 Executed 75 tests, with 0 failures (0 unexpected) in 2.355 (2.364) seconds
+G4 static batch1=PASS batch2=PASS batch3=PASS -> PASS
+----------------------------------------
+RESULT: G1=PASS G2=PASS G3=PASS G4=PASS

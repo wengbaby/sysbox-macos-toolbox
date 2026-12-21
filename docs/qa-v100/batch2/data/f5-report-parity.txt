@@ -1,0 +1,37 @@
+# F5 · App 报告层薄调用：输出逐字不变核对（t22）
+
+## 1. 做法（不启动 App、不发命令、不联网）
+
+临时 SwiftPM 夹具 `/tmp/f5golden`（不写入仓库）：只依赖 `MacToolboxCore`，把 App 侧
+`NetworkDiagnosticsReport.swift` **原样拷入**，用同一份固定快照跑 `summaryLine` + `markdown`：
+
+- 固定 `capturedAt = 1_790_000_000`
+- 2 个接口（en0 有 v4+v6、utun3 虚拟）、5 条路由（`0.0.0.0/1`、`128.0.0.0/1`、`default→utun3`(v4)、`default→fe80::1%utun3`(v6)、`192.168.1/24`）
+- 代理：Wi-Fi 启用 HTTP/HTTPS 127.0.0.1:7890 + PAC `http://user:pass@10.0.0.1:8080/pac?token=abc123` + 2 条忽略项；另一服务直连
+- DNS：服务 DNS `198.18.0.2` / 空；解析器 2 个（含 scoped local、空 server）；指定上游查询 `@223.5.5.5`（fake 执行器 `dig` → 93.184.216.34）；系统解析（fake `dscacheutil` → 198.18.0.2）
+- 连通性 3 条（网关可达 / 公网 DNS 失败 / HTTPS 可达）、公网出口 `203.0.113.42`
+- 六层体检：`degraded`，L4 warning，根因 `fakeIPDNSResidue`，建议 `restoreDHCPDNS`+`flushDNSCache`
+
+## 2. 结果
+
+| 项 | 值 |
+|---|---|
+| 改造前输出（App 旧实现，316 行文件） | 65 行，sha256 `e24d650799253b452c270fd9a5a866111c707235500dcb214c4357658c6e5b15` |
+| 改造后输出（App 61 行薄调用 → Core builder） | 65 行，sha256 `e24d650799253b452c270fd9a5a866111c707235500dcb214c4357658c6e5b15` |
+| 连续 3 次重跑（改造后） | `e24d650799253b45…` / `e24d650799253b45…` / `e24d650799253b45…` |
+| 文字对比 | **`diff` 0 行 —— 逐字相同** |
+
+## 3. 一次偶然抖动（已解释，不是逻辑差异）
+
+首轮对比出现过一行差异：`- 指定上游 DNS @223.5.5.5 example.com A：93.184.216.34（0 ms）` vs `（2 ms）`。
+这是 `NetworkInfoService.dnsQuery` 里 `Date()` 实测耗时（fake 执行器也走真实时钟），属运行期抖动；
+随后连续 3 次重跑与 golden 完全一致（sha256 相同），说明该字段稳定，且本次改造没有改变它。
+
+## 4. 代码层面对照
+
+| 项 | 改造前 | 改造后 |
+|---|---|---|
+| App 文件行数 | 316 | **61**（`typealias` + `make(from:)` 映射 + 两个一行转发） |
+| Markdown 逻辑 | 在 App（13 个 private 拼装函数） | 在 Core `NetworkDiagnosticsReportBuilder`（App 不再重复） |
+| 调用点 | `NetworkDiagnosticsSnapshot.make(from:)`、`NetworkDiagnosticsReport.markdown/summaryLine` | **完全不变** |
+| 静态检查 `static-checks-batch2.sh` | 70 PASS / 0 FAIL | 70 PASS / 0 FAIL（ND-04 六节/脱敏/无 NSSavePanel/预览范式全过） |

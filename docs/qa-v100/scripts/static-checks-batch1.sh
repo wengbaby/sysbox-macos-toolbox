@@ -16,6 +16,7 @@ ACTIONS="$CORE/State/ToolboxStore+Actions.swift"
 STORE="$CORE/State/ToolboxStore.swift"
 ROUTESVIEW="$ROOT/Sources/MacToolboxApp/Features/Network/NetworkRoutesConnections.swift"
 BASELINE="${BASELINE_COMMIT:-054f71a}"
+FINAL_MODE="${FINAL_MODE:-0}"  # 1 = v1.0.0 全量回归：Batch2/3 已合法交付 ND/NR 文件，跳过 Batch1 范围红线
 
 PASS=0; FAIL=0
 ok(){ PASS=$((PASS+1)); printf 'PASS %-58s %s\n' "$1" "${2:-}"; }
@@ -113,12 +114,16 @@ if grep -qE '\\\\Autun\[0-9\]\{1,2\}\\\\z' "$CMD" "$VALIDATOR"; then ok "NR-01.5
 if grep -q 'repairRouteCIDRs' "$VALIDATOR" && grep -q 'isRepairRouteCIDR' "$CMD" && grep -q '0.0.0.0/1' "$VALIDATOR" && grep -q '198.18.0.0/16' "$VALIDATOR" && grep -q 'Set<String>' "$VALIDATOR"; then ok "NR-01.4 CIDR 封闭集合（4 项 Set 等值）"; else no "NR-01.4 CIDR 封闭集合"; fi
 if grep -qE 'SystemTool' "$CMD" && ! sed -n '/public enum SystemTool/,/privilegedAllowed/p' "$CMD" | grep -qE 'case (sh|bash|zsh|osascript|python3?) ='; then ok "NR-01.10 未新增任意执行工具（sh/bash/osascript）"; else no "NR-01.10 任意执行工具"; fi
 
-# ================= 范围红线（Batch2/3 不得提前落位） =================
+# ================= 范围红线（Batch2/3 不得提前落位；v1.0.0 FINAL_MODE 跳过） =================
+if [[ "$FINAL_MODE" == "1" ]]; then
+  printf 'SKIP %-60s %s\n' "X5 范围红线（5 项）" "v1.0.0 FINAL_MODE：Batch2/3 已合法交付 ND/NR 文件与 dnsQuery 扩展"
+else
 for f in NetworkDiagnosticsService.swift NetworkRepairService.swift NetworkRepairSection.swift NetworkDiagnosticsModels.swift; do
   if [[ -e "$CORE/Services/$f" || -e "$ROOT/Sources/MacToolboxApp/Features/Network/$f" ]]; then no "X5 范围红线：不得存在 $f"; else ok "X5 范围红线：无 $f"; fi
 done
 if grep -q 'func dnsQuery(_ target: String, type: String)' "$NETSVC"; then ok "X5 dnsQuery 签名未被 ND-02 提前改"; else no "X5 dnsQuery 签名"; fi
 if grep -q 'let target = "223.5.5.5"' "$NETSVC" && grep -q 'network.dnsQuery("apple.com", type: "A")' "$NETSVC"; then ok "X5 testPublicDNS 口径未被 ND-01 提前改"; else no "X5 testPublicDNS 口径"; fi
+fi
 if grep -qE '\.package\(' "$ROOT/Package.swift"; then no "R4 零第三方依赖" "Package.swift 含外部 package"; else ok "R4 零第三方依赖"; fi
 echo
 echo "PASS=$PASS FAIL=$FAIL"

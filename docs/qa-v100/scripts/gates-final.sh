@@ -28,7 +28,7 @@ HEAD=$(git rev-parse --short HEAD 2>/dev/null || echo n/a)
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist 2>/dev/null || echo '?')
 BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Resources/Info.plist 2>/dev/null || echo '?')
 record "SysBox v1.0.0 全量 QA 门禁 @ $STAMP"
-record "head=$HEAD version=$VERSION build=$BUILD（期望 $EXPECT_VERSION）"
+record "head=$HEAD version=$VERSION build=${BUILD}（期望 ${EXPECT_VERSION}）"
 record "基线测试=$BASELINE_TESTS 新增门槛≥$NEW_TEST_MIN clean=$CLEAN skip_dmg=$SKIP_DMG"
 record "loadavg=$(sysctl -n vm.loadavg 2>/dev/null | tr -d '{}')"
 record "git 脏文件数=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
@@ -59,7 +59,7 @@ APP_V=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/Mac
 
 DMG=SKIP
 if [[ "$SKIP_DMG" -eq 0 ]]; then
-  say "G1d DMG 构建 + 校验（期望 $EXPECT_VERSION）"
+  say "G1d DMG 构建 + 校验（期望 ${EXPECT_VERSION}）"
   DMG=FAIL
   bash scripts/build_dmg.sh > "$LOG/dmg-build.log" 2>&1
   DMG_W=$(grep -Ec 'warning: ' "$LOG/dmg-build.log" || true)
@@ -83,15 +83,15 @@ TOTAL=$(printf '%s' "$T_LINE" | sed -nE 's/.*Executed ([0-9]+) tests?, with.*/\1
 FAILS=$(printf '%s' "$T_LINE" | sed -nE 's/.*with ([0-9]+) failures?.*/\1/p'); [[ -z "$FAILS" ]] && FAILS=1
 NEW_TESTS=$((TOTAL - BASELINE_TESTS))
 G2=FAIL; [[ "$T_EXIT" -eq 0 && "$FAILS" -eq 0 && "$TOTAL" -ge "$BASELINE_TESTS" && "$NEW_TESTS" -ge "$NEW_TEST_MIN" ]] && G2=PASS
-record "G2 exit=$T_EXIT total=$TOTAL failures=$FAILS 新增=$NEW_TESTS（门槛≥$NEW_TEST_MIN） -> $G2 ${T_LINE:-<无汇总行>}"
+record "G2 exit=$T_EXIT total=$TOTAL failures=$FAILS 新增=${NEW_TESTS}（门槛≥${NEW_TEST_MIN}） -> $G2 ${T_LINE:-<无汇总行>}"
 
 say "G3 定向：NR-05 / AU2-05 / Batch2 修复与矩阵"
-swift test --filter 'NetworkDiagnosticsAndRepairTests|WiFiServiceBehaviorTests|NetworkHealthMatrixTests|NetworkRepairTests|PublicIPChannelsStoreTests' > "$LOG/targeted.log" 2>&1
+swift test --filter 'PrivilegedWhitelistMatrixTests|ND01ScenarioThroughServiceTests|NR02BatchAcceptanceTests|NetworkRepairAuditTests|NetworkDiagnosticsReportBuilderTests|DNSComparisonConcurrencyTests|PublicIPTimeoutBudgetTests|WiFiServiceBehaviorTests|NetworkHealthMatrixTests|NetworkRepairTests|PublicIPChannelsStoreTests' > "$LOG/targeted.log" 2>&1
 G3=FAIL; grep -q 'with 0 failures' "$LOG/targeted.log" && G3=PASS
 record "G3 targeted -> $G3 $(grep -E 'Executed [0-9]+ tests' "$LOG/targeted.log" | tail -1)"
 
 say "G4 Batch1/Batch2 静态回归 + Batch3 静态契约"
-bash "$QA/scripts/static-checks-batch1.sh" > "$LOG/static-batch1.log" 2>&1; S1=$?
+FINAL_MODE=1 bash "$QA/scripts/static-checks-batch1.sh" > "$LOG/static-batch1.log" 2>&1; S1=$?
 bash "$QA/scripts/static-checks-batch2.sh" > "$LOG/static-batch2.log" 2>&1; S2=$?
 bash "$QA/scripts/static-checks-batch3.sh" > "$LOG/static-batch3.log" 2>&1; S3=$?
 G4=FAIL; [[ "$S1" -eq 0 && "$S2" -eq 0 && "$S3" -eq 0 ]] && G4=PASS
